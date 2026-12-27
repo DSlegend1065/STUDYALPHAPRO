@@ -1,10 +1,11 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import { ArrowUpRight, X } from 'lucide-react';
 import { useStudy } from '../context/StudyContext';
 import { useMotionBlur } from '../context/MotionBlurContext';
 import { useModalScrollLock } from '../utils/useModalScrollLock';
+import { fetchApiWithFallback } from '../utils/liveVoiceClient';
 
 interface TelegramModalProps {
   isOpen: boolean;
@@ -14,6 +15,8 @@ interface TelegramModalProps {
 export const TelegramModal: React.FC<TelegramModalProps> = ({ isOpen, onClose }) => {
   const { uiMode } = useStudy();
   const { isLowEndDevice } = useMotionBlur();
+  const [liveCountText, setLiveCountText] = useState<string | null>(null);
+  const [liveUnit, setLiveUnit] = useState<string>('Subscribers');
 
   useModalScrollLock(isOpen);
 
@@ -24,6 +27,33 @@ export const TelegramModal: React.FC<TelegramModalProps> = ({ isOpen, onClose })
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [isOpen, onClose]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    let active = true;
+    (async () => {
+      try {
+        const resp = await fetchApiWithFallback(
+          '/api/telegram/live-members',
+          { method: 'GET', cache: 'no-store' },
+          { perOriginTimeoutMs: 6000 }
+        );
+        const data = (await resp.json().catch(() => null)) as {
+          ok?: boolean;
+          subscribersText?: string;
+          subscribersCount?: number;
+          unitLabel?: string;
+        } | null;
+        if (active && resp.ok && data?.ok && typeof data.subscribersCount === 'number') {
+          setLiveCountText(data.subscribersText || data.subscribersCount.toLocaleString('en-US'));
+          if (data.unitLabel) setLiveUnit(data.unitLabel);
+        }
+      } catch {}
+    })();
+    return () => {
+      active = false;
+    };
+  }, [isOpen]);
 
   const telegramGroupUrl = 'https://t.me/+7ZRui0Iw2aRiZDZl';
 
@@ -67,7 +97,7 @@ export const TelegramModal: React.FC<TelegramModalProps> = ({ isOpen, onClose })
                 className="no-liquid block w-full aspect-[16/9] rounded-[18px] overflow-hidden bg-[#0A1014] shadow-[0_10px_24px_-10px_rgba(15,23,42,0.45)] cursor-pointer active:scale-[0.99] transition-transform"
               >
                 <img
-                  src="/telegram-community-banner-v3.jpg"
+                  src="/telegram-community-banner-v3.jpg?v=4"
                   alt="Join StudyAlpha Pro Community on Telegram"
                   referrerPolicy="no-referrer"
                   loading="eager"
@@ -86,11 +116,19 @@ export const TelegramModal: React.FC<TelegramModalProps> = ({ isOpen, onClose })
               </button>
             </div>
 
-            {/* Title & Subtitle */}
+            {/* Title & Live Count */}
             <div className="pt-5 pb-4 px-2 space-y-2">
               <h3 className="text-[22px] sm:text-[24px] font-extrabold tracking-tight text-[#111827] leading-tight">
                 Telegram Community !!
               </h3>
+              {liveCountText && (
+                <div className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 border border-emerald-200 px-3 py-1 text-xs font-bold text-emerald-700 tabular-nums">
+                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                  <span>
+                    {liveCountText} {liveUnit} Live
+                  </span>
+                </div>
+              )}
               <p className="text-[13.5px] sm:text-[14px] font-medium text-[#475569] leading-relaxed">
                 Join The Channel For Latest Updates <span aria-hidden="true">👍</span> Don&apos;t miss any Future updates!
               </p>

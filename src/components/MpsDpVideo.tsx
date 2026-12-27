@@ -19,7 +19,7 @@ let mpsVideoAlreadyWarmed = false;
  * the looping MP4 immediately after initial paint so it never competes with main folder DP images.
  */
 export const MpsDpVideo: React.FC<MpsDpVideoProps> = ({
-  alt = 'MPS Works',
+  alt = 'Study with Alpha',
   className = 'w-full h-full object-cover object-center',
   poster = '/mps-poster.jpg'
 }) => {

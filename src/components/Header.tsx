@@ -11,9 +11,8 @@ import {
   Headphones
 } from 'lucide-react';
 import { playSound, triggerHaptic } from '../utils/soundAndHaptics';
-import { YUKI_DP_URL } from './YukiLiveAvatar';
 
-export type MainNavTab = 'explore' | 'support' | 'ai_chat';
+export type MainNavTab = 'explore' | 'support';
 
 interface HeaderProps {
   activeNavTab: MainNavTab;
@@ -54,13 +53,6 @@ const NAV_ITEMS: Array<{
     pillBg: 'linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%)',
     pillShadow: '0 6px 16px rgba(29, 78, 216, 0.28)',
     iconColor: 'text-blue-600'
-  },
-  {
-    id: 'ai_chat',
-    label: 'Ruuhhhhiiii',
-    pillBg: 'linear-gradient(135deg, #0284c7 0%, #2563eb 100%)',
-    pillShadow: '0 6px 16px rgba(2, 132, 199, 0.28)',
-    iconColor: 'text-sky-600'
   }
 ];
 
@@ -79,8 +71,8 @@ const NavDropletPill: React.FC<NavDropletPillProps> = ({
 }) => (
   <nav
     aria-label="Primary navigation"
-    className={`isolate relative grid grid-cols-3 p-1 rounded-full select-none bg-slate-100/90 border border-slate-200/80 shadow-inner ${
-      compact ? 'w-full max-w-[380px] mx-auto' : 'w-[288px] lg:w-[324px]'
+    className={`isolate relative grid grid-cols-2 p-1 rounded-full select-none bg-slate-100/90 border border-slate-200/80 shadow-inner ${
+      compact ? 'w-full max-w-[270px] mx-auto' : 'w-[208px] lg:w-[232px]'
     }`}
   >
     {NAV_ITEMS.map((item) => {
@@ -93,7 +85,7 @@ const NavDropletPill: React.FC<NavDropletPillProps> = ({
           key={item.id}
           type="button"
           onClick={() => onSelectTab(item.id)}
-          className={`nav-segment-btn relative z-10 min-w-0 flex items-center justify-center gap-1.5 py-1.5 px-2 rounded-full text-xs whitespace-nowrap shrink-0 cursor-pointer transition-colors duration-150 ${
+          className={`nav-segment-btn relative z-10 min-w-0 flex items-center justify-center gap-1.5 py-1.5 px-2.5 rounded-full text-xs whitespace-nowrap shrink-0 cursor-pointer transition-colors duration-150 ${
             isActive
               ? 'text-white font-bold'
               : 'text-slate-600 hover:text-slate-900 font-semibold'
@@ -114,18 +106,8 @@ const NavDropletPill: React.FC<NavDropletPillProps> = ({
           )}
           {item.id === 'explore' ? (
             <GraduationCap className={iconCls} />
-          ) : item.id === 'support' ? (
-            <Headphones className={iconCls} />
           ) : (
-            <img
-              src={YUKI_DP_URL}
-              alt=""
-              aria-hidden="true"
-              draggable={false}
-              className={`w-4 h-4 rounded-full object-cover object-[50%_24%] shrink-0 ring-1 ${
-                isActive ? 'ring-white/80' : 'ring-sky-300/80'
-              }`}
-            />
+            <Headphones className={iconCls} />
           )}
           <span className="text-[11px] sm:text-xs truncate">{item.label}</span>
         </button>

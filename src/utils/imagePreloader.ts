@@ -9,7 +9,7 @@ import { isSlowConnection } from './networkAdaptation';
 
 const FOLDER_DP_IDB_NAME = 'sapro_folder_dp_cache_v1';
 const FOLDER_DP_IDB_STORE = 'images';
-const FOLDER_DP_CACHE_VERSION = 'v6';
+const FOLDER_DP_CACHE_VERSION = 'v7';
 const FOLDER_DP_TTL_MS = 30 * 24 * 60 * 60 * 1000; // 30 days
 const FOLDER_DP_MAX_ENTRIES = 80;
 const FOLDER_DP_MAX_BLOB_BYTES = 2 * 1024 * 1024; // 2 MB cap per DP
@@ -28,7 +28,7 @@ interface CachedFolderDpRecord {
 const ROOT_MAIN_FOLDER_DPS = [
   '/a_polished_high_contrast_futuristic_neon_gaming.png',
   EXTRA_BATCH_DPS.aarambh,
-  '/mps-poster.jpg',
+  EXTRA_BATCH_DPS.mps_works,
   EXTRA_BATCH_DPS.next_toppers,
   EXTRA_BATCH_DPS.pw,
   EXTRA_BATCH_DPS.science_and_fun,

@@ -179,7 +179,7 @@ export function buildAdminBatchGroups(
     },
     {
       key: 'special',
-      label: 'MPS Works, S&F & Other Folders',
+      label: 'Study with Alpha, S&F & Other Folders',
       dotColor: 'bg-amber-500',
       accentActive: 'bg-amber-500',
       items: buckets.special

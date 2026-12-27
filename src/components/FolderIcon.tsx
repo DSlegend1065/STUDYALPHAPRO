@@ -455,14 +455,7 @@ export const FolderIcon: React.FC<FolderIconProps> = ({
       style={{ backgroundColor: accentHex }}
     >
       <div className={`absolute inset-0 bg-gradient-to-br ${gradient} opacity-95`} />
-      {id === 'mps_works' || id === 'mps' ? (
-        <div className="relative z-10 w-full h-full rounded-[inherit] overflow-hidden">
-          <MpsDpVideo
-            alt={title}
-            className="w-full h-full object-cover object-center rounded-[inherit]"
-          />
-        </div>
-      ) : avatarUrl && !imgError && !/\.(mp4|webm|m3u8)(\?|#|$)/i.test(avatarUrl) ? (
+      {avatarUrl && !imgError && !/\.(mp4|webm|m3u8)(\?|#|$)/i.test(avatarUrl) ? (
         <ProgressiveFolderImage
           src={avatarUrl}
           alt={title}
@@ -470,6 +463,13 @@ export const FolderIcon: React.FC<FolderIconProps> = ({
           wrapperClassName="relative z-10 w-full h-full rounded-[inherit] overflow-hidden"
           className="w-full h-full object-cover object-center rounded-[inherit]"
         />
+      ) : avatarUrl && /\.(mp4|webm|m3u8)(\?|#|$)/i.test(avatarUrl) ? (
+        <div className="relative z-10 w-full h-full rounded-[inherit] overflow-hidden">
+          <MpsDpVideo
+            alt={title}
+            className="w-full h-full object-cover object-center rounded-[inherit]"
+          />
+        </div>
       ) : (
         <div className="relative z-10 text-white flex items-center justify-center">
           <IconComp className={iconSizes[size]} strokeWidth={2.2} />

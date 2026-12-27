@@ -11,7 +11,7 @@ interface LecturePreviewRowProps {
   batchId?: string | null;
   batchTitle?: string | null;
   index: number;
-  variant: 'varom' | 'sudharshan' | 'old' | 'amoled' | 'nexttoppers';
+  variant: 'varom' | 'sudharshan' | 'old' | 'amoled' | 'nexttoppers' | 'sapro-blue';
   isAdmin: boolean;
   confirmDeleteId: string | null;
   isLowEndDevice: boolean;
@@ -46,7 +46,9 @@ const LecturePreviewRowInner: React.FC<LecturePreviewRowProps> = ({
 }) => {
   const isOld = variant === 'old';
   const isSudharshan = variant === 'sudharshan';
+  const isBluePortal = variant === 'sapro-blue';
   const isNextToppersLight = variant === 'nexttoppers' || variant === 'amoled';
+  const isPosterRow = isNextToppersLight || isBluePortal;
   const isDark = isOld || isSudharshan;
 
   const thumbSrc = (material.thumbnailUrl || '').trim();
@@ -85,17 +87,23 @@ const LecturePreviewRowInner: React.FC<LecturePreviewRowProps> = ({
       onMouseEnter={onWarm}
       onFocus={onWarm}
       onTouchStart={onWarm}
-      className={`group relative w-full flex items-center gap-3.5 sm:gap-4 rounded-2xl px-3.5 py-3 cursor-pointer transition-[border-color,background-color,transform,box-shadow] duration-150 select-none focus-visible:outline-none ${
-        isNextToppersLight
+      className={`group relative w-full flex items-center gap-3.5 sm:gap-4 rounded-2xl px-3.5 py-3 cursor-pointer transition-[border-color,background-color] duration-150 select-none focus-visible:outline-none ${
+        isBluePortal
+          ? 'sapro-web-card focus-visible:ring-2 focus-visible:ring-[#2563EB]'
+          : isNextToppersLight
           ? 'nt-web-card focus-visible:ring-2 focus-visible:ring-[#059669]'
           : 'solid-liquid-glass-card focus-visible:ring-1 focus-visible:ring-slate-400/50'
       }`}
     >
-      {/* 16:9 Thumbnail matching reference: soft-mint fallback, centered emerald play button, bottom-right crisp white duration pill */}
-      {isNextToppersLight ? (
+      {/* 16:9 Thumbnail matching reference: soft fallback, centered play button, bottom-right crisp white duration pill */}
+      {isPosterRow ? (
         <div
           aria-hidden="true"
-          className="relative w-[112px] sm:w-[138px] aspect-[16/9] rounded-xl overflow-hidden shrink-0 border border-[#E2EEE7] dark:border-white/15 bg-gradient-to-br from-[#DEF3E7] to-[#C8E9D7] dark:from-[#0B221B] dark:to-[#133A2C] flex items-center justify-center shadow-[0_1px_4px_rgba(15,23,42,0.06)]"
+          className={`relative w-[112px] sm:w-[138px] aspect-[16/9] rounded-xl overflow-hidden shrink-0 flex items-center justify-center shadow-[0_1px_4px_rgba(15,23,42,0.06)] ${
+            isBluePortal
+              ? 'border border-[#CFE3FD] bg-gradient-to-br from-[#EFF6FF] to-[#DBEAFE]'
+              : 'border border-[#E2EEE7] dark:border-white/15 bg-gradient-to-br from-[#DEF3E7] to-[#C8E9D7] dark:from-[#0B221B] dark:to-[#133A2C]'
+          }`}
         >
           {showThumbImg && (
             <img
@@ -111,13 +119,25 @@ const LecturePreviewRowInner: React.FC<LecturePreviewRowProps> = ({
           {showThumbImg && (
             <div className="absolute inset-0 bg-black/10 group-hover:bg-black/5 transition-opacity" />
           )}
-          <span className="relative z-10 w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-[#059669] text-white flex items-center justify-center shadow-[0_4px_12px_rgba(5,150,105,0.42)] transition-transform duration-150 group-hover:scale-105">
+          <span
+            className={`relative z-10 w-7 h-7 sm:w-8 sm:h-8 rounded-full text-white flex items-center justify-center transition-transform duration-150 group-hover:scale-105 ${
+              isBluePortal
+                ? 'bg-[#2563EB] shadow-[0_4px_12px_rgba(37,99,235,0.42)]'
+                : 'bg-[#059669] shadow-[0_4px_12px_rgba(5,150,105,0.42)]'
+            }`}
+          >
             <Play className="w-3 h-3 sm:w-3.5 sm:h-3.5 fill-current ml-0.5" />
           </span>
 
           {/* Crisp white duration pill with exact vertical centering */}
           {formattedDuration && (
-            <span className="absolute bottom-1 right-1 sm:bottom-1.5 sm:right-1.5 z-20 inline-flex items-center justify-center rounded-full bg-white text-[#047857] border border-[#6EE7B7] px-1.5 sm:px-2 py-[2.5px] sm:py-[3px] text-[9px] sm:text-[10px] font-extrabold leading-[1.15] tracking-[-0.01em] shadow-[0_2px_6px_rgba(15,23,42,0.2)] tabular-nums whitespace-nowrap">
+            <span
+              className={`absolute bottom-1 right-1 sm:bottom-1.5 sm:right-1.5 z-20 inline-flex items-center justify-center rounded-full bg-white px-1.5 sm:px-2 py-[2.5px] sm:py-[3px] text-[9px] sm:text-[10px] font-extrabold leading-[1.15] tracking-[-0.01em] shadow-[0_2px_6px_rgba(15,23,42,0.2)] tabular-nums whitespace-nowrap ${
+                isBluePortal
+                  ? 'text-[#1D4ED8] border border-[#93C5FD]'
+                  : 'text-[#047857] border border-[#6EE7B7]'
+              }`}
+            >
               {formattedDuration}
             </span>
           )}
@@ -137,11 +157,13 @@ const LecturePreviewRowInner: React.FC<LecturePreviewRowProps> = ({
         </div>
       )}
 
-      {/* Lecture Title & Dual Meta Pills (Vertically Centered & Highlighted) */}
+      {/* Lecture Title & Dual Meta Pills */}
       <div className="flex-1 min-w-0 flex flex-col justify-center gap-1.5 sm:gap-2 pr-1">
         <h3
           className={`text-[14px] sm:text-[16px] font-bold leading-snug line-clamp-2 tracking-[-0.012em] transition-colors ${
-            isNextToppersLight
+            isBluePortal
+              ? 'text-[#111827] group-hover:text-[#2563EB]'
+              : isNextToppersLight
               ? 'text-[#111827] dark:text-white group-hover:text-[#059669] dark:group-hover:text-emerald-300'
               : isOld
               ? 'text-white group-hover:text-sky-300'
@@ -153,17 +175,31 @@ const LecturePreviewRowInner: React.FC<LecturePreviewRowProps> = ({
           {material.title}
         </h3>
 
-        {isNextToppersLight ? (
+        {isPosterRow ? (
           <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 text-xs tabular-nums">
-            <span className="inline-flex items-center justify-center gap-1 sm:gap-1.5 rounded-full bg-[#DCFCE7] dark:bg-[#064E3B] border border-[#6EE7B7] dark:border-[#34D399]/75 px-2.5 py-[3px] text-[11px] sm:text-[11.5px] font-bold text-[#047857] dark:text-[#ECFDF5] shrink-0 leading-[1.2] shadow-[0_1px_2px_rgba(5,150,105,0.14)]">
+            <span
+              className={`inline-flex items-center justify-center gap-1 sm:gap-1.5 rounded-full px-2.5 py-[3px] text-[11px] sm:text-[11.5px] font-bold shrink-0 leading-[1.2] ${
+                isBluePortal
+                  ? 'bg-[#EFF6FF] border border-[#93C5FD] text-[#1D4ED8] shadow-[0_1px_2px_rgba(37,99,235,0.12)]'
+                  : 'bg-[#DCFCE7] dark:bg-[#064E3B] border border-[#6EE7B7] dark:border-[#34D399]/75 text-[#047857] dark:text-[#ECFDF5] shadow-[0_1px_2px_rgba(5,150,105,0.14)]'
+              }`}
+            >
               {formattedDuration ? (
                 <>
-                  <Clock className="w-3 h-3 text-[#059669] dark:text-[#6EE7B7] stroke-[2.3] shrink-0" />
+                  <Clock
+                    className={`w-3 h-3 stroke-[2.3] shrink-0 ${
+                      isBluePortal ? 'text-[#2563EB]' : 'text-[#059669] dark:text-[#6EE7B7]'
+                    }`}
+                  />
                   <span>{formattedDuration}</span>
                 </>
               ) : (
                 <>
-                  <Play className="w-2.5 h-2.5 text-[#059669] dark:text-[#6EE7B7] fill-current shrink-0" />
+                  <Play
+                    className={`w-2.5 h-2.5 fill-current shrink-0 ${
+                      isBluePortal ? 'text-[#2563EB]' : 'text-[#059669] dark:text-[#6EE7B7]'
+                    }`}
+                  />
                   <span>Video</span>
                 </>
               )}
@@ -206,7 +242,7 @@ const LecturePreviewRowInner: React.FC<LecturePreviewRowProps> = ({
         )}
       </div>
 
-      {/* Far Right: Admin Change DP + Admin Delete + Rounded-Square Emerald Chevron */}
+      {/* Far Right: Admin Change DP + Admin Delete + Rounded-Square Chevron */}
       <div className="shrink-0 flex items-center gap-1.5 sm:gap-2">
         {isAdmin && onEditThumbnail && (
           <button
@@ -216,10 +252,12 @@ const LecturePreviewRowInner: React.FC<LecturePreviewRowProps> = ({
               onEditThumbnail(material);
             }}
             className={`no-liquid flex items-center justify-center h-8 w-8 sm:h-9 sm:w-9 rounded-xl border transition-colors cursor-pointer shrink-0 ${
-              isNextToppersLight
+              isBluePortal
+                ? 'bg-[#EFF6FF] border-[#BFDBFE] text-[#2563EB] hover:bg-[#DBEAFE]'
+                : isNextToppersLight
                 ? 'bg-[#EDFBF3] dark:bg-emerald-500/15 border-[#C7EED8] dark:border-emerald-500/35 text-[#059669] dark:text-emerald-300 hover:bg-[#D5F5E3] dark:hover:bg-emerald-500/25'
                 : isOld || isSudharshan
-                ? 'bg-slate-900/90 border-white/10 text-slate-300 hover:border-emerald-400/50 hover:text-emerald-300'
+                ? 'bg-slate-900/90 border-white/10 text-slate-300 hover:border-sky-400/50 hover:text-sky-300'
                 : 'bg-sky-50 border-sky-200 text-sky-600 hover:bg-sky-100'
             }`}
             title="Change Lecture DP"
@@ -236,7 +274,7 @@ const LecturePreviewRowInner: React.FC<LecturePreviewRowProps> = ({
             className={`no-liquid flex items-center justify-center h-8 w-8 sm:h-9 sm:w-9 rounded-xl border transition-colors cursor-pointer shrink-0 ${
               confirmDeleteId === material.id
                 ? 'bg-rose-600 text-white border-rose-500'
-                : isNextToppersLight
+                : isPosterRow
                 ? 'bg-rose-50 dark:bg-rose-500/15 border-rose-200 dark:border-rose-500/30 text-rose-600 dark:text-rose-400 hover:bg-rose-100 dark:hover:bg-rose-500/25'
                 : isOld || isSudharshan
                 ? 'bg-slate-900/90 border-white/10 text-slate-400 hover:border-rose-500/50 hover:text-rose-400'
@@ -252,7 +290,9 @@ const LecturePreviewRowInner: React.FC<LecturePreviewRowProps> = ({
         <span
           aria-hidden="true"
           className={`w-9 h-9 rounded-xl flex items-center justify-center transition-all ${
-            isNextToppersLight
+            isBluePortal
+              ? 'bg-white border border-[#CFE3FD] text-[#2563EB] group-hover:bg-[#EFF6FF] group-hover:border-[#93C5FD] group-hover:translate-x-0.5 shadow-[0_1px_4px_rgba(37,99,235,0.10)]'
+              : isNextToppersLight
               ? 'bg-white dark:bg-[#131F30] border border-[#E5ECE8] dark:border-slate-700 text-[#059669] dark:text-emerald-300 group-hover:bg-[#EAF8F0] dark:group-hover:bg-[#064E3B] group-hover:border-[#A7F3D0] dark:group-hover:border-[#34D399]/60 group-hover:translate-x-0.5'
               : isOld
               ? 'bg-white/[0.06] border border-white/12 text-slate-300 group-hover:border-sky-400/50 group-hover:bg-sky-500/15 group-hover:text-sky-300'

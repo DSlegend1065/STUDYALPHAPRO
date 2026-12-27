@@ -1,12 +1,11 @@
 import { Subject, SubFolder, StudyMaterial } from '../types';
-import nextToppersDp from '../assets/images/next_toppers_brand_dp.jpg';
-import pwBatchDp from '../assets/images/pw_brand_dp.jpg';
 import scienceAndFunDp from '../assets/images/snf_brand_dp.jpg';
 
 export const EXTRA_BATCH_DPS = {
-  next_toppers: nextToppersDp,
-  pw: pwBatchDp,
+  next_toppers: '/assets/aistudio/IMG-20261227-WA0005_88222f95.jpg',
+  pw: '/assets/aistudio/IMG-20261227-WA0004_c23f6cba.jpg',
   science_and_fun: scienceAndFunDp,
+  mps_works: '/assets/aistudio/graident-ai-robot-vectorart_78370-4114_085f8194.jpg',
   aarambh: '/aarambh-2-batch-hd.jpg',
   abhay_26: '/abhay-2027-without-brahmastra.jpg',
   udaan_10: '/udaan-2027-hd.png',
@@ -221,17 +220,17 @@ export const INITIAL_SUBJECTS: Subject[] = [
   },
   {
     id: 'mps_works',
-    title: 'MPS works',
+    title: 'Study with Alpha',
     code: 'MPS-101',
-    description: 'Exclusive MPS works folder containing Lectures, Notes, Q and A, and Sample papers.',
+    description: 'Exclusive Study with Alpha folder containing Lectures, Notes, Q and A, and Sample papers.',
     gradient: 'from-rose-800 via-pink-900 to-purple-950',
     accentHex: '#f43f5e',
     badgeBg: 'bg-rose-500/15 border-rose-500/30',
     badgeText: 'text-rose-400',
     iconName: 'Flower2',
     dpGradient: 'from-rose-900 via-pink-950 to-purple-950',
-    symbol: 'MPS',
-    avatarUrl: '/mps-works-dp.mp4',
+    symbol: 'SWA',
+    avatarUrl: '/assets/aistudio/graident-ai-robot-vectorart_78370-4114_085f8194.jpg',
     allowedSubFolders: ['lecture', 'notes', 'qna', 'sample_papers', 'online_mcq']
   },
   {
@@ -246,7 +245,7 @@ export const INITIAL_SUBJECTS: Subject[] = [
     iconName: 'Award',
     dpGradient: 'from-emerald-700 via-teal-800 to-zinc-950',
     symbol: 'NT',
-    avatarUrl: nextToppersDp,
+    avatarUrl: '/assets/aistudio/IMG-20261227-WA0005_88222f95.jpg',
     allowedSubFolders: ['lecture', 'notes', 'dpp', 'qna', 'online_mcq']
   },
   {
@@ -261,7 +260,7 @@ export const INITIAL_SUBJECTS: Subject[] = [
     iconName: 'BookOpen',
     dpGradient: 'from-zinc-800 via-neutral-900 to-black',
     symbol: 'PW',
-    avatarUrl: pwBatchDp,
+    avatarUrl: '/assets/aistudio/IMG-20261227-WA0004_c23f6cba.jpg',
     allowedSubFolders: ['lecture', 'notes', 'dpp', 'qna', 'online_mcq']
   },
   {

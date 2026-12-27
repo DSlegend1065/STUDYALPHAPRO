@@ -40,6 +40,7 @@ import { registerTelegramLiveRoutes } from './server/telegramLive.ts';
 import { registerMaterialValidationRoutes } from './server/materialDedupeBackend.ts';
 import { registerSiteStateRoutes } from './server/siteStateBackend.ts';
 import { registerProtonDriveRoutes } from './server/protonDriveBackend.ts';
+import { PhotoEditorAiError, analyzePhotoEditWithAi } from './server/photoEditorAi.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -252,6 +253,7 @@ app.use((req, res, next) => {
     req.path === '/api/ai/yuki-transcribe' ||
     req.path === '/api/ai/yuki-tts' ||
     req.path === '/api/ai/yuki-generate-image' ||
+    req.path === '/api/ai/edit-image' ||
     req.path.startsWith('/api/materials/') ||
     req.path.startsWith('/api/site-state/') ||
     req.path === '/api/admin/unlock'
@@ -6944,6 +6946,35 @@ app.post('/api/ai/yuki-generate-image', express.json({ limit: '256kb' }), async 
       ok: false,
       error: 'IMAGE_GEN_FAILED',
       message: (err as Error)?.message || 'Yuki could not generate that image right now.'
+    });
+  }
+});
+
+// Admin Portal Photo Studio AI Edit (Erase Selected Area, Recolor Harmony, Describe Your Ideas)
+app.post('/api/ai/edit-image', express.json({ limit: '16mb' }), async (req, res) => {
+  const body = (req.body || {}) as Record<string, unknown>;
+  try {
+    const mode =
+      body.mode === 'erase' || body.mode === 'recolor' || body.mode === 'idea'
+        ? body.mode
+        : 'idea';
+    const result = await analyzePhotoEditWithAi({
+      mode,
+      imageDataUrl: typeof body.imageDataUrl === 'string' ? body.imageDataUrl : '',
+      maskDataUrl: typeof body.maskDataUrl === 'string' ? body.maskDataUrl : undefined,
+      prompt: typeof body.prompt === 'string' ? body.prompt : undefined,
+      targetColor: typeof body.targetColor === 'string' ? body.targetColor : undefined
+    });
+    res.json(result);
+  } catch (err) {
+    if (err instanceof PhotoEditorAiError) {
+      res.status(err.statusCode).json({ ok: false, error: err.code, message: err.message });
+      return;
+    }
+    res.status(502).json({
+      ok: false,
+      error: 'AI_EDIT_FAILED',
+      message: (err as Error)?.message || 'Could not apply AI photo edit right now.'
     });
   }
 });

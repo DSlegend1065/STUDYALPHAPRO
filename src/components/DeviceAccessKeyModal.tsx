@@ -102,7 +102,7 @@ export const DeviceAccessKeyModal: React.FC<DeviceAccessKeyModalProps> = ({
         setSuccessMessage(
           result.verification?.durationType === 'LIFETIME'
             ? result.message ||
-              'Lifetime VIP unlocked! Aarambh Batch & MPS Works are unlocked forever.'
+              'Lifetime VIP unlocked! Aarambh Batch & Study with Alpha are unlocked forever.'
             : 'Verified! Unlocking content...'
         );
         playSound('success', true);

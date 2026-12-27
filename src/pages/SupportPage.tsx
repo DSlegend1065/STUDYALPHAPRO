@@ -49,7 +49,7 @@ export const SupportPage: React.FC = () => {
         </motion.div>
 
         {/* Official Support Channels Grid */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5">
+        <div className="sapro-hover-scope grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5">
           {/* Telegram Channel */}
           <motion.div
             initial={{ opacity: 0, y: 16, scale: 0.96 }}
@@ -226,7 +226,7 @@ export const SupportPage: React.FC = () => {
         </div>
       </motion.div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5">
+      <div className="sapro-hover-scope grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5">
         <motion.div
           initial={{ opacity: 0, y: 16, scale: 0.96 }}
           animate={{ opacity: 1, y: 0, scale: 1 }}

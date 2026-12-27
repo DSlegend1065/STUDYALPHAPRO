@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { Suspense, lazy, useState, useEffect, useRef } from 'react';
 import { MotionConfig } from 'framer-motion';
 import { StudyProvider, useStudy } from './context/StudyContext';
 import { MotionBlurProvider, emitCrispBlurTransition } from './context/MotionBlurContext';
@@ -12,16 +12,24 @@ import {
 } from './services/predictiveVideoPreloader';
 import { Header, MainNavTab } from './components/Header';
 import { HomePage, BatchViewId } from './pages/HomePage';
-import { AdminPortalPage } from './pages/AdminPortalPage';
-import { SupportPage } from './pages/SupportPage';
-import { StudentAiChatPage } from './pages/StudentAiChatPage';
-import { LecturePlayerModal } from './components/LecturePlayerModal';
-import { StudyPhotoPreviewModal } from './components/StudyPhotoPreviewModal';
-import { AdminPinModal } from './components/AdminPinModal';
 import { LightsOutOverlay } from './components/LightsOutOverlay';
 import { TelegramModal } from './components/TelegramModal';
 import { AppLoadingScreen } from './components/AppLoadingScreen';
 import { ModeSwitchWelcomeOverlay } from './components/WelcomeBootOnboarding';
+import { AdminPinModal } from './components/AdminPinModal';
+
+const AdminPortalPage = lazy(() =>
+  import('./pages/AdminPortalPage').then((m) => ({ default: m.AdminPortalPage }))
+);
+const SupportPage = lazy(() =>
+  import('./pages/SupportPage').then((m) => ({ default: m.SupportPage }))
+);
+const LecturePlayerModal = lazy(() =>
+  import('./components/LecturePlayerModal').then((m) => ({ default: m.LecturePlayerModal }))
+);
+const StudyPhotoPreviewModal = lazy(() =>
+  import('./components/StudyPhotoPreviewModal').then((m) => ({ default: m.StudyPhotoPreviewModal }))
+);
 import { Footer } from './components/Footer';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { AmbientSmokeBackground } from './components/AmbientSmokeBackground';
@@ -126,7 +134,7 @@ const MainAppContent: React.FC = () => {
   const [activeNavTab, setActiveNavTab] = useState<MainNavTab>(() => {
     const cached = readCachedNavTree();
     const savedTab = cached.activeNavTab as string | undefined;
-    if (savedTab === 'support' || savedTab === 'ai_chat') {
+    if (savedTab === 'support') {
       return savedTab;
     }
     return 'explore';
@@ -421,9 +429,12 @@ const MainAppContent: React.FC = () => {
               selSubLower.startsWith('next_toppers'))
         )));
 
-  const hideTopHeader =
-    (activeNavTab === 'ai_chat' && !(isAdminPortalOpen && isAdmin)) ||
-    isNextToppersViewportActive;
+  const isPortalSubViewActive =
+    !(isAdminPortalOpen && isAdmin) &&
+    activeNavTab === 'explore' &&
+    (homeView !== 'root' || Boolean(selectedSubjectId));
+
+  const hideTopHeader = isPortalSubViewActive;
 
   return (
     <>
@@ -496,15 +507,10 @@ const MainAppContent: React.FC = () => {
         <main
           id="main-content-area"
           style={{
-            paddingBottom:
-              activeNavTab === 'ai_chat' && !(isAdminPortalOpen && isAdmin)
-                ? '0px'
-                : 'calc(env(safe-area-inset-bottom, 0px) + 2.5rem)'
+            paddingBottom: 'calc(env(safe-area-inset-bottom, 0px) + 2.5rem)'
           }}
           className={
-            activeNavTab === 'ai_chat' && !(isAdminPortalOpen && isAdmin)
-              ? 'relative z-10 flex-1 flex flex-col w-full min-h-0 min-w-0 px-0 pt-0'
-              : isNextToppersViewportActive
+            isPortalSubViewActive
               ? 'relative z-10 flex-1 w-full min-h-[65dvh] max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 pt-0 sm:pt-4 min-w-0'
               : 'relative z-10 flex-1 w-full min-h-[65dvh] max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 pt-2 sm:pt-3 min-w-0'
           }
@@ -515,78 +521,70 @@ const MainAppContent: React.FC = () => {
               viewKey === 'explore' && homeEnterPulse > 0
                 ? 'sapro-home-enter-blur'
                 : 'sapro-crisp-blur-in'
-            } ${
-              activeNavTab === 'ai_chat' && !(isAdminPortalOpen && isAdmin)
-                ? 'w-full flex-1 flex flex-col min-h-0'
-                : 'w-full'
-            }`}
+            } w-full`}
           >
-            {isAdminPortalOpen && isAdmin ? (
-              <AdminPortalPage
-                onSwitchToLiveMode={() => {
-                  emitCrispBlurTransition('home');
-                  setIsAdminPortalOpen(false);
-                  setHomeEnterPulse((n) => n + 1);
-                }}
-              />
-            ) : activeNavTab === 'support' ? (
-              <SupportPage />
-            ) : activeNavTab === 'ai_chat' ? (
-              <StudentAiChatPage onExitAiMode={() => handleNavTabChange('explore')} />
-            ) : (
-              <HomePage
-                currentView={homeView}
-                onViewChange={setHomeView}
-                onSelectSubject={(subId) => {
-                  setSelectedSubjectId(subId);
-                  setSelectedSubFolderId(null);
-                  setIsAdminPortalOpen(false);
-                }}
-                onOpenAdmin={handleOpenAdmin}
-              />
-            )}
+            <Suspense fallback={<div className="min-h-[45vh] w-full" />}>
+              {isAdminPortalOpen && isAdmin ? (
+                <AdminPortalPage
+                  onSwitchToLiveMode={() => {
+                    emitCrispBlurTransition('home');
+                    setIsAdminPortalOpen(false);
+                    setHomeEnterPulse((n) => n + 1);
+                  }}
+                />
+              ) : activeNavTab === 'support' ? (
+                <SupportPage />
+              ) : (
+                <HomePage
+                  currentView={homeView}
+                  onViewChange={setHomeView}
+                  onSelectSubject={(subId) => {
+                    setSelectedSubjectId(subId);
+                    setSelectedSubFolderId(null);
+                    setIsAdminPortalOpen(false);
+                  }}
+                  onOpenAdmin={handleOpenAdmin}
+                />
+              )}
+            </Suspense>
           </div>
         </main>
 
-        {!(activeNavTab === 'ai_chat' && !(isAdminPortalOpen && isAdmin)) && (
-          <Footer
-            forceDarkCanvas={false}
-            accentTone={isNextToppersViewportActive ? 'emerald' : 'blue'}
-          />
-        )}
+        <Footer
+          forceDarkCanvas={false}
+          accentTone={isNextToppersViewportActive ? 'emerald' : 'blue'}
+        />
       </div>
 
-      {!(activeNavTab === 'ai_chat' && !(isAdminPortalOpen && isAdmin)) && (
-        <>
-          <LivingBottomBubble />
-          <StudyMaterialMemeWidget />
-        </>
-      )}
+      <LivingBottomBubble />
+      <StudyMaterialMemeWidget />
 
-      {activePreviewMaterial &&
-      (activePreviewMaterial.type === 'photo' || activePreviewMaterial.subFolderId === 'photos') ? (
-        <StudyPhotoPreviewModal
-          key={`photo-${activePreviewMaterial.id}`}
-          material={activePreviewMaterial}
-          onClose={() => setActivePreviewMaterial(null)}
-        />
-      ) : activePreviewMaterial ? (
-        <LecturePlayerModal
-          key={`doc-${activePreviewMaterial.id}`}
-          material={activePreviewMaterial}
-          initialFullscreen={preservePlayerFullscreen}
-          onSelectMaterial={(nextMat, keepFs) => {
-            emitCrispBlurTransition('micro');
-            setPreservePlayerFullscreen(Boolean(keepFs));
-            setActivePreviewMaterial(nextMat);
-          }}
-          onClose={() => {
-            emitCrispBlurTransition('micro');
-            setPreservePlayerFullscreen(false);
-            setActivePreviewMaterial(null);
-          }}
-        />
-      ) : null}
+      <Suspense fallback={null}>
+        {activePreviewMaterial &&
+        (activePreviewMaterial.type === 'photo' || activePreviewMaterial.subFolderId === 'photos') ? (
+          <StudyPhotoPreviewModal
+            key={`photo-${activePreviewMaterial.id}`}
+            material={activePreviewMaterial}
+            onClose={() => setActivePreviewMaterial(null)}
+          />
+        ) : activePreviewMaterial ? (
+          <LecturePlayerModal
+            key={`doc-${activePreviewMaterial.id}`}
+            material={activePreviewMaterial}
+            initialFullscreen={preservePlayerFullscreen}
+            onSelectMaterial={(nextMat, keepFs) => {
+              emitCrispBlurTransition('micro');
+              setPreservePlayerFullscreen(Boolean(keepFs));
+              setActivePreviewMaterial(nextMat);
+            }}
+            onClose={() => {
+              emitCrispBlurTransition('micro');
+              setPreservePlayerFullscreen(false);
+              setActivePreviewMaterial(null);
+            }}
+          />
+        ) : null}
+      </Suspense>
 
       <AdminPinModal
         isOpen={isAdminPinModalOpen}
@@ -606,16 +604,23 @@ const MainAppContent: React.FC = () => {
       {!(lightsOutEnabled && !isAdmin) && bootStage === 'loading' && (
         <AppLoadingScreen
           isReady
-          onComplete={() => setBootStage('welcome')}
-          onSkip={() => setBootStage('welcome')}
+          onComplete={() => {
+            setBootStage('welcome');
+            setHomeEnterPulse((n) => n + 1);
+          }}
+          onSkip={() => {
+            setBootStage('welcome');
+            setHomeEnterPulse((n) => n + 1);
+          }}
         />
       )}
 
       {!(lightsOutEnabled && !isAdmin) && (
         <ModeSwitchWelcomeOverlay
           mode={bootStage === 'welcome' ? 'varom' : null}
-          requireContinue
-          onDismiss={() => setBootStage('done')}
+          onDismiss={() => {
+            setBootStage('done');
+          }}
         />
       )}
 

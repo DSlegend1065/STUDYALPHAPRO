@@ -1,7 +1,7 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { motion } from 'framer-motion';
 import { useStudy } from '../context/StudyContext';
-import { NEXT_TOPPERS_SUBJECT_DPS } from '../data/initialData';
+import { NEXT_TOPPERS_SUBJECT_DPS, EXTRA_BATCH_DPS } from '../data/initialData';
 import {
   doesMaterialBelongToSubject,
   resolveConsolidatedScienceSubjectId,
@@ -11,10 +11,7 @@ import {
   LanguageCourseTrackId
 } from '../utils/scienceConsolidation';
 import { StudyMaterial } from '../types';
-import { SubfolderFormatDp, SubjectFolderFadedDp } from '../components/FolderIcon';
-import { CustomSubjectFolderEmoji, CustomGoogleEmoji } from '../components/CustomGoogleEmoji';
 import { LecturePreviewRow } from '../components/LecturePreviewRow';
-import { ElasticScrollRow } from '../components/ElasticScrollRow';
 import { isDirectVideoFileUrl, extractYouTubeId, isProtonDriveUrl, isWebLinkResource, resolveMediaUrl } from '../utils/driveUtils';
 import { deduplicateMaterialsList } from '../utils/materialDedupe';
 import { isCloudFileUrl, prefetchCloudFile } from '../utils/cloudFileStorage';
@@ -27,21 +24,17 @@ import { schedulePredictiveVideoPreload } from '../services/predictiveVideoPrelo
 import { prewarmVideoDurations } from '../utils/videoDurationService';
 import {
   ArrowLeft,
-  ArrowRight,
   Search,
   FileText,
   Play,
   Trash2,
-  Layers,
   ChevronRight,
   Download,
   ExternalLink,
   ListChecks,
   X,
-  Image as ImageIcon,
   UploadCloud,
-  Lock,
-  Folder
+  Lock
 } from 'lucide-react';
 import { DeviceAccessKeyModal } from '../components/DeviceAccessKeyModal';
 import { AdminPinModal } from '../components/AdminPinModal';
@@ -55,10 +48,7 @@ import {
 import { playSound, triggerHaptic } from '../utils/soundAndHaptics';
 import { ProgressiveFolderImage } from '../components/ProgressiveFolderImage';
 import { MpsDpVideo } from '../components/MpsDpVideo';
-import {
-  MODERN_BATCH_SUBFOLDER_DPS,
-  MPS_GLASS_SOURCES
-} from '../assets/mpsGlassAssets';
+import { MPS_GLASS_SOURCES } from '../assets/mpsGlassAssets';
 import { useMotionBlur, emitCrispBlurTransition } from '../context/MotionBlurContext';
 
 const AARAMBH_BATCH_SUBJECT_IDS = new Set([
@@ -75,32 +65,6 @@ const AARAMBH_BATCH_SUBJECT_IDS = new Set([
   'sst',
   'sanskrit'
 ]);
-
-const DEFAULT_SUBFOLDER_ASSET_URLS = new Set([
-  '/lecture-dp.jpg',
-  '/notes-dp.jpg',
-  '/qna-dp.svg'
-]);
-
-const SUBFOLDER_DEFAULT_DPS: Record<string, string> = {
-  lecture: '/lecture-dp.jpg',
-  photos: '/liquid-glass-photos-dp.jpg',
-  test: '/test-dp.jpg',
-  online_mcq: '/test-dp.jpg',
-  module: '/module-dp.jpg',
-  notes: '/notes-dp.jpg',
-  qna: '/qna-dp.svg',
-  acp: '/acp-dp.jpg',
-  dpp: '/dpp-dp.jpg'
-};
-
-const MPS_GLASS_DPS: Record<string, string> = {
-  notes: MPS_GLASS_SOURCES.notes.fallback,
-  lecture: MPS_GLASS_SOURCES.lecture.fallback,
-  photos: '/liquid-glass-photos-dp.jpg',
-  qna: MPS_GLASS_SOURCES.qna.fallback,
-  sample_papers: MPS_GLASS_SOURCES.sample_papers.fallback
-};
 
 const FAST_EASE = [0.16, 1, 0.3, 1] as const;
 
@@ -124,6 +88,7 @@ export const SubjectMaterialsPage: React.FC<SubjectMaterialsPageProps> = ({
     subFolders,
     studyMaterials,
     customFolders,
+    folderDpOverrides,
     selectedSubjectId,
     selectedSubFolderId,
     setSelectedSubFolderId,
@@ -137,11 +102,9 @@ export const SubjectMaterialsPage: React.FC<SubjectMaterialsPageProps> = ({
     hapticsEnabled,
     showToast,
     openFolderWithLoading,
-    isCatalogSyncing,
-    uiMode
+    isCatalogSyncing
   } = useStudy();
   const { isLowEndDevice } = useMotionBlur();
-  const isOldUi = uiMode === 'old';
 
   const [selectedCourseTrackId, setSelectedCourseTrackId] = useState<LanguageCourseTrackId | null>(null);
   const [localSearch, setLocalSearch] = useState('');
@@ -252,23 +215,6 @@ export const SubjectMaterialsPage: React.FC<SubjectMaterialsPageProps> = ({
     }
   }, [selectedSubFolderId, isAdmin, onlineMcqUnlocked, setSelectedSubFolderId]);
 
-  const isAarambhBatchSubject =
-    activeBatchId === 'aarambh' ||
-    (!activeBatchId && AARAMBH_BATCH_SUBJECT_IDS.has(safeSubjectId.toLowerCase()));
-
-  const resolveSubFolderDpImage = (sf: { id: string; avatarUrl?: string }) => {
-    if (isMpsSubject) {
-      return MPS_GLASS_DPS[sf.id];
-    }
-    // Use redesigned studio DPs for Lecture, Notes, and Q&A on every batch EXCEPT Aarambh batch
-    if (!isAarambhBatchSubject && MODERN_BATCH_SUBFOLDER_DPS[sf.id]) {
-      const hasCustomOverride =
-        Boolean(sf.avatarUrl) && !DEFAULT_SUBFOLDER_ASSET_URLS.has(sf.avatarUrl!);
-      return hasCustomOverride ? sf.avatarUrl : MODERN_BATCH_SUBFOLDER_DPS[sf.id];
-    }
-    return sf.avatarUrl || SUBFOLDER_DEFAULT_DPS[sf.id];
-  };
-
   const subjectMaterials = useMemo(() => {
     if (!safeSubjectId) return [];
     return studyMaterials.filter((m) =>
@@ -324,18 +270,6 @@ export const SubjectMaterialsPage: React.FC<SubjectMaterialsPageProps> = ({
       return true;
     });
   }, [subFolders, subject, safeSubjectId, trackScopedMaterials]);
-
-  const chapters = useMemo(() => {
-    const set = new Set<string>();
-    trackScopedMaterials.forEach((m) => {
-      const ch = (m.chapter || '').trim();
-      const lower = ch.toLowerCase();
-      if (ch && lower !== 'general' && lower !== 'study notes') {
-        set.add(ch);
-      }
-    });
-    return Array.from(set);
-  }, [trackScopedMaterials]);
 
   const activeMaterials = useMemo(() => {
     if (!selectedSubFolderId) return [];
@@ -594,13 +528,14 @@ export const SubjectMaterialsPage: React.FC<SubjectMaterialsPageProps> = ({
     return null;
   }
 
-  const isSudharshanUi = false;
   const isNextToppersTheme =
     activeBatchId === 'aarambh' ||
     activeBatchId === 'abhay_26' ||
     (!activeBatchId &&
       (AARAMBH_BATCH_SUBJECT_IDS.has(safeSubjectId.toLowerCase()) ||
         safeSubjectId.toLowerCase().startsWith('abhay_')));
+
+  const isBlueTheme = !isNextToppersTheme;
 
   const getSubFolderStats = (sfId: string) => {
     let videos = 0;
@@ -619,36 +554,111 @@ export const SubjectMaterialsPage: React.FC<SubjectMaterialsPageProps> = ({
     return { videos, pdfs, tests, total: videos + pdfs + tests };
   };
 
-  if (isNextToppersTheme) {
+  const activeTopDpUrl = useMemo(() => {
+    if (isNextToppersTheme) {
+      return EXTRA_BATCH_DPS.next_toppers;
+    }
+    if (isMpsSubject) {
+      return (
+        folderDpOverrides['mps'] ||
+        folderDpOverrides['mps_works'] ||
+        subject.avatarUrl ||
+        EXTRA_BATCH_DPS.mps_works
+      );
+    }
+    if (isPwBatchSubject) {
+      return folderDpOverrides['pw'] || EXTRA_BATCH_DPS.pw;
+    }
+    if (activeBatchId && folderDpOverrides[activeBatchId]) {
+      return folderDpOverrides[activeBatchId];
+    }
+    if (activeBatchId === 'science_and_fun') {
+      return EXTRA_BATCH_DPS.science_and_fun;
+    }
     return (
-      <div
-        key={selectedSubjectId}
-        className="relative min-h-[78vh] max-w-6xl mx-auto px-0.5 sm:px-2 select-none text-[#0F172A] dark:text-[#F2F4F8]"
-      >
-        <div className="relative z-10 space-y-4 sm:space-y-5 pb-10">
+      folderDpOverrides[safeSubjectId] ||
+      subject.avatarUrl ||
+      EXTRA_BATCH_DPS.aarambh
+    );
+  }, [
+    isNextToppersTheme,
+    isMpsSubject,
+    isPwBatchSubject,
+    activeBatchId,
+    folderDpOverrides,
+    safeSubjectId,
+    subject.avatarUrl
+  ]);
+
+  const isTopDpVideo = Boolean(
+    activeTopDpUrl && (activeTopDpUrl.endsWith('.mp4') || activeTopDpUrl.endsWith('.webm'))
+  );
+
+  const topBrandPrimary = isNextToppersTheme
+    ? 'StudyAlpha'
+    : isMpsSubject
+    ? 'Study with'
+    : isPwBatchSubject
+    ? 'Physics'
+    : activeBatchTitle || subject.title;
+
+  const topBrandAccent = isNextToppersTheme
+    ? 'Pro'
+    : isMpsSubject
+    ? 'Alpha'
+    : isPwBatchSubject
+    ? 'Wallah'
+    : '';
+
+  const barSurfaceClass = isBlueTheme ? 'sapro-web-bar' : 'nt-web-bar';
+  const panelSurfaceClass = isBlueTheme ? 'sapro-web-panel' : 'nt-web-panel';
+  const cardSurfaceClass = isBlueTheme ? 'sapro-web-card' : 'nt-web-card';
+  const inputSurfaceClass = isBlueTheme ? 'sapro-web-input' : 'nt-web-input';
+
+  return (
+    <div
+      key={selectedSubjectId}
+      className="relative min-h-[78vh] max-w-6xl mx-auto px-0.5 sm:px-2 select-none text-[#0F172A] dark:text-[#F2F4F8]"
+    >
+      <div className="relative z-10 space-y-4 sm:space-y-5 pb-10">
         {/* Minimal Sticky Top Header */}
-        <div className="sticky top-0 sm:top-[max(0.5rem,env(safe-area-inset-top))] z-40 nt-web-bar -mx-3 sm:mx-0 rounded-none sm:rounded-2xl border-x-0 border-t-0 sm:border px-4 sm:px-5 py-2.5 flex flex-nowrap items-center justify-between gap-2 sm:gap-3">
+        <div
+          className={`sticky top-0 sm:top-[max(0.5rem,env(safe-area-inset-top))] z-40 ${barSurfaceClass} -mx-3 sm:mx-0 rounded-none sm:rounded-2xl border-x-0 border-t-0 sm:border px-4 sm:px-5 py-2.5 flex flex-nowrap items-center justify-between gap-2 sm:gap-3`}
+        >
           <button
             type="button"
             onClick={onResetToBatches || onBack}
             className="no-liquid flex items-center gap-2.5 sm:gap-3 min-w-0 cursor-pointer"
           >
-            <span className="w-9 h-9 sm:w-10 sm:h-10 rounded-[12px] sm:rounded-xl overflow-hidden border border-[#D4EFE0] dark:border-white/15 bg-slate-900 shrink-0 shadow-xs">
-              <img
-                src="/assets/aistudio/IMG-20261227-WA0005_88222f95.jpg"
-                alt="StudyAlpha Pro"
-                loading="eager"
-                onError={(e) => {
-                  const target = e.currentTarget;
-                  if (target.dataset.fallbackApplied === '1') return;
-                  target.dataset.fallbackApplied = '1';
-                  target.src = '/pwa-192x192.png';
-                }}
-                className="w-full h-full object-cover"
-              />
+            <span
+              className={`w-9 h-9 sm:w-10 sm:h-10 rounded-[12px] sm:rounded-xl overflow-hidden bg-slate-900 shrink-0 shadow-xs border ${
+                isBlueTheme ? 'border-[#CFE3FD]' : 'border-[#D4EFE0] dark:border-white/15'
+              }`}
+            >
+              {isTopDpVideo ? (
+                <MpsDpVideo alt={topBrandPrimary} className="w-full h-full object-cover" />
+              ) : (
+                <img
+                  src={activeTopDpUrl}
+                  alt={topBrandPrimary}
+                  loading="eager"
+                  onError={(e) => {
+                    const target = e.currentTarget;
+                    if (target.dataset.fallbackApplied === '1') return;
+                    target.dataset.fallbackApplied = '1';
+                    target.src = '/pwa-192x192.png';
+                  }}
+                  className="w-full h-full object-cover"
+                />
+              )}
             </span>
             <span className="text-[17px] sm:text-base font-extrabold text-[#0F172A] dark:text-white truncate tracking-tight">
-              StudyAlpha <span className="text-[#059669] dark:text-emerald-400">Pro</span>
+              {topBrandPrimary}{' '}
+              {topBrandAccent && (
+                <span className={isBlueTheme ? 'text-[#2563EB]' : 'text-[#059669] dark:text-emerald-400'}>
+                  {topBrandAccent}
+                </span>
+              )}
             </span>
           </button>
 
@@ -661,7 +671,11 @@ export const SubjectMaterialsPage: React.FC<SubjectMaterialsPageProps> = ({
                   triggerHaptic('light', hapticsEnabled);
                   setIsUploadModalOpen(true);
                 }}
-                className="no-liquid inline-flex items-center justify-center gap-1 sm:gap-1.5 rounded-full h-9 px-3 sm:px-4 text-[12px] sm:text-[13px] font-bold text-white bg-gradient-to-r from-[#10B981] to-[#059669] hover:from-[#059669] hover:to-[#047857] cursor-pointer transition-all whitespace-nowrap shadow-[0_4px_12px_-4px_rgba(5,150,105,0.55)]"
+                className={`no-liquid inline-flex items-center justify-center gap-1 sm:gap-1.5 rounded-full h-9 px-3 sm:px-4 text-[12px] sm:text-[13px] font-bold text-white cursor-pointer transition-all whitespace-nowrap ${
+                  isBlueTheme
+                    ? 'bg-gradient-to-r from-[#3B82F6] to-[#2563EB] hover:from-[#2563EB] hover:to-[#1D4ED8] shadow-[0_4px_12px_-4px_rgba(37,99,235,0.55)]'
+                    : 'bg-gradient-to-r from-[#10B981] to-[#059669] hover:from-[#059669] hover:to-[#047857] shadow-[0_4px_12px_-4px_rgba(5,150,105,0.55)]'
+                }`}
               >
                 <UploadCloud className="w-3.5 h-3.5 shrink-0" />
                 <span className="sm:hidden">Add</span>
@@ -672,20 +686,32 @@ export const SubjectMaterialsPage: React.FC<SubjectMaterialsPageProps> = ({
             <button
               type="button"
               onClick={onResetToBatches || onBack}
-              className="no-liquid inline-flex items-center gap-1.5 rounded-full bg-white hover:bg-[#E9FBF1] dark:bg-slate-800 dark:hover:bg-emerald-500/20 border border-[#BFEAD2] hover:border-[#059669] dark:border-white/15 h-9 px-3.5 sm:px-4 text-[13px] font-semibold sm:font-bold text-[#059669] sm:text-[#0F172A] dark:text-white cursor-pointer transition-colors whitespace-nowrap shrink-0 shadow-[0_2px_8px_-3px_rgba(5,150,105,0.22)] sm:shadow-sm"
+              className={`no-liquid inline-flex items-center gap-1.5 rounded-full bg-white h-9 px-3.5 sm:px-4 text-[13px] font-semibold sm:font-bold cursor-pointer transition-colors whitespace-nowrap shrink-0 ${
+                isBlueTheme
+                  ? 'hover:bg-[#EFF6FF] border border-[#BFDBFE] hover:border-[#2563EB] text-[#2563EB] sm:text-[#0F172A] shadow-[0_2px_8px_-3px_rgba(37,99,235,0.22)] sm:shadow-sm'
+                  : 'hover:bg-[#E9FBF1] dark:bg-slate-800 dark:hover:bg-emerald-500/20 border border-[#BFEAD2] hover:border-[#059669] dark:border-white/15 text-[#059669] sm:text-[#0F172A] dark:text-white shadow-[0_2px_8px_-3px_rgba(5,150,105,0.22)] sm:shadow-sm'
+              }`}
             >
-              <ArrowLeft className="w-3.5 h-3.5 text-[#059669] dark:text-emerald-400 shrink-0" />
+              <ArrowLeft
+                className={`w-3.5 h-3.5 shrink-0 ${
+                  isBlueTheme ? 'text-[#2563EB]' : 'text-[#059669] dark:text-emerald-400'
+                }`}
+              />
               <span>All Batches</span>
             </button>
           </div>
         </div>
 
-        {/* Crisp Boxed Green Back Pill & Content Breadcrumb Toolbar */}
-        <div className="nt-web-panel rounded-2xl px-3.5 py-2.5 sm:px-4 sm:py-3 flex items-center gap-3 flex-wrap">
+        {/* Crisp Boxed Back Pill & Content Breadcrumb Toolbar */}
+        <div className={`${panelSurfaceClass} rounded-2xl px-3.5 py-2.5 sm:px-4 sm:py-3 flex items-center gap-3 flex-wrap`}>
           <button
             type="button"
             onClick={handleBackNavigation}
-            className="no-liquid inline-flex items-center justify-center gap-1.5 rounded-full bg-gradient-to-r from-[#10B981] to-[#059669] hover:from-[#059669] hover:to-[#047857] text-white h-9 px-4.5 text-xs sm:text-sm font-bold active:scale-[0.98] transition-all cursor-pointer shrink-0 whitespace-nowrap shadow-[0_4px_14px_-4px_rgba(5,150,105,0.6)]"
+            className={`no-liquid inline-flex items-center justify-center gap-1.5 rounded-full text-white h-9 px-4.5 text-xs sm:text-sm font-bold active:scale-[0.98] transition-all cursor-pointer shrink-0 whitespace-nowrap ${
+              isBlueTheme
+                ? 'bg-gradient-to-r from-[#3B82F6] to-[#2563EB] hover:from-[#2563EB] hover:to-[#1D4ED8] shadow-[0_4px_14px_-4px_rgba(37,99,235,0.6)]'
+                : 'bg-gradient-to-r from-[#10B981] to-[#059669] hover:from-[#059669] hover:to-[#047857] shadow-[0_4px_14px_-4px_rgba(5,150,105,0.6)]'
+            }`}
           >
             <ArrowLeft className="w-4 h-4 stroke-[2.5]" />
             <span>Back</span>
@@ -698,9 +724,11 @@ export const SubjectMaterialsPage: React.FC<SubjectMaterialsPageProps> = ({
             <button
               type="button"
               onClick={onBack}
-              className="no-liquid font-semibold text-[#64748B] dark:text-slate-400 hover:text-[#059669] dark:hover:text-emerald-400 cursor-pointer transition-colors shrink-0"
+              className={`no-liquid font-semibold text-[#64748B] dark:text-slate-400 cursor-pointer transition-colors shrink-0 ${
+                isBlueTheme ? 'hover:text-[#2563EB]' : 'hover:text-[#059669] dark:hover:text-emerald-400'
+              }`}
             >
-              Content
+              {isMpsSubject ? 'Batches' : 'Content'}
             </button>
 
             <ChevronRight className="w-3.5 h-3.5 shrink-0 text-[#94A3B8] dark:text-slate-500" />
@@ -713,7 +741,9 @@ export const SubjectMaterialsPage: React.FC<SubjectMaterialsPageProps> = ({
               }}
               className={`no-liquid truncate shrink-0 cursor-pointer transition-colors ${
                 selectedSubFolderId || activeCourseTrack
-                  ? 'font-semibold text-[#64748B] dark:text-slate-400 hover:text-[#059669] dark:hover:text-emerald-400'
+                  ? `font-semibold text-[#64748B] dark:text-slate-400 ${
+                      isBlueTheme ? 'hover:text-[#2563EB]' : 'hover:text-[#059669] dark:hover:text-emerald-400'
+                    }`
                   : 'font-extrabold text-[#0F172A] dark:text-white'
               }`}
             >
@@ -728,7 +758,9 @@ export const SubjectMaterialsPage: React.FC<SubjectMaterialsPageProps> = ({
                   onClick={() => setSelectedSubFolderId(null)}
                   className={`no-liquid truncate shrink-0 cursor-pointer transition-colors ${
                     selectedSubFolderId
-                      ? 'font-semibold text-[#64748B] dark:text-slate-400 hover:text-[#059669] dark:hover:text-emerald-400'
+                      ? `font-semibold text-[#64748B] dark:text-slate-400 ${
+                          isBlueTheme ? 'hover:text-[#2563EB]' : 'hover:text-[#059669] dark:hover:text-emerald-400'
+                        }`
                       : 'font-extrabold text-[#0F172A] dark:text-white'
                   }`}
                 >
@@ -740,7 +772,11 @@ export const SubjectMaterialsPage: React.FC<SubjectMaterialsPageProps> = ({
             {selectedSubFolderId && (
               <>
                 <ChevronRight className="w-3.5 h-3.5 shrink-0 text-[#94A3B8] dark:text-slate-500" />
-                <span className="font-extrabold text-[#065F46] dark:text-emerald-300 shrink-0">
+                <span
+                  className={`font-extrabold shrink-0 ${
+                    isBlueTheme ? 'text-[#1D4ED8]' : 'text-[#065F46] dark:text-emerald-300'
+                  }`}
+                >
                   {selectedSubFolderId === 'photos'
                     ? 'Photos'
                     : subFolders.find((s) => s.id === selectedSubFolderId)?.title || selectedSubFolderId}
@@ -753,11 +789,11 @@ export const SubjectMaterialsPage: React.FC<SubjectMaterialsPageProps> = ({
         {/* Course Tracks, Subfolders, or Materials */}
         {hasCourseTrackLevel && !selectedCourseTrackId ? (
           <motion.div
-            key={`nt-tracks-${safeSubjectId}`}
+            key={`tracks-${safeSubjectId}`}
             initial={{ opacity: 0, y: 6 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.14, ease: FAST_EASE }}
-            className="sapro-crisp-blur-in space-y-3"
+            className="sapro-crisp-blur-in sapro-hover-scope space-y-3"
           >
             {courseTrackOptions.map((track, idx) => {
               const stats = getCourseTrackStats(track.id);
@@ -773,9 +809,13 @@ export const SubjectMaterialsPage: React.FC<SubjectMaterialsPageProps> = ({
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ duration: 0.12, delay: Math.min(idx, 6) * 0.025, ease: FAST_EASE }}
                   onClick={() => handleSelectCourseTrack(track.id)}
-                  className="nt-web-card group w-full rounded-[18px] sm:rounded-2xl px-3 py-2.5 sm:p-4 flex items-center gap-3 sm:gap-4 cursor-pointer"
+                  className={`${cardSurfaceClass} group w-full rounded-[18px] sm:rounded-2xl px-3 py-2.5 sm:p-4 flex items-center gap-3 sm:gap-4 cursor-pointer`}
                 >
-                  <div className="w-11 h-11 sm:w-14 sm:h-14 rounded-xl bg-[#EAF8F0] dark:bg-emerald-500/15 flex items-center justify-center shrink-0">
+                  <div
+                    className={`w-11 h-11 sm:w-14 sm:h-14 rounded-xl flex items-center justify-center shrink-0 ${
+                      isBlueTheme ? 'bg-[#EFF6FF]' : 'bg-[#EAF8F0] dark:bg-emerald-500/15'
+                    }`}
+                  >
                     <svg viewBox="0 0 36 32" className="w-7 h-6 sm:w-9 sm:h-8 block" aria-hidden="true">
                       <path d="M2 6C2 3.79 3.79 2 6 2H13.2C14.26 2 15.28 2.42 16.03 3.17L18.2 5.34C18.67 5.81 19.31 6.08 19.98 6.08H30C32.21 6.08 34 7.87 34 10.08V12H2V6Z" fill="#E8BE42" />
                       <rect x="2" y="8" width="32" height="22" rx="3.5" fill="#F5D55C" />
@@ -783,7 +823,11 @@ export const SubjectMaterialsPage: React.FC<SubjectMaterialsPageProps> = ({
                   </div>
 
                   <div className="min-w-0 flex-1 space-y-0.5">
-                    <h4 className="text-[14.5px] sm:text-[16.5px] font-bold text-[#111827] dark:text-white group-hover:text-[#059669] dark:group-hover:text-emerald-300 transition-colors leading-snug line-clamp-2 sm:truncate tracking-[-0.01em]">
+                    <h4
+                      className={`text-[14.5px] sm:text-[16.5px] font-bold text-[#111827] dark:text-white transition-colors leading-snug line-clamp-2 sm:truncate tracking-[-0.01em] ${
+                        isBlueTheme ? 'group-hover:text-[#2563EB]' : 'group-hover:text-[#059669] dark:group-hover:text-emerald-300'
+                      }`}
+                    >
                       {track.title}
                     </h4>
                     <p className="text-[12px] sm:text-[12.5px] font-normal sm:font-medium text-[#6B7280] dark:text-slate-400 tabular-nums line-clamp-2 sm:truncate">
@@ -791,7 +835,13 @@ export const SubjectMaterialsPage: React.FC<SubjectMaterialsPageProps> = ({
                     </p>
                   </div>
 
-                  <span className="w-8 h-8 sm:w-9 sm:h-9 rounded-[10px] sm:rounded-xl bg-white dark:bg-[#131F30] border border-[#D4EFE0] dark:border-slate-700 text-[#059669] sm:text-[#059669] dark:text-emerald-300 group-hover:bg-[#EAF8F0] dark:group-hover:bg-[#064E3B] group-hover:border-[#A7F3D0] dark:group-hover:border-[#34D399]/60 flex items-center justify-center shrink-0 transition-all group-hover:translate-x-0.5 shadow-[0_1px_4px_rgba(5,150,105,0.10)]">
+                  <span
+                    className={`w-8 h-8 sm:w-9 sm:h-9 rounded-[10px] sm:rounded-xl border flex items-center justify-center shrink-0 transition-all group-hover:translate-x-0.5 ${
+                      isBlueTheme
+                        ? 'bg-white border-[#CFE3FD] text-[#2563EB] group-hover:bg-[#EFF6FF] group-hover:border-[#93C5FD] shadow-[0_1px_4px_rgba(37,99,235,0.10)]'
+                        : 'bg-white dark:bg-[#131F30] border-[#D4EFE0] dark:border-slate-700 text-[#059669] dark:text-emerald-300 group-hover:bg-[#EAF8F0] dark:group-hover:bg-[#064E3B] group-hover:border-[#A7F3D0] dark:group-hover:border-[#34D399]/60 shadow-[0_1px_4px_rgba(5,150,105,0.10)]'
+                    }`}
+                  >
                     <ChevronRight className="w-4 h-4 stroke-[2.2]" />
                   </span>
                 </motion.div>
@@ -800,11 +850,11 @@ export const SubjectMaterialsPage: React.FC<SubjectMaterialsPageProps> = ({
           </motion.div>
         ) : !selectedSubFolderId ? (
           <motion.div
-            key={`nt-subfolders-${safeSubjectId}-${selectedCourseTrackId || 'direct'}`}
+            key={`subfolders-${safeSubjectId}-${selectedCourseTrackId || 'direct'}`}
             initial={{ opacity: 0, y: 6 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.14, ease: FAST_EASE }}
-            className="sapro-crisp-blur-in space-y-3"
+            className="sapro-crisp-blur-in sapro-hover-scope space-y-3"
           >
             {/* Single-Column Stacked Folder Rows with Warm Amber Folder Icons */}
             {currentSubFolders.map((sf, idx) => {
@@ -822,9 +872,13 @@ export const SubjectMaterialsPage: React.FC<SubjectMaterialsPageProps> = ({
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ duration: 0.12, delay: Math.min(idx, 6) * 0.025, ease: FAST_EASE }}
                   onClick={() => handleSelectSubFolder(sf.id)}
-                  className="nt-web-card group w-full rounded-[18px] sm:rounded-2xl px-3 py-2.5 sm:p-4 flex items-center gap-3 sm:gap-4 cursor-pointer"
+                  className={`${cardSurfaceClass} group w-full rounded-[18px] sm:rounded-2xl px-3 py-2.5 sm:p-4 flex items-center gap-3 sm:gap-4 cursor-pointer`}
                 >
-                  <div className="w-11 h-11 sm:w-14 sm:h-14 rounded-xl bg-[#EAF8F0] dark:bg-emerald-500/15 flex items-center justify-center shrink-0">
+                  <div
+                    className={`w-11 h-11 sm:w-14 sm:h-14 rounded-xl flex items-center justify-center shrink-0 ${
+                      isBlueTheme ? 'bg-[#EFF6FF]' : 'bg-[#EAF8F0] dark:bg-emerald-500/15'
+                    }`}
+                  >
                     <svg viewBox="0 0 36 32" className="w-7 h-6 sm:w-9 sm:h-8 block" aria-hidden="true">
                       <path d="M2 6C2 3.79 3.79 2 6 2H13.2C14.26 2 15.28 2.42 16.03 3.17L18.2 5.34C18.67 5.81 19.31 6.08 19.98 6.08H30C32.21 6.08 34 7.87 34 10.08V12H2V6Z" fill="#E8BE42" />
                       <rect x="2" y="8" width="32" height="22" rx="3.5" fill="#F5D55C" />
@@ -832,7 +886,11 @@ export const SubjectMaterialsPage: React.FC<SubjectMaterialsPageProps> = ({
                   </div>
 
                   <div className="min-w-0 flex-1 space-y-0.5">
-                    <h4 className="text-[14.5px] sm:text-[16.5px] font-bold text-[#111827] dark:text-white group-hover:text-[#059669] dark:group-hover:text-emerald-300 transition-colors leading-snug line-clamp-2 sm:truncate tracking-[-0.01em]">
+                    <h4
+                      className={`text-[14.5px] sm:text-[16.5px] font-bold text-[#111827] dark:text-white transition-colors leading-snug line-clamp-2 sm:truncate tracking-[-0.01em] ${
+                        isBlueTheme ? 'group-hover:text-[#2563EB]' : 'group-hover:text-[#059669] dark:group-hover:text-emerald-300'
+                      }`}
+                    >
                       {sf.title}
                     </h4>
                     <p className="text-[12px] sm:text-[12.5px] font-normal sm:font-medium text-[#6B7280] dark:text-slate-400 tabular-nums line-clamp-2 sm:truncate">
@@ -841,10 +899,12 @@ export const SubjectMaterialsPage: React.FC<SubjectMaterialsPageProps> = ({
                   </div>
 
                   <span
-                    className={`w-8 h-8 sm:w-9 sm:h-9 rounded-[10px] sm:rounded-xl border flex items-center justify-center shrink-0 transition-all shadow-[0_1px_4px_rgba(5,150,105,0.10)] ${
+                    className={`w-8 h-8 sm:w-9 sm:h-9 rounded-[10px] sm:rounded-xl border flex items-center justify-center shrink-0 transition-all ${
                       isLockedOnlineMcq
                         ? 'bg-amber-50 border-amber-300 text-amber-600 dark:bg-amber-500/20 dark:text-amber-300'
-                        : 'bg-white dark:bg-[#131F30] border-[#D4EFE0] dark:border-slate-700 text-[#059669] sm:text-[#059669] dark:text-emerald-300 group-hover:bg-[#EAF8F0] dark:group-hover:bg-[#064E3B] group-hover:border-[#A7F3D0] dark:group-hover:border-[#34D399]/60 group-hover:translate-x-0.5'
+                        : isBlueTheme
+                        ? 'bg-white border-[#CFE3FD] text-[#2563EB] group-hover:bg-[#EFF6FF] group-hover:border-[#93C5FD] group-hover:translate-x-0.5 shadow-[0_1px_4px_rgba(37,99,235,0.10)]'
+                        : 'bg-white dark:bg-[#131F30] border-[#D4EFE0] dark:border-slate-700 text-[#059669] dark:text-emerald-300 group-hover:bg-[#EAF8F0] dark:group-hover:bg-[#064E3B] group-hover:border-[#A7F3D0] dark:group-hover:border-[#34D399]/60 group-hover:translate-x-0.5 shadow-[0_1px_4px_rgba(5,150,105,0.10)]'
                     }`}
                   >
                     {isLockedOnlineMcq ? (
@@ -859,7 +919,7 @@ export const SubjectMaterialsPage: React.FC<SubjectMaterialsPageProps> = ({
           </motion.div>
         ) : (
           <motion.div
-            key={`nt-materials-${safeSubjectId}-${selectedSubFolderId}`}
+            key={`materials-${safeSubjectId}-${selectedSubFolderId}`}
             initial={{ opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.12, ease: FAST_EASE }}
@@ -874,7 +934,7 @@ export const SubjectMaterialsPage: React.FC<SubjectMaterialsPageProps> = ({
                   value={localSearch}
                   onChange={(e) => setLocalSearch(e.target.value)}
                   placeholder="Search materials..."
-                  className="nt-web-input w-full h-10 rounded-xl pl-10 pr-9 text-xs sm:text-sm font-medium text-[#111827] dark:text-slate-100 placeholder:text-[#9CA3AF] dark:placeholder:text-slate-500 focus:outline-none transition-all"
+                  className={`${inputSurfaceClass} w-full h-10 rounded-xl pl-10 pr-9 text-xs sm:text-sm font-medium text-[#111827] dark:text-slate-100 placeholder:text-[#9CA3AF] dark:placeholder:text-slate-500 focus:outline-none transition-all`}
                 />
                 {localSearch && (
                   <button
@@ -890,14 +950,33 @@ export const SubjectMaterialsPage: React.FC<SubjectMaterialsPageProps> = ({
             ) : null}
 
             {/* Materials Rendering */}
-            {activeMaterials.length === 0 ? (
-              <div className="nt-web-panel rounded-2xl py-12 px-6 text-center">
+            {isCatalogSyncing && activeMaterials.length === 0 ? (
+              <div className="space-y-2.5">
+                {Array.from({ length: 5 }).map((_, idx) => (
+                  <div
+                    key={idx}
+                    className={`${panelSurfaceClass} rounded-2xl p-3.5 flex items-center gap-4 animate-pulse`}
+                  >
+                    <div
+                      className={`w-11 h-11 rounded-xl shrink-0 ${
+                        isBlueTheme ? 'bg-[#EFF6FF]' : 'bg-[#EAF8F0]'
+                      }`}
+                    />
+                    <div className="flex-1 space-y-2">
+                      <div className="h-4 w-2/3 rounded bg-slate-200" />
+                      <div className="h-3 w-1/3 rounded bg-slate-100" />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ) : activeMaterials.length === 0 ? (
+              <div className={`${panelSurfaceClass} rounded-2xl py-12 px-6 text-center`}>
                 <p className="text-sm font-medium text-[#6B7280] dark:text-slate-400">
                   {localSearch ? 'No matching items found' : 'No content available'}
                 </p>
               </div>
             ) : isLectureFolder ? (
-              <div className="space-y-3">
+              <div className="sapro-hover-scope space-y-3">
                 {visibleMaterials.map((mat, idx) => {
                   const lectureRawUrl = (mat.driveUrl || mat.pdfUrl || '').trim();
                   const warmLecture = () => {
@@ -914,7 +993,7 @@ export const SubjectMaterialsPage: React.FC<SubjectMaterialsPageProps> = ({
                       batchId={activeBatchId}
                       batchTitle={activeBatchTitle}
                       index={idx}
-                      variant="nexttoppers"
+                      variant={isNextToppersTheme ? 'nexttoppers' : 'sapro-blue'}
                       isAdmin={isAdmin}
                       confirmDeleteId={confirmDeleteId}
                       isLowEndDevice={isLowEndDevice}
@@ -927,12 +1006,12 @@ export const SubjectMaterialsPage: React.FC<SubjectMaterialsPageProps> = ({
                 })}
               </div>
             ) : isPhotosFolder ? (
-              <div className="grid grid-cols-1 xs:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3.5">
+              <div className="sapro-hover-scope grid grid-cols-1 xs:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3.5">
                 {visibleMaterials.map((mat, idx) => (
                   <div
                     key={mat.id}
                     onClick={() => handleOpenMaterial(mat)}
-                    className="nt-web-card group rounded-2xl overflow-hidden cursor-pointer flex flex-col"
+                    className={`${cardSurfaceClass} group rounded-2xl overflow-hidden cursor-pointer flex flex-col`}
                   >
                     <div className="aspect-[4/3] w-full overflow-hidden bg-[#F1F5F9] dark:bg-slate-800 border-b border-[#E2E8F0] dark:border-slate-700/80">
                       <ProgressiveFolderImage
@@ -944,7 +1023,11 @@ export const SubjectMaterialsPage: React.FC<SubjectMaterialsPageProps> = ({
                       />
                     </div>
                     <div className="p-3 flex items-center justify-between gap-2">
-                      <h3 className="text-xs sm:text-sm font-semibold text-[#0F172A] dark:text-slate-100 group-hover:text-[#059669] transition-colors line-clamp-2 min-w-0 flex-1">
+                      <h3
+                        className={`text-xs sm:text-sm font-semibold text-[#0F172A] dark:text-slate-100 transition-colors line-clamp-2 min-w-0 flex-1 ${
+                          isBlueTheme ? 'group-hover:text-[#2563EB]' : 'group-hover:text-[#059669]'
+                        }`}
+                      >
                         {mat.title}
                       </h3>
                       {isAdmin && (
@@ -966,8 +1049,8 @@ export const SubjectMaterialsPage: React.FC<SubjectMaterialsPageProps> = ({
                 ))}
               </div>
             ) : (
-              /* Clean Next Toppers File List Format */
-              <div className="space-y-2.5">
+              /* Clean Unified File List Format (Notes / Q&A / Sample Papers / DPP / Online MCQ) */
+              <div className="sapro-hover-scope space-y-2.5">
                 {visibleMaterials.map((mat) => {
                   const matRawUrl = (mat.driveUrl || mat.pdfUrl || '').trim();
                   const resolvedMatMedia = matRawUrl ? resolveMediaUrl(matRawUrl) : null;
@@ -1015,12 +1098,14 @@ export const SubjectMaterialsPage: React.FC<SubjectMaterialsPageProps> = ({
                         if (isPdfDoc) prefetchPdfStream(matRawUrl);
                         else if (isVideoOrMp4Doc && matRawUrl) prefetchDriveVideoResolve(matRawUrl);
                       }}
-                      className="nt-web-card group rounded-2xl px-3.5 py-3 cursor-pointer flex items-center gap-3 sm:gap-4"
+                      className={`${cardSurfaceClass} group rounded-2xl px-3.5 py-3 cursor-pointer flex items-center gap-3 sm:gap-4`}
                     >
-                        <div
+                      <div
                         className={`w-10 h-10 sm:w-11 sm:h-11 rounded-xl border flex items-center justify-center shrink-0 ${
                           isWebLinkDoc
                             ? 'bg-teal-50 dark:bg-teal-500/15 border-teal-200 dark:border-teal-500/35 text-teal-600 dark:text-teal-400'
+                            : isBlueTheme
+                            ? 'bg-[#EFF6FF] border-[#BFDBFE] text-[#2563EB]'
                             : isPdfDoc
                             ? 'bg-[#E9FBF1] dark:bg-emerald-500/15 border-[#9CE3C1] dark:border-emerald-500/35 text-[#059669] dark:text-emerald-400'
                             : 'bg-[#EFF6FF] dark:bg-blue-500/15 border-[#BFDBFE] dark:border-blue-500/35 text-[#2563EB] dark:text-blue-400'
@@ -1036,7 +1121,13 @@ export const SubjectMaterialsPage: React.FC<SubjectMaterialsPageProps> = ({
                       </div>
 
                       <div className="min-w-0 flex-1 space-y-0.5">
-                        <h4 className="text-sm font-semibold text-[#111827] dark:text-slate-100 group-hover:text-[#059669] dark:group-hover:text-emerald-300 transition-colors line-clamp-2 leading-snug">
+                        <h4
+                          className={`text-sm font-semibold text-[#111827] dark:text-slate-100 transition-colors line-clamp-2 leading-snug ${
+                            isBlueTheme
+                              ? 'group-hover:text-[#2563EB]'
+                              : 'group-hover:text-[#059669] dark:group-hover:text-emerald-300'
+                          }`}
+                        >
                           {mat.title}
                         </h4>
                         {fileFormatLabel && (
@@ -1053,7 +1144,11 @@ export const SubjectMaterialsPage: React.FC<SubjectMaterialsPageProps> = ({
                             e.stopPropagation();
                             handleOpenMaterial(mat);
                           }}
-                          className="no-liquid inline-flex items-center justify-center h-9 px-4 rounded-full text-xs font-bold text-white bg-gradient-to-r from-[#10B981] to-[#059669] hover:from-[#059669] hover:to-[#047857] cursor-pointer transition-all whitespace-nowrap shadow-[0_4px_12px_-4px_rgba(5,150,105,0.5)]"
+                          className={`no-liquid inline-flex items-center justify-center h-9 px-4 rounded-full text-xs font-bold text-white cursor-pointer transition-all whitespace-nowrap ${
+                            isBlueTheme
+                              ? 'bg-gradient-to-r from-[#3B82F6] to-[#2563EB] hover:from-[#2563EB] hover:to-[#1D4ED8] shadow-[0_4px_12px_-4px_rgba(37,99,235,0.5)]'
+                              : 'bg-gradient-to-r from-[#10B981] to-[#059669] hover:from-[#059669] hover:to-[#047857] shadow-[0_4px_12px_-4px_rgba(5,150,105,0.5)]'
+                          }`}
                         >
                           {isWebLinkDoc ? 'Open Quiz' : isPdfDoc ? 'View PDF' : 'Open'}
                         </button>
@@ -1064,7 +1159,11 @@ export const SubjectMaterialsPage: React.FC<SubjectMaterialsPageProps> = ({
                             target="_blank"
                             rel="noopener noreferrer"
                             onClick={(e) => e.stopPropagation()}
-                            className="no-liquid inline-flex items-center justify-center h-9 w-9 rounded-full text-[#4B5563] dark:text-slate-300 bg-white dark:bg-[#131A29] hover:bg-[#DCFCE7] dark:hover:bg-emerald-500/15 border border-[#CBE5D6] dark:border-slate-700/80 hover:border-[#34D399] dark:hover:border-emerald-500/45 cursor-pointer transition-colors shrink-0"
+                            className={`no-liquid inline-flex items-center justify-center h-9 w-9 rounded-full text-[#4B5563] dark:text-slate-300 bg-white dark:bg-[#131A29] border cursor-pointer transition-colors shrink-0 ${
+                              isBlueTheme
+                                ? 'hover:bg-[#EFF6FF] border-[#CFE3FD] hover:border-[#60A5FA]'
+                                : 'hover:bg-[#DCFCE7] dark:hover:bg-emerald-500/15 border-[#CBE5D6] dark:border-slate-700/80 hover:border-[#34D399] dark:hover:border-emerald-500/45'
+                            }`}
                             title="Open in Browser"
                             aria-label={`Open ${mat.title} in new tab`}
                           >
@@ -1074,7 +1173,11 @@ export const SubjectMaterialsPage: React.FC<SubjectMaterialsPageProps> = ({
                           <button
                             type="button"
                             onClick={(e) => handleDownloadMaterial(e, mat)}
-                            className="no-liquid inline-flex items-center justify-center h-9 w-9 rounded-full text-[#4B5563] dark:text-slate-300 bg-white dark:bg-[#131A29] hover:bg-[#DCFCE7] dark:hover:bg-emerald-500/15 border border-[#CBE5D6] dark:border-slate-700/80 hover:border-[#34D399] dark:hover:border-emerald-500/45 cursor-pointer transition-colors shrink-0"
+                            className={`no-liquid inline-flex items-center justify-center h-9 w-9 rounded-full text-[#4B5563] dark:text-slate-300 bg-white dark:bg-[#131A29] border cursor-pointer transition-colors shrink-0 ${
+                              isBlueTheme
+                                ? 'hover:bg-[#EFF6FF] border-[#CFE3FD] hover:border-[#60A5FA]'
+                                : 'hover:bg-[#DCFCE7] dark:hover:bg-emerald-500/15 border-[#CBE5D6] dark:border-slate-700/80 hover:border-[#34D399] dark:hover:border-emerald-500/45'
+                            }`}
                             title="Download"
                             aria-label={`Download ${mat.title}`}
                           >
@@ -1108,1032 +1211,55 @@ export const SubjectMaterialsPage: React.FC<SubjectMaterialsPageProps> = ({
                 <button
                   type="button"
                   onClick={() => setVisibleCount((prev) => prev + 24)}
-                  className="no-liquid inline-flex items-center justify-center gap-2 rounded-xl bg-white dark:bg-[#131A29] hover:bg-[#DCFCE7] dark:hover:bg-[#059669]/15 border border-[#E2E8F0] dark:border-slate-700/80 hover:border-[#34D399] dark:hover:border-[#059669]/45 h-10 px-6 text-xs font-semibold text-[#0F172A] dark:text-slate-100 cursor-pointer transition-colors shadow-sm"
+                  className={`no-liquid inline-flex items-center justify-center gap-2 rounded-xl bg-white dark:bg-[#131A29] border h-10 px-6 text-xs font-semibold text-[#0F172A] dark:text-slate-100 cursor-pointer transition-colors shadow-sm ${
+                    isBlueTheme
+                      ? 'hover:bg-[#EFF6FF] border-[#CFE3FD] hover:border-[#60A5FA]'
+                      : 'hover:bg-[#DCFCE7] dark:hover:bg-[#059669]/15 border-[#E2E8F0] dark:border-slate-700/80 hover:border-[#34D399] dark:hover:border-[#059669]/45'
+                  }`}
                 >
                   <span>Show More ({activeMaterials.length - visibleCount} remaining)</span>
                 </button>
               </div>
             )}
-          </motion.div>
-        )}
-        </div>
 
-        {isAdmin && (
-          <>
-            <ExclusiveVideoUploadModal
-              isOpen={isUploadModalOpen}
-              onClose={() => setIsUploadModalOpen(false)}
-              targetSubjectId={safeSubjectId}
-              targetSubjectTitle={activeCourseTrack ? `${subject.title} · ${activeCourseTrack.title}` : subject.title}
-              targetCourseTrackId={selectedCourseTrackId}
-              courseTrackOptions={courseTrackOptions}
-              currentSubFolderId={selectedSubFolderId || 'lecture'}
-              availableSubFolders={currentSubFolders.map((sf) => ({ id: sf.id, title: sf.title }))}
-            />
-            <LectureThumbnailModal
-              material={editingThumbMaterial}
-              isOpen={Boolean(editingThumbMaterial)}
-              onClose={() => setEditingThumbMaterial(null)}
-              onSave={(id, thumbnailUrl) => updateStudyMaterial(id, { thumbnailUrl })}
-            />
-          </>
-        )}
-
-        {!isAdmin && (
-          <>
-            <DeviceAccessKeyModal
-              isOpen={isDeviceKeyModalOpen}
-              onClose={() => {
-                setIsDeviceKeyModalOpen(false);
-                setPendingMaterial(null);
-              }}
-              onSuccess={handleDeviceKeySuccess}
-              targetTitle={pendingMaterial?.title}
-            />
-            <AdminPinModal
-              isOpen={isOnlineMcqPinModalOpen}
-              onClose={() => {
-                setIsOnlineMcqPinModalOpen(false);
-                setPendingOnlineMcqOpen(false);
-              }}
-              onSuccess={() => {
-                unlockOnlineMcqSession();
-                setOnlineMcqUnlocked(true);
-                setIsOnlineMcqPinModalOpen(false);
-                showToast('Online MCQ unlocked!', 'success');
-                if (pendingOnlineMcqOpen) {
-                  setPendingOnlineMcqOpen(false);
-                  openFolderWithLoading(() => {
-                    setSelectedSubFolderId('online_mcq');
-                    setSelectedChapter('all');
-                    setLocalSearch('');
-                  });
-                }
-              }}
-              title="Online MCQ Locked"
-              subtitle="Enter Admin Portal keycode to unlock Online MCQ"
-              verifyOnly={true}
-              soundEnabled={soundEnabled}
-              hapticsEnabled={hapticsEnabled}
-              showToast={showToast}
-            />
-          </>
-        )}
-      </div>
-    );
-  }
-
-  return (
-    <div
-      key={selectedSubjectId}
-      className="space-y-5 pb-12 max-w-7xl mx-auto select-none px-1 sm:px-0 relative"
-    >
-      {/* Directory Navigation Bar */}
-      <div className="solid-liquid-glass-bar rounded-2xl px-3.5 py-2.5 sm:px-4 sm:py-3 flex items-center justify-between gap-3 text-xs">
-        <div className="flex items-center gap-2.5 overflow-x-auto min-w-0 pr-2 scrollbar-none">
-          <button
-            onClick={handleBackNavigation}
-            className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-bold shrink-0 cursor-pointer border transition-colors ${
-              isSudharshanUi
-                ? 'bg-[#141720] border-amber-500/35 text-amber-300 hover:bg-amber-500 hover:text-[#09090B]'
-                : 'bg-white dark:bg-[#131A29] border-slate-200/90 dark:border-slate-700/80 text-[#14171F] dark:text-slate-100 hover:border-sky-400 dark:hover:border-sky-400/70 hover:text-[#1A73E8] dark:hover:text-sky-400 shadow-2xs'
-            }`}
-          >
-            <ArrowLeft className="w-3.5 h-3.5" />
-            <span>Back</span>
-          </button>
-
-          <span
-            className={`h-4 w-px shrink-0 ${
-              isSudharshanUi ? 'bg-white/10' : 'bg-slate-200 dark:bg-slate-700/80'
-            }`}
-          />
-
-          <button
-            onClick={onResetToBatches || onBack}
-            className={`nav-segment-btn font-medium shrink-0 cursor-pointer transition-colors ${
-              isSudharshanUi
-                ? 'text-zinc-400 hover:text-amber-300'
-                : 'text-[#5A6275] dark:text-slate-400 hover:text-[#1A73E8] dark:hover:text-sky-400'
-            }`}
-          >
-            Batches
-          </button>
-
-          {activeBatchTitle && activeBatchTitle !== subject.title && (
-            <>
-              <ChevronRight
-                className={`w-3.5 h-3.5 shrink-0 ${
-                  isSudharshanUi ? 'text-zinc-600' : 'text-slate-400 dark:text-slate-500'
-                }`}
-              />
-              <button
-                onClick={onBack}
-                className={`nav-segment-btn font-medium shrink-0 cursor-pointer transition-colors truncate ${
-                  isSudharshanUi
-                    ? 'text-zinc-400 hover:text-amber-300'
-                    : 'text-[#5A6275] dark:text-slate-400 hover:text-[#1A73E8] dark:hover:text-sky-400'
-                }`}
-              >
-                {activeBatchTitle}
-              </button>
-            </>
-          )}
-
-          <ChevronRight
-            className={`w-3.5 h-3.5 shrink-0 ${
-              isSudharshanUi ? 'text-zinc-600' : 'text-slate-400 dark:text-slate-500'
-            }`}
-          />
-
-          <div className="flex items-center gap-2 shrink-0">
-            {(subject.id === 'mps_works' || subject.avatarUrl) && (
-              <div
-                className={`relative w-6 h-6 rounded-lg overflow-hidden border shrink-0 ${
-                  isSudharshanUi ? 'border-amber-500/35' : 'border-slate-200/90 dark:border-slate-700/80'
-                }`}
-              >
-                {subject.id === 'mps_works' || subject.avatarUrl?.endsWith('.mp4') ? (
-                  <MpsDpVideo
-                    alt={subject.title}
-                    className="w-full h-full object-cover"
-                  />
-                ) : !isAarambhBatchSubject ? (
-                  <div
-                    className={`w-full h-full flex items-center justify-center ${
-                      isSudharshanUi ? 'bg-zinc-900' : 'bg-slate-100 dark:bg-slate-800'
-                    }`}
-                  >
-                    <CustomSubjectFolderEmoji
-                      subjectId={subject.id}
-                      title={subject.title}
-                      size="sm"
-                      className="!w-5 !h-5"
-                    />
-                  </div>
-                ) : (
-                  <ProgressiveFolderImage
-                    src={subject.avatarUrl || '/mps-poster.jpg'}
-                    alt={subject.title}
-                    priority="high"
-                    className="w-full h-full object-cover"
-                  />
-                )}
-              </div>
-            )}
-
-            <button
-              onClick={() => {
-                setSelectedCourseTrackId(null);
-                setSelectedSubFolderId(null);
-              }}
-              className={`nav-segment-btn font-bold truncate shrink-0 cursor-pointer transition-colors ${
-                isSudharshanUi
-                  ? 'text-white hover:text-amber-300'
-                  : 'text-[#14171F] dark:text-white hover:text-[#1A73E8] dark:hover:text-sky-400'
-              }`}
-            >
-              {subject.title}
-            </button>
-          </div>
-
-          {activeCourseTrack && (
-            <>
-              <ChevronRight
-                className={`w-3.5 h-3.5 shrink-0 ${
-                  isSudharshanUi ? 'text-zinc-600' : 'text-slate-400 dark:text-slate-500'
-                }`}
-              />
-              <button
-                type="button"
-                onClick={() => setSelectedSubFolderId(null)}
-                className={`nav-segment-btn font-semibold truncate shrink-0 cursor-pointer transition-colors ${
-                  selectedSubFolderId
-                    ? isSudharshanUi
-                      ? 'text-zinc-300 hover:text-amber-300'
-                      : 'text-[#5A6275] dark:text-slate-400 hover:text-[#1A73E8] dark:hover:text-sky-400'
-                    : isSudharshanUi
-                    ? 'text-amber-400 font-bold'
-                    : 'text-[#1A73E8] dark:text-sky-400 font-bold'
-                }`}
-              >
-                {activeCourseTrack.title}
-              </button>
-            </>
-          )}
-
-          {selectedSubFolderId && (
-            <>
-              <ChevronRight
-                className={`w-3.5 h-3.5 shrink-0 ${
-                  isSudharshanUi ? 'text-zinc-600' : 'text-slate-400 dark:text-slate-500'
-                }`}
-              />
-              <span
-                className={`font-semibold shrink-0 ${
-                  isSudharshanUi ? 'text-amber-400' : 'text-[#1A73E8] dark:text-sky-400'
-                }`}
-              >
-                {selectedSubFolderId === 'photos'
-                  ? 'Photos'
-                  : subFolders.find((s) => s.id === selectedSubFolderId)?.title || selectedSubFolderId}
-              </span>
-            </>
-          )}
-        </div>
-
-        <div className="flex items-center gap-2 shrink-0">
-          {isAdmin && (
-            <button
-              type="button"
-              onClick={() => {
-                playSound('pop', soundEnabled);
-                triggerHaptic('light', hapticsEnabled);
-                setIsUploadModalOpen(true);
-              }}
-              className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs cursor-pointer shadow-sm transition ${
-                isSudharshanUi
-                  ? 'font-extrabold text-[#09090B] bg-gradient-to-r from-amber-400 via-amber-500 to-yellow-500 hover:brightness-105'
-                  : 'font-bold text-white bg-gradient-to-r from-sky-500 to-blue-600 hover:brightness-105'
-              }`}
-            >
-              <UploadCloud className="w-3.5 h-3.5" />
-              <span>Add Material</span>
-            </button>
-          )}
-
-          {selectedSubFolderId ? (
-            <button
-              onClick={() => setSelectedSubFolderId(null)}
-              className={`rounded-full px-3.5 py-1.5 text-xs font-bold cursor-pointer transition ${
-                isSudharshanUi
-                  ? 'bg-[#141720] border border-amber-500/30 hover:border-amber-400/60 text-amber-300'
-                  : 'bg-white dark:bg-[#131A29] border border-slate-200/90 dark:border-slate-700/80 hover:border-sky-400 text-[#1A73E8] dark:text-sky-400'
-              }`}
-            >
-              All Folders
-            </button>
-          ) : (
-            <span
-              className={`text-[11px] font-medium ${
-                isSudharshanUi ? 'text-zinc-400' : 'text-[#5A6275] dark:text-slate-400'
-              }`}
-            >
-              {hasCourseTrackLevel && !selectedCourseTrackId ? 'Choose Course' : 'Browse Folders'}
-            </span>
-          )}
-        </div>
-      </div>
-
-      <div>
-        {hasCourseTrackLevel && !selectedCourseTrackId ? (
-          <motion.div
-            key={`track-grid-${safeSubjectId}`}
-            initial={{ opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.22, ease: FAST_EASE }}
-            className="sapro-crisp-blur-in space-y-4"
-          >
-            <div className="flex items-center justify-between px-1">
-              <div className="flex items-center gap-2">
-                <Layers className={`w-4 h-4 ${isSudharshanUi ? 'text-amber-400' : 'text-[#1A73E8] dark:text-sky-400'}`} />
-                <h2
-                  className={`text-sm sm:text-base font-bold tracking-tight ${
-                    isSudharshanUi ? 'text-white' : 'text-[#14171F] dark:text-white'
-                  }`}
-                >
-                  {subject.title} Courses
-                </h2>
-              </div>
-              <span className={`text-xs ${isSudharshanUi ? 'text-zinc-400' : 'text-[#5A6275] dark:text-slate-400'}`}>
-                {courseTrackOptions.length} Courses · Tap to open
-              </span>
-            </div>
-
-            <div className="sapro-folder-grid">
-              {courseTrackOptions.map((track, idx) => {
-                const stats = getCourseTrackStats(track.id);
-                const cappedIdx = Math.min(idx, 7);
-
-                return (
-                  <motion.div
-                    key={track.id}
-                    initial={{ opacity: 0, scale: isLowEndDevice ? 0.86 : 0.74, y: isLowEndDevice ? 14 : 26 }}
-                    animate={{ opacity: 1, scale: 1, y: 0 }}
-                    transition={
-                      isLowEndDevice
-                        ? { duration: 0.25, ease: FAST_EASE, delay: 0.03 + cappedIdx * 0.045 }
-                        : { type: 'spring', stiffness: 430, damping: 17, mass: 0.7, delay: 0.04 + cappedIdx * 0.06 }
-                    }
-                    data-cursor-target="card"
-                    onClick={() => handleSelectCourseTrack(track.id)}
-                    className="solid-liquid-glass-card group sapro-portrait-folder coloros-folder-card relative p-2.5 sm:p-3.5 cursor-pointer overflow-visible"
-                  >
-                    <div
-                      className={`sapro-portrait-folder-media relative z-10 flex items-center justify-center ${
-                        isSudharshanUi
-                          ? 'bg-[#13161E] border border-white/10'
-                          : 'bg-[#EFF4FA] dark:bg-[#131A29] border border-black/[0.06] dark:border-white/[0.08]'
-                      }`}
-                    >
-                      <SubjectFolderFadedDp
-                        subjectId={track.id}
-                        title={track.title}
-                        blurredImageUrl={subject.avatarUrl}
-                        darkSurface={isOldUi || isSudharshanUi}
-                        className="w-full h-full group-hover:scale-[1.03] transition-transform duration-100"
-                      />
-                    </div>
-
-                    <div className="relative z-10 min-w-0 w-full pt-3 pb-0.5 px-0.5">
-                      <h4
-                        className={`text-xs sm:text-sm md:text-[15px] font-bold transition-colors duration-100 truncate tracking-tight ${
-                          isSudharshanUi
-                            ? 'text-white group-hover:text-amber-300'
-                            : 'text-[#14171F] dark:text-[#F2F4F8] group-hover:text-sky-600 dark:group-hover:text-sky-400'
-                        }`}
-                      >
-                        {track.title}
-                      </h4>
-                      <div
-                        className={`flex items-center justify-between text-[11px] font-medium mt-1 ${
-                          isSudharshanUi ? 'text-zinc-400' : 'text-[#5A6275] dark:text-[#9AA3B8]'
-                        }`}
-                      >
-                        <span>
-                          {stats.total > 0 ? `${stats.total} ${stats.total === 1 ? 'File' : 'Files'}` : 'Open Folder'}
-                        </span>
-                        <ArrowRight
-                          className={`w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform duration-100 ${
-                            isSudharshanUi ? 'text-amber-400' : 'text-sky-600 dark:text-sky-400'
-                          }`}
-                        />
-                      </div>
-                    </div>
-                  </motion.div>
-                );
-              })}
-            </div>
-          </motion.div>
-        ) : !selectedSubFolderId ? (
-          /* SUBFOLDER DIRECTORY — Simple Faded Blurred Image + File Format Emoji DPs */
-          <motion.div
-            key={`subfolder-grid-${safeSubjectId}-${selectedCourseTrackId || 'direct'}`}
-            initial={{ opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.22, ease: FAST_EASE }}
-            className="sapro-crisp-blur-in space-y-4"
-          >
-            <div className="flex items-center justify-between px-1">
-              <div className="flex items-center gap-2">
-                <Layers className={`w-4 h-4 ${isSudharshanUi ? 'text-amber-400' : 'text-[#1A73E8] dark:text-sky-400'}`} />
-                <h2
-                  className={`text-sm sm:text-base font-bold tracking-tight ${
-                    isSudharshanUi ? 'text-white' : 'text-[#14171F] dark:text-white'
-                  }`}
-                >
-                  {activeCourseTrack ? activeCourseTrack.title : subject.title} Folders
-                </h2>
-              </div>
-              <span className={`text-xs ${isSudharshanUi ? 'text-zinc-400' : 'text-[#5A6275] dark:text-slate-400'}`}>
-                {currentSubFolders.length} Folders · Tap to open
-              </span>
-            </div>
-
-            <div className="sapro-folder-grid">
-              {currentSubFolders.map((sf, idx) => {
-                const displayTitle = sf.title;
-                const standardDpImage = resolveSubFolderDpImage(sf);
-                const cappedIdx = Math.min(idx, 7);
-                const isLockedOnlineMcq =
-                  sf.id === 'online_mcq' && !isAdmin && !onlineMcqUnlocked;
-
-                return (
-                  <motion.div
-                    key={sf.id}
-                    initial={{ opacity: 0, scale: isLowEndDevice ? 0.86 : 0.74, y: isLowEndDevice ? 14 : 26 }}
-                    animate={{ opacity: 1, scale: 1, y: 0 }}
-                    transition={
-                      isLowEndDevice
-                        ? { duration: 0.25, ease: FAST_EASE, delay: 0.03 + cappedIdx * 0.045 }
-                        : { type: 'spring', stiffness: 430, damping: 17, mass: 0.7, delay: 0.04 + cappedIdx * 0.06 }
-                    }
-                    data-cursor-target="card"
-                    onClick={() => handleSelectSubFolder(sf.id)}
-                    className="solid-liquid-glass-card group sapro-portrait-folder coloros-folder-card relative p-2.5 sm:p-3.5 cursor-pointer overflow-visible"
-                  >
-                    <div
-                      className={`sapro-portrait-folder-media relative z-10 flex items-center justify-center ${
-                        isSudharshanUi
-                          ? 'bg-[#13161E] border border-white/10'
-                          : 'bg-[#EFF4FA] dark:bg-[#131A29] border border-black/[0.06] dark:border-white/[0.08]'
-                      }`}
-                    >
-                      <SubfolderFormatDp
-                        id={sf.id}
-                        title={displayTitle}
-                        blurredImageUrl={standardDpImage || subject.avatarUrl}
-                        darkSurface={isOldUi || isSudharshanUi}
-                      />
-                    </div>
-
-                    <div className="relative z-10 min-w-0 w-full pt-3 pb-0.5 px-0.5">
-                      <h4
-                        className={`text-xs sm:text-sm md:text-[15px] font-bold transition-colors duration-100 truncate tracking-tight ${
-                          isSudharshanUi
-                            ? 'text-white group-hover:text-amber-300'
-                            : 'text-[#14171F] dark:text-[#F2F4F8] group-hover:text-sky-600 dark:group-hover:text-sky-400'
-                        }`}
-                      >
-                        {displayTitle}
-                      </h4>
-                      <div
-                        className={`flex items-center justify-between text-[11px] font-medium mt-1 ${
-                          isSudharshanUi ? 'text-zinc-400' : 'text-[#5A6275] dark:text-[#9AA3B8]'
-                        }`}
-                      >
-                        <span>{isLockedOnlineMcq ? 'Locked' : 'Open Folder'}</span>
-                        {isLockedOnlineMcq ? (
-                          <Lock className="w-3.5 h-3.5 text-amber-500 dark:text-amber-400 shrink-0" />
-                        ) : (
-                          <ArrowRight
-                            className={`w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform duration-100 ${
-                              isSudharshanUi ? 'text-amber-400' : 'text-sky-600 dark:text-sky-400'
-                            }`}
-                          />
-                        )}
-                      </div>
-                    </div>
-                  </motion.div>
-                );
-              })}
-            </div>
-          </motion.div>
-        ) : (
-          /* MATERIALS LIST INSIDE SELECTED SUBFOLDER */
-          <motion.div
-            key={`std-materials-${safeSubjectId}-${selectedSubFolderId}`}
-            initial={{ opacity: 0, y: 12 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -8 }}
-            transition={{ duration: 0.22, ease: FAST_EASE }}
-            className="sapro-crisp-blur-in space-y-5"
-          >
-            {/* Subfolder Quick Switcher & Chapter Filters */}
-              <>
-                <ElasticScrollRow className="pb-1">
-                  <div className="solid-liquid-glass-dock inline-flex isolate relative items-center gap-1.5 p-1 rounded-full">
-                    {currentSubFolders.map((sf) => {
-                      const isActive = sf.id === selectedSubFolderId;
-                      const isLockedOnlineMcq =
-                        sf.id === 'online_mcq' && !isAdmin && !onlineMcqUnlocked;
-                      return (
-                        <button
-                          key={sf.id}
-                          onClick={() => handleSelectSubFolder(sf.id)}
-                          className={`nav-segment-btn relative z-10 inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full text-xs whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
-                            isActive
-                              ? isSudharshanUi
-                                ? 'text-[#09090B] font-extrabold'
-                                : 'text-white font-bold'
-                              : isSudharshanUi
-                              ? 'text-zinc-400 hover:text-amber-200 font-semibold'
-                              : 'text-[#5A6275] dark:text-slate-400 hover:text-[#14171F] dark:hover:text-white font-semibold'
-                          }`}
-                        >
-                          {isActive && (
-                            <motion.span
-                              layoutId="subfolder-droplet-pill"
-                              transition={{ type: 'spring', stiffness: 450, damping: 28, mass: 0.85 }}
-                              className={`absolute inset-0 rounded-full -z-10 ${
-                                isSudharshanUi
-                                  ? 'bg-gradient-to-r from-amber-400 via-amber-500 to-yellow-500 shadow-[0_6px_16px_rgba(245,158,11,0.3)]'
-                                  : 'bg-gradient-to-r from-sky-500 to-blue-600 shadow-[0_6px_16px_rgba(26,115,232,0.3)]'
-                              }`}
-                            />
-                          )}
-                          {isLockedOnlineMcq && <Lock className="w-3 h-3 text-amber-500 shrink-0" />}
-                          <span>{sf.title}</span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                </ElasticScrollRow>
-
-                {/* Search & Chapter Filter Controls */}
-                <div className="space-y-3">
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                    <div className="relative flex-1 max-w-md">
-                      <Search
-                        className={`absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 ${
-                          isSudharshanUi ? 'text-zinc-400' : 'text-[#5A6275] dark:text-slate-400'
-                        }`}
-                      />
-                      <input
-                        type="text"
-                        value={localSearch}
-                        onChange={(e) => setLocalSearch(e.target.value)}
-                        placeholder={`Search ${selectedSubFolderId} materials...`}
-                        className={`w-full rounded-xl pl-11 pr-9 py-2.5 text-sm font-medium focus:outline-none transition ${
-                          isSudharshanUi
-                            ? 'bg-[#0E1015] border border-amber-500/25 focus:border-amber-400 text-white placeholder-zinc-500 focus:ring-2 focus:ring-amber-500/25'
-                            : 'liquid-acrylic-input text-[#14171F] dark:text-slate-100 placeholder-slate-400 dark:placeholder:text-slate-500 focus:border-sky-400 focus:ring-2 focus:ring-sky-500/20'
-                        }`}
-                      />
-                      {localSearch && (
-                        <button
-                          onClick={() => setLocalSearch('')}
-                          className={`no-liquid absolute right-3.5 top-1/2 -translate-y-1/2 cursor-pointer ${
-                            isSudharshanUi ? 'text-zinc-400 hover:text-white' : 'text-slate-400 hover:text-[#14171F] dark:hover:text-white'
-                          }`}
-                        >
-                          <X className="w-4 h-4" />
-                        </button>
-                      )}
-                    </div>
-                  </div>
-
-                </div>
-              </>
-
-            {/* Materials Grid */}
-            {isCatalogSyncing && activeMaterials.length === 0 ? (
-              isLectureFolder ? (
-                <div className="flex flex-col gap-2.5 sm:gap-3">
-                  {Array.from({ length: 6 }).map((_, idx) => (
-                    <div
-                      key={idx}
-                      className="solid-liquid-glass-surface flex items-center gap-3 sm:gap-4 rounded-[18px] sm:rounded-[20px] p-2.5 sm:p-3.5 animate-pulse"
-                    >
-                      <div
-                        className={`w-[112px] h-[66px] sm:w-[144px] sm:h-[82px] shrink-0 rounded-xl ${
-                          isSudharshanUi ? 'bg-[#141720]' : 'bg-slate-200/80 dark:bg-slate-800/80'
-                        }`}
-                      />
-                      <div className="flex-1 space-y-2.5">
-                        <div
-                          className={`h-4 w-3/4 rounded-full ${
-                            isSudharshanUi ? 'bg-zinc-800' : 'bg-slate-200 dark:bg-slate-700/80'
-                          }`}
-                        />
-                        <div
-                          className={`h-3 w-1/2 rounded-full ${
-                            isSudharshanUi ? 'bg-zinc-800/70' : 'bg-slate-200/70 dark:bg-slate-800/70'
-                          }`}
-                        />
-                      </div>
-                      <div
-                        className={`w-7 h-7 sm:w-8 sm:h-8 rounded-full shrink-0 ${
-                          isSudharshanUi ? 'bg-zinc-800' : 'bg-slate-200 dark:bg-slate-700/80'
-                        }`}
-                      />
-                    </div>
-                  ))}
-                </div>
-              ) : (
-                <div className="sapro-video-grid">
-                  {Array.from({ length: 6 }).map((_, idx) => (
-                    <div
-                      key={idx}
-                      className="solid-liquid-glass-surface rounded-[20px] overflow-hidden p-4 space-y-3 animate-pulse"
-                    >
-                      <div
-                        className={`aspect-video w-full rounded-[14px] ${
-                          isSudharshanUi ? 'bg-[#141720]' : 'bg-slate-200/80 dark:bg-slate-800/80'
-                        }`}
-                      />
-                      <div
-                        className={`h-4 w-3/4 rounded-full ${
-                          isSudharshanUi ? 'bg-zinc-800' : 'bg-slate-200 dark:bg-slate-700/80'
-                        }`}
-                      />
-                      <div
-                        className={`h-3 w-1/2 rounded-full ${
-                          isSudharshanUi ? 'bg-zinc-800/70' : 'bg-slate-200/70 dark:bg-slate-800/70'
-                        }`}
-                      />
-                      <div
-                        className={`h-8 w-full rounded-xl mt-2 ${
-                          isSudharshanUi ? 'bg-zinc-800/60' : 'bg-slate-200/60 dark:bg-slate-800/60'
-                        }`}
-                      />
-                    </div>
-                  ))}
-                </div>
-              )
-            ) : activeMaterials.length === 0 ? (
-              <div className="solid-liquid-glass-surface rounded-[22px] p-12 text-center space-y-2.5">
-                <Layers className={`w-9 h-9 mx-auto ${isSudharshanUi ? 'text-amber-400' : 'text-[#1A73E8] dark:text-sky-400'}`} />
-                <h3 className={`text-base font-bold ${isSudharshanUi ? 'text-white' : 'text-[#14171F] dark:text-white'}`}>
-                  {isLectureFolder ? 'No Lectures Found' : 'No Files Found'}
-                </h3>
-                <p className={`text-xs ${isSudharshanUi ? 'text-zinc-400' : 'text-[#5A6275] dark:text-slate-400'}`}>
-                  {localSearch
-                    ? 'No items matched your search query.'
-                    : 'No materials have been added to this folder yet.'}
-                </p>
-              </div>
-            ) : isLectureFolder ? (
-              <div className="grid grid-cols-1 xl:grid-cols-2 gap-2.5 sm:gap-3">
-                {visibleMaterials.map((mat, idx) => {
-                  const lectureRawUrl = (mat.driveUrl || mat.pdfUrl || '').trim();
-                  const warmLecture = () => {
-                    if (lectureRawUrl && !isYouTubeMaterial(mat)) {
-                      warmVideoMaterialUrl(lectureRawUrl);
-                    }
-                  };
-                  return (
-                    <LecturePreviewRow
-                      key={mat.id}
-                      material={mat}
-                      subjectId={subject.id}
-                      subjectTitle={subject.title}
-                      batchId={activeBatchId}
-                      batchTitle={activeBatchTitle}
-                      index={idx}
-                      variant={isOldUi ? 'old' : isSudharshanUi ? 'sudharshan' : 'varom'}
-                      isAdmin={isAdmin}
-                      confirmDeleteId={confirmDeleteId}
-                      isLowEndDevice={isLowEndDevice}
-                      onOpen={handleOpenMaterial}
-                      onDelete={handleDelete}
-                      onEditThumbnail={isAdmin ? (m) => setEditingThumbMaterial(m) : undefined}
-                      onWarm={warmLecture}
-                    />
-                  );
-                })}
-              </div>
-            ) : isPhotosFolder ? (
-              <div className="grid grid-cols-1 xs:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 sm:gap-5">
-                {visibleMaterials.map((mat, idx) => (
-                  <motion.div
-                    key={mat.id}
-                    initial={{ opacity: 0, y: 12, scale: 0.97 }}
-                    animate={{ opacity: 1, y: 0, scale: 1 }}
-                    transition={CARD_SPRING_DELAY(idx)}
-                    data-cursor-target="card"
-                    onClick={() => handleOpenMaterial(mat)}
-                    className="solid-liquid-glass-card group relative flex flex-col rounded-[20px] overflow-visible cursor-pointer coloros-folder-card coloros17-note-card"
-                  >
-                    <div
-                      className={`relative z-10 aspect-[4/3] w-full rounded-t-[19px] overflow-hidden ${
-                        isSudharshanUi ? 'bg-[#141720]' : 'bg-slate-100 dark:bg-[#131A29]'
-                      }`}
-                    >
-                      <ProgressiveFolderImage
-                        src={mat.thumbnailUrl || mat.driveUrl || mat.pdfUrl || MPS_GLASS_SOURCES.notes.fallback}
-                        alt={mat.title}
-                        priority={idx < 4 ? 'high' : 'auto'}
-                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-200 ease-out"
-                      />
-                    </div>
-                    <div className="relative z-10 p-4 flex flex-col justify-between flex-1 space-y-3">
-                      <div>
-                        <h3
-                          className={`text-sm font-bold line-clamp-2 transition-colors ${
-                            isSudharshanUi
-                              ? 'text-white group-hover:text-amber-300'
-                              : 'text-[#14171F] dark:text-slate-100 group-hover:text-[#1A73E8] dark:group-hover:text-sky-400'
-                          }`}
-                        >
-                          {mat.title}
-                        </h3>
-                        <p className={`text-xs font-medium mt-1 truncate ${isSudharshanUi ? 'text-zinc-400' : 'text-[#5A6275] dark:text-slate-400'}`}>
-                          {subject.title} · {mat.chapter || 'HD Study Diagram'}
-                        </p>
-                      </div>
-
-                      <div
-                        className={`pt-2.5 border-t flex items-center gap-2 ${
-                          isSudharshanUi ? 'border-white/[0.08]' : 'border-slate-200/80 dark:border-slate-700/70'
-                        }`}
-                      >
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            handleOpenMaterial(mat);
-                          }}
-                          className={`flex-1 inline-flex items-center justify-center gap-2 rounded-xl py-2.5 px-4 text-xs cursor-pointer ${
-                            isSudharshanUi
-                              ? 'text-[#09090B] font-extrabold bg-gradient-to-r from-amber-400 via-amber-500 to-yellow-500 shadow-[0_6px_16px_-4px_rgba(245,158,11,0.35)]'
-                              : 'text-white font-bold bg-gradient-to-r from-sky-500 to-blue-600 shadow-[0_6px_16px_-4px_rgba(26,115,232,0.32)]'
-                          }`}
-                        >
-                          <ImageIcon className="w-3.5 h-3.5" />
-                          <span>View Photo</span>
-                        </button>
-
-                        {isAdmin && (
-                          <button
-                            type="button"
-                            onClick={(e) => handleDelete(e, mat.id)}
-                            className={`flex items-center justify-center h-8 w-8 rounded-xl border transition cursor-pointer shrink-0 ${
-                              confirmDeleteId === mat.id
-                                ? 'bg-rose-600 text-white border-rose-600'
-                                : isSudharshanUi
-                                ? 'bg-rose-500/12 border-rose-500/25 text-rose-400'
-                                : 'bg-rose-50 dark:bg-rose-500/15 border-rose-200 dark:border-rose-500/30 text-rose-600 dark:text-rose-400'
-                            }`}
-                            title="Delete"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
-                        )}
-                      </div>
-                    </div>
-                  </motion.div>
-                ))}
-              </div>
-            ) : (
-              /* PDF / Notes / Q&A / Sample Papers / DPP / Online MCQ Cards */
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5">
-                {visibleMaterials.map((mat, idx) => {
-                  const subTag =
-                    mat.subFolderId === 'online_mcq'
-                      ? 'Online MCQ'
-                      : mat.subFolderId === 'dpp'
-                      ? 'DPP Practice'
-                      : mat.subFolderId === 'acp'
-                      ? 'ACP Concept'
-                      : mat.subFolderId === 'module'
-                      ? 'Module Guide'
-                      : mat.subFolderId === 'qna' || mat.subFolderId === 'test'
-                      ? 'Q & A Bank'
-                      : mat.subFolderId === 'sample_papers'
-                      ? 'Sample Paper'
-                      : 'PDF Notes';
-
-                  const rawChapter = (mat.chapter || '').trim();
-                  const chapterLabel =
-                    rawChapter &&
-                    !['general', 'study notes', subject.title.trim().toLowerCase()].includes(
-                      rawChapter.toLowerCase()
-                    )
-                      ? rawChapter
-                      : '';
-                  const rawDesc = (mat.description || '').trim();
-                  const cleanDescription =
-                    rawDesc &&
-                    !/study resource\.$/i.test(rawDesc) &&
-                    !/^topic:\s*general$/i.test(rawDesc) &&
-                    rawDesc.toLowerCase() !== mat.title.trim().toLowerCase()
-                      ? rawDesc
-                      : '';
-
-                  const matRawUrl = (mat.driveUrl || mat.pdfUrl || '').trim();
-                  const resolvedMatMedia = matRawUrl ? resolveMediaUrl(matRawUrl) : null;
-                  const isProtonDoc =
-                    Boolean(matRawUrl && isProtonDriveUrl(matRawUrl)) &&
-                    mat.subFolderId !== 'online_mcq';
-                  const isVideoOrMp4Doc =
-                    mat.type === 'video' ||
-                    isYouTubeMaterial(mat) ||
-                    isDirectVideoFileUrl(matRawUrl) ||
-                    /\.(mp4|webm|mov|mkv|ts)(\?|#|$)/i.test(matRawUrl);
-                  const isWebLinkDoc =
-                    !isVideoOrMp4Doc &&
-                    !isProtonDoc &&
-                    mat.type !== 'photo' &&
-                    (mat.type === 'link' ||
-                      (mat.subFolderId === 'online_mcq' && mat.type !== 'pdf') ||
-                      isWebLinkResource(matRawUrl));
-                  const showPdfEmojiDp = !isVideoOrMp4Doc && mat.type !== 'photo' && !isWebLinkDoc;
-                  const normalizedGridSizeText = (mat.size || '').trim();
-                  const showGridSizeBadge =
-                    Boolean(normalizedGridSizeText) &&
-                    !/^(?:web\s*link|shortened\s*link|online\s*mcq\s*link|mcq\s*link|external\s*link|embedded\s*media|google\s*drive|proton\s*drive|cloud\s*media|cloud\s*stream|pdf|video|hd\s*video|youtube\s*video|audio\s*lecture)$/i.test(
-                      normalizedGridSizeText
-                    );
-                  const externalOpenHref =
-                    resolvedMatMedia?.openInNativeUrl && /^https?:\/\//i.test(resolvedMatMedia.openInNativeUrl)
-                      ? resolvedMatMedia.openInNativeUrl
-                      : /^https?:\/\//i.test(matRawUrl)
-                      ? matRawUrl
-                      : '';
-
-                  return (
-                    <motion.div
-                      key={mat.id}
-                      initial={{ opacity: 0, y: 12, scale: 0.97 }}
-                      animate={{ opacity: 1, y: 0, scale: 1 }}
-                      transition={CARD_SPRING_DELAY(idx)}
-                      data-cursor-target="card"
-                      onClick={() => handleOpenMaterial(mat)}
-                      onMouseEnter={() => {
-                        if (isProtonDoc) return;
-                        if (showPdfEmojiDp) {
-                          prefetchPdfStream(matRawUrl);
-                        } else if (isVideoOrMp4Doc && matRawUrl) {
-                          prefetchDriveVideoResolve(matRawUrl);
-                        }
-                      }}
-                      onFocus={() => {
-                        if (isProtonDoc) return;
-                        if (showPdfEmojiDp) {
-                          prefetchPdfStream(matRawUrl);
-                        } else if (isVideoOrMp4Doc && matRawUrl) {
-                          prefetchDriveVideoResolve(matRawUrl);
-                        }
-                      }}
-                      onTouchStart={() => {
-                        if (isProtonDoc) return;
-                        if (showPdfEmojiDp) {
-                          prefetchPdfStream(matRawUrl);
-                        } else if (isVideoOrMp4Doc && matRawUrl) {
-                          prefetchDriveVideoResolve(matRawUrl);
-                        }
-                      }}
-                      className="solid-liquid-glass-card group relative flex flex-col justify-between rounded-[22px] p-5 cursor-pointer overflow-visible coloros-folder-card coloros17-note-card"
-                    >
-                      <div className="relative z-10 space-y-3">
-                        <div
-                          className={`flex flex-wrap items-center justify-between gap-2 text-[11px] font-bold ${
-                            isSudharshanUi ? 'text-amber-400' : isWebLinkDoc ? 'text-teal-600 dark:text-teal-400' : 'text-[#1A73E8] dark:text-sky-400'
-                          }`}
-                        >
-                          <span>{subTag}</span>
-                          {showGridSizeBadge && (
-                            <span
-                              className={`font-mono px-2 py-0.5 rounded-md ${
-                                isSudharshanUi
-                                  ? 'text-zinc-400 bg-[#141720] border border-white/10'
-                                  : 'text-[#5A6275] dark:text-slate-300 bg-slate-100 dark:bg-slate-800/80 border border-slate-200/80 dark:border-slate-700/80'
-                              }`}
-                            >
-                              {normalizedGridSizeText}
-                            </span>
-                          )}
-                        </div>
-
-                        <div className="flex items-start gap-3.5">
-                          <div
-                            data-cursor-target="tile"
-                            className={`flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl overflow-hidden transition-transform duration-300 group-hover:scale-105 ${
-                              isWebLinkDoc || showPdfEmojiDp
-                                ? 'liquid-pdf-dp-tile'
-                                : isSudharshanUi
-                                ? 'bg-[#141720] border border-amber-500/25 text-amber-400'
-                                : 'bg-sky-50 dark:bg-sky-500/15 border border-sky-200 dark:border-sky-500/30 text-[#1A73E8] dark:text-sky-400'
-                            }`}
-                          >
-                            {isWebLinkDoc ? (
-                              <CustomGoogleEmoji
-                                id="online_mcq"
-                                size="lg"
-                                className="relative z-10 group-hover:scale-105 transition-transform duration-300"
-                              />
-                            ) : showPdfEmojiDp ? (
-                              <CustomGoogleEmoji
-                                id="pdf"
-                                size="lg"
-                                className="relative z-10 group-hover:scale-105 transition-transform duration-300"
-                              />
-                            ) : (
-                              <Play className="w-5 h-5 fill-current ml-0.5" />
-                            )}
-                          </div>
-
-                          <div className="min-w-0 flex-1 space-y-1">
-                            <h4
-                              className={`text-sm sm:text-base font-bold transition-colors line-clamp-2 leading-snug ${
-                                isSudharshanUi
-                                  ? 'text-white group-hover:text-amber-300'
-                                  : 'text-[#14171F] dark:text-slate-100 group-hover:text-[#1A73E8] dark:group-hover:text-sky-400'
-                              }`}
-                            >
-                              {mat.title}
-                            </h4>
-                            {chapterLabel && (
-                              <p
-                                className={`text-xs font-medium truncate ${
-                                  isSudharshanUi ? 'text-zinc-400' : 'text-[#5A6275] dark:text-slate-400'
-                                }`}
-                              >
-                                {chapterLabel}
-                              </p>
-                            )}
-                            {cleanDescription && (
-                              <p
-                                className={`text-xs line-clamp-2 ${
-                                  isSudharshanUi ? 'text-zinc-500' : 'text-slate-400 dark:text-slate-500'
-                                }`}
-                              >
-                                {cleanDescription}
-                              </p>
-                            )}
-                          </div>
-                        </div>
-                      </div>
-
-                      <div
-                        className={`relative z-10 mt-4 pt-3.5 border-t flex items-center gap-2.5 ${
-                          isSudharshanUi ? 'border-white/[0.08]' : 'border-slate-200/80 dark:border-slate-700/70'
-                        }`}
-                      >
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            handleOpenMaterial(mat);
-                          }}
-                          className={`open-doc flex-1 inline-flex items-center justify-center gap-1.5 text-xs py-2.5 px-4 rounded-xl cursor-pointer ${
-                            isSudharshanUi
-                              ? 'font-extrabold text-[#09090B] bg-gradient-to-r from-amber-400 via-amber-500 to-yellow-500 shadow-[0_6px_16px_-4px_rgba(245,158,11,0.35)]'
-                              : isWebLinkDoc
-                              ? 'font-bold text-white bg-gradient-to-r from-teal-500 to-emerald-600 shadow-[0_6px_16px_-4px_rgba(13,148,136,0.32)]'
-                              : 'font-bold text-white bg-gradient-to-r from-sky-500 to-blue-600 shadow-[0_6px_16px_-4px_rgba(26,115,232,0.32)]'
-                          }`}
-                        >
-                          {isWebLinkDoc ? (
-                            <ListChecks className="w-3.5 h-3.5" />
-                          ) : (
-                            <FileText className="w-3.5 h-3.5" />
-                          )}
-                          <span>
-                            {isWebLinkDoc ? 'Open Quiz' : showPdfEmojiDp ? 'Open Note' : 'Watch'}
-                          </span>
-                        </button>
-
-                        {isWebLinkDoc && externalOpenHref ? (
-                          <a
-                            href={externalOpenHref}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            onClick={(e) => e.stopPropagation()}
-                            className={`inline-flex items-center justify-center gap-1.5 text-xs font-bold py-2.5 px-3.5 rounded-xl cursor-pointer border transition-colors ${
-                              isSudharshanUi
-                                ? 'bg-[#141720] border-amber-500/25 hover:border-amber-400/60 text-zinc-200 hover:text-amber-300'
-                                : 'bg-white dark:bg-[#131A29] border-slate-200/90 dark:border-slate-700/80 hover:border-teal-400 text-[#14171F] dark:text-slate-200 hover:text-teal-600 dark:hover:text-teal-400'
-                            }`}
-                            title="Open in Browser"
-                          >
-                            <ExternalLink
-                              className={`w-3.5 h-3.5 shrink-0 ${
-                                isSudharshanUi ? 'text-amber-400' : 'text-teal-600 dark:text-teal-400'
-                              }`}
-                            />
-                            <span>Browser</span>
-                          </a>
-                        ) : (
-                          <button
-                            type="button"
-                            onClick={(e) => handleDownloadMaterial(e, mat)}
-                            className={`inline-flex items-center justify-center gap-1.5 text-xs font-bold py-2.5 px-3.5 rounded-xl cursor-pointer border transition-colors ${
-                              isSudharshanUi
-                                ? 'bg-[#141720] border-amber-500/25 hover:border-amber-400/60 text-zinc-200 hover:text-amber-300'
-                                : 'bg-white dark:bg-[#131A29] border-slate-200/90 dark:border-slate-700/80 hover:border-sky-400 text-[#14171F] dark:text-slate-200 hover:text-[#1A73E8] dark:hover:text-sky-400'
-                            }`}
-                            title="Download"
-                          >
-                            <Download
-                              className={`w-3.5 h-3.5 shrink-0 ${
-                                isSudharshanUi ? 'text-amber-400' : 'text-[#1A73E8] dark:text-sky-400'
-                              }`}
-                            />
-                            <span>Download</span>
-                          </button>
-                        )}
-
-                        {isAdmin && (
-                          <button
-                            type="button"
-                            onClick={(e) => handleDelete(e, mat.id)}
-                            className={`flex items-center justify-center h-9 w-9 rounded-xl border transition cursor-pointer shrink-0 ${
-                              confirmDeleteId === mat.id
-                                ? 'bg-rose-600 text-white border-rose-600'
-                                : isSudharshanUi
-                                ? 'bg-rose-500/12 border-rose-500/25 text-rose-400'
-                                : 'bg-rose-50 dark:bg-rose-500/15 border-rose-200 dark:border-rose-500/30 text-rose-600 dark:text-rose-400'
-                            }`}
-                            title="Delete"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
-                        )}
-                      </div>
-                    </motion.div>
-                  );
-                })}
-              </div>
-            )}
-
-            {/* Pagination Load More Button */}
-            {activeMaterials.length > visibleCount && (
-              <div className="flex justify-center pt-4">
+            {/* Clean Bottom Quick-Folder Bar */}
+            {currentSubFolders.length > 1 && (
+              <div className={`${panelSurfaceClass} rounded-2xl p-2 flex items-center gap-1.5 overflow-x-auto scrollbar-none`}>
                 <button
                   type="button"
-                  onClick={() => setVisibleCount((prev) => prev + 24)}
-                  className={`solid-liquid-glass-bar inline-flex items-center gap-2 rounded-full px-6 py-2.5 text-xs font-bold transition cursor-pointer ${
-                    isSudharshanUi
-                      ? 'hover:!bg-amber-500 hover:!text-[#09090B] text-amber-300'
-                      : 'hover:!border-sky-400 text-[#1A73E8] dark:text-sky-400'
+                  onClick={() => setSelectedSubFolderId(null)}
+                  className={`no-liquid inline-flex items-center gap-1.5 rounded-xl h-9 px-3.5 text-xs font-semibold cursor-pointer transition-colors whitespace-nowrap shrink-0 border ${
+                    isBlueTheme
+                      ? 'bg-[#EFF6FF] border-[#CFE3FD] text-[#1D4ED8] hover:bg-[#DBEAFE]'
+                      : 'bg-[#E9FBF1] border-[#C6EBD6] text-[#047857] hover:bg-[#DCFCE7]'
                   }`}
                 >
-                  <span>
-                    Show More ({activeMaterials.length - visibleCount} remaining)
-                  </span>
+                  <ArrowLeft className="w-3.5 h-3.5 shrink-0" />
+                  <span>All Folders</span>
                 </button>
+
+                {currentSubFolders.map((sf) => {
+                  const isActiveSf = sf.id === selectedSubFolderId;
+                  const isLockedOnlineMcq =
+                    sf.id === 'online_mcq' && !isAdmin && !onlineMcqUnlocked;
+                  return (
+                    <button
+                      key={sf.id}
+                      type="button"
+                      onClick={() => handleSelectSubFolder(sf.id)}
+                      className={`no-liquid inline-flex items-center gap-1.5 rounded-xl h-9 px-3.5 text-xs font-semibold transition-all cursor-pointer whitespace-nowrap shrink-0 ${
+                        isActiveSf
+                          ? isBlueTheme
+                            ? 'bg-[#2563EB] text-white shadow-[0_4px_12px_-4px_rgba(37,99,235,0.55)]'
+                            : 'bg-[#059669] text-white shadow-[0_4px_12px_-4px_rgba(5,150,105,0.55)]'
+                          : 'text-[#64748B] hover:text-[#0F172A] hover:bg-slate-100'
+                      }`}
+                    >
+                      {isLockedOnlineMcq && <Lock className="w-3 h-3 shrink-0" />}
+                      <span>{sf.title}</span>
+                    </button>
+                  );
+                })}
               </div>
             )}
           </motion.div>
@@ -2141,16 +1267,24 @@ export const SubjectMaterialsPage: React.FC<SubjectMaterialsPageProps> = ({
       </div>
 
       {isAdmin && (
-        <ExclusiveVideoUploadModal
-          isOpen={isUploadModalOpen}
-          onClose={() => setIsUploadModalOpen(false)}
-          targetSubjectId={safeSubjectId}
-          targetSubjectTitle={activeCourseTrack ? `${subject.title} · ${activeCourseTrack.title}` : subject.title}
-          targetCourseTrackId={selectedCourseTrackId}
-          courseTrackOptions={courseTrackOptions}
-          currentSubFolderId={selectedSubFolderId || 'lecture'}
-          availableSubFolders={currentSubFolders.map((sf) => ({ id: sf.id, title: sf.title }))}
-        />
+        <>
+          <ExclusiveVideoUploadModal
+            isOpen={isUploadModalOpen}
+            onClose={() => setIsUploadModalOpen(false)}
+            targetSubjectId={safeSubjectId}
+            targetSubjectTitle={activeCourseTrack ? `${subject.title} · ${activeCourseTrack.title}` : subject.title}
+            targetCourseTrackId={selectedCourseTrackId}
+            courseTrackOptions={courseTrackOptions}
+            currentSubFolderId={selectedSubFolderId || 'lecture'}
+            availableSubFolders={currentSubFolders.map((sf) => ({ id: sf.id, title: sf.title }))}
+          />
+          <LectureThumbnailModal
+            material={editingThumbMaterial}
+            isOpen={Boolean(editingThumbMaterial)}
+            onClose={() => setEditingThumbMaterial(null)}
+            onSave={(id, thumbnailUrl) => updateStudyMaterial(id, { thumbnailUrl })}
+          />
+        </>
       )}
 
       {!isAdmin && (
@@ -2193,25 +1327,6 @@ export const SubjectMaterialsPage: React.FC<SubjectMaterialsPageProps> = ({
           />
         </>
       )}
-
-      {isAdmin && (
-        <LectureThumbnailModal
-          material={editingThumbMaterial}
-          isOpen={Boolean(editingThumbMaterial)}
-          onClose={() => setEditingThumbMaterial(null)}
-          onSave={(id, thumbnailUrl) => updateStudyMaterial(id, { thumbnailUrl })}
-        />
-      )}
     </div>
   );
 };
-
-function CARD_SPRING_DELAY(idx: number) {
-  return {
-    type: 'spring' as const,
-    stiffness: 420,
-    damping: 26,
-    mass: 0.72,
-    delay: Math.min(idx, 6) * 0.03
-  };
-}

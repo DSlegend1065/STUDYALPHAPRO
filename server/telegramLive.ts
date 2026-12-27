@@ -1,9 +1,9 @@
 import type { Express, Request, Response } from 'express';
 
-const TELEGRAM_INVITE_URL = 'https://t.me/+aAndK-9bGfUzOTQ1';
+const TELEGRAM_INVITE_URL = 'https://t.me/+7ZRui0Iw2aRiZDZl';
 const CACHE_TTL_MS = 120_000; // 2m cache prevents Telegram rate limits
-const RATE_LIMIT_BACKOFF_MS = 300_000; // 5m backoff on HTTP 429
-const FAILURE_BACKOFF_MS = 180_000; // 3m negative cache on parse/upstream failure
+const RATE_LIMIT_BACKOFF_MS = 180_000; // 3m backoff on HTTP 429
+const FAILURE_BACKOFF_MS = 30_000; // 30s retry window on transient failure
 const UPSTREAM_TIMEOUT_MS = 7_500;
 
 export interface TelegramLiveStats {
@@ -85,9 +85,13 @@ async function fetchLiveTelegramStats(): Promise<TelegramLiveStats> {
 
       const html = await resp.text();
       const rawTitle =
-        html.match(/<div class=["']tgme_page_title["'][^>]*>([\s\S]*?)<\/div>/i)?.[1] || '';
+        html.match(/<div class=["']tgme_page_title["'][^>]*>([\s\S]*?)<\/div>/i)?.[1] ||
+        html.match(/<meta\s+property=["']og:title["']\s+content=["']([^"']+)["']/i)?.[1] ||
+        '';
       const rawExtra =
-        html.match(/<div class=["']tgme_page_extra["'][^>]*>([\s\S]*?)<\/div>/i)?.[1] || '';
+        html.match(/<div class=["']tgme_page_extra["'][^>]*>([\s\S]*?)<\/div>/i)?.[1] ||
+        html.match(/<meta\s+property=["']og:description["']\s+content=["']([^"']+)["']/i)?.[1] ||
+        '';
 
       const title =
         decodeHtmlEntities(rawTitle.replace(/<[^>]+>/g, '')) || 'STUDY ALPHA PRO';
@@ -174,7 +178,8 @@ export function registerTelegramLiveRoutes(app: Express): void {
     if (cachedTelegramStats && now - cachedTelegramStats.fetchedAtMs < CACHE_TTL_MS) {
       res.json({
         ok: true,
-        ...cachedTelegramStats
+        ...cachedTelegramStats,
+        nextRefreshMs: Math.max(1_000, cachedTelegramStats.fetchedAtMs + CACHE_TTL_MS - now)
       });
       return;
     }
@@ -195,7 +200,8 @@ export function registerTelegramLiveRoutes(app: Express): void {
       const stats = await fetchLiveTelegramStats();
       res.json({
         ok: true,
-        ...stats
+        ...stats,
+        nextRefreshMs: Math.max(1_000, stats.fetchedAtMs + CACHE_TTL_MS - Date.now())
       });
     } catch (err) {
       const retrySec = Math.max(

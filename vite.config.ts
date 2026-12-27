@@ -47,7 +47,7 @@ export default defineConfig({
   build: {
     outDir: 'dist',
     reportCompressedSize: false,
-    assetsInlineLimit: 16384,
+    assetsInlineLimit: 4096,
     chunkSizeWarningLimit: 1200,
     rollupOptions: {
       output: {

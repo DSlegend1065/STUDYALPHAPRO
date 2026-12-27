@@ -61,10 +61,9 @@ const BUILT_IN_DP_SLOTS: ReadonlyArray<{
   },
   {
     id: 'mps_works',
-    label: 'MPS Works',
+    label: 'Study with Alpha',
     category: 'Root Batch',
-    defaultImage: '/mps-poster.jpg',
-    isVideoDefault: true
+    defaultImage: EXTRA_BATCH_DPS.mps_works
   },
   {
     id: 'aarambh',
@@ -203,23 +202,6 @@ export const AdminCustomFoldersPanel: React.FC<AdminCustomFoldersPanelProps> = (
       reader.readAsDataURL(file);
     });
 
-  const getDefaultAspectForTarget = (targetId: string): CropAspectPresetId => {
-    const low = targetId.toLowerCase();
-    if (
-      low === 'aarambh' ||
-      low === 'abhay_26' ||
-      low === 'project_45' ||
-      low === 'udaan_10'
-    ) {
-      return '16:9';
-    }
-    const cf = customFolders.find((item) => item.id === targetId);
-    if (cf && (cf.kind === 'sub_batch' || cf.kind === 'subject')) {
-      return '16:9';
-    }
-    return '1:1';
-  };
-
   const handlePickNewFolderImage = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     e.target.value = '';
@@ -234,8 +216,8 @@ export const AdminCustomFoldersPanel: React.FC<AdminCustomFoldersPanelProps> = (
       setCropSession({
         target: 'new_folder',
         imageSrc: rawDataUrl,
-        title: `Crop DP · ${title.trim() || formatKindLabel(kind)}`,
-        defaultAspect: kind === 'sub_batch' || kind === 'subject' ? '16:9' : '1:1'
+        title: `Edit Photo · ${title.trim() || formatKindLabel(kind)}`,
+        defaultAspect: 'free'
       });
     } catch (err: any) {
       showToast(err?.message || 'Could not read that image file.', 'error');
@@ -309,8 +291,8 @@ export const AdminCustomFoldersPanel: React.FC<AdminCustomFoldersPanelProps> = (
       setCropSession({
         target: targetId,
         imageSrc: rawDataUrl,
-        title: `Crop DP · ${targetLabel}`,
-        defaultAspect: getDefaultAspectForTarget(targetId)
+        title: `Edit Photo · ${targetLabel}`,
+        defaultAspect: 'free'
       });
     } catch (err: any) {
       showToast(err?.message || 'Could not read selected image file.', 'error');
@@ -609,15 +591,14 @@ export const AdminCustomFoldersPanel: React.FC<AdminCustomFoldersPanelProps> = (
                           target: 'new_folder',
                           imageSrc:
                             dpMode === 'upload' ? uploadedDpDataUrl : dpUrlInput.trim(),
-                          title: `Crop DP · ${title.trim() || formatKindLabel(kind)}`,
-                          defaultAspect:
-                            kind === 'sub_batch' || kind === 'subject' ? '16:9' : '1:1'
+                          title: `Edit Photo · ${title.trim() || formatKindLabel(kind)}`,
+                          defaultAspect: 'free'
                         })
                       }
                       className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-lg text-xs font-semibold border border-sky-200 bg-sky-50 text-sky-700 hover:bg-sky-100 dark:border-sky-400/35 dark:bg-sky-500/15 dark:text-sky-300 dark:hover:bg-sky-500/25 cursor-pointer transition-colors whitespace-nowrap"
                     >
                       <Crop className="w-3.5 h-3.5" />
-                      <span>Crop DP</span>
+                      <span>Edit Photo</span>
                     </button>
                   )}
                 </div>
@@ -709,8 +690,8 @@ export const AdminCustomFoldersPanel: React.FC<AdminCustomFoldersPanelProps> = (
                         setCropSession({
                           target: slot.id,
                           imageSrc: editingUrlValue.trim(),
-                          title: `Crop DP · ${slot.label}`,
-                          defaultAspect: getDefaultAspectForTarget(slot.id)
+                          title: `Edit Photo · ${slot.label}`,
+                          defaultAspect: 'free'
                         })
                       }
                       title="Crop this URL image"
@@ -759,15 +740,15 @@ export const AdminCustomFoldersPanel: React.FC<AdminCustomFoldersPanelProps> = (
                         setCropSession({
                           target: slot.id,
                           imageSrc: currentImg,
-                          title: `Crop DP · ${slot.label}`,
-                          defaultAspect: getDefaultAspectForTarget(slot.id)
+                          title: `Edit Photo · ${slot.label}`,
+                          defaultAspect: 'free'
                         })
                       }
-                      title="Crop & reframe current DP"
+                      title="Open Gemini-style Photo Studio"
                       className="inline-flex items-center justify-center gap-1 h-8 px-2.5 rounded-lg bg-sky-50 hover:bg-sky-100 border border-sky-200 text-sky-700 dark:bg-sky-500/15 dark:hover:bg-sky-500/25 dark:border-sky-400/35 dark:text-sky-300 text-xs font-semibold cursor-pointer whitespace-nowrap"
                     >
                       <Crop className="w-3 h-3" />
-                      <span>Crop</span>
+                      <span>Edit</span>
                     </button>
 
                     <button
@@ -867,14 +848,14 @@ export const AdminCustomFoldersPanel: React.FC<AdminCustomFoldersPanelProps> = (
                         setCropSession({
                           target: cf.id,
                           imageSrc: dp,
-                          title: `Crop DP · ${cf.title}`,
-                          defaultAspect: getDefaultAspectForTarget(cf.id)
+                          title: `Edit Photo · ${cf.title}`,
+                          defaultAspect: 'free'
                         })
                       }
                       className="inline-flex items-center gap-1 h-8 px-2.5 rounded-lg bg-sky-50 hover:bg-sky-100 border border-sky-200 text-sky-700 dark:bg-sky-500/15 dark:hover:bg-sky-500/25 dark:border-sky-400/35 dark:text-sky-300 text-xs font-semibold cursor-pointer whitespace-nowrap"
                     >
                       <Crop className="w-3 h-3" />
-                      <span>Crop</span>
+                      <span>Edit</span>
                     </button>
 
                     {(folderDpOverrides[cf.id] || cf.avatarUrl) && (
