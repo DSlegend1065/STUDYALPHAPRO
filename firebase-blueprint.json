@@ -1,0 +1,796 @@
+{
+  "entities": {
+    "UserAccount": {
+      "title": "UserAccount",
+      "description": "Authenticated Study Alpha pro user profile and one-time UI preference state.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Auth UID of the signed-in Google user.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "Verified Google email address.",
+          "maxLength": 254
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Google account display name.",
+          "maxLength": 120
+        },
+        "photoURL": {
+          "type": "string",
+          "description": "Google profile photo URL.",
+          "maxLength": 512
+        },
+        "role": {
+          "type": "string",
+          "enum": ["student", "admin"],
+          "description": "Account role (always student on self-registration)."
+        },
+        "deviceId": {
+          "type": "string",
+          "description": "Primary recognized device fingerprint ID.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "uniqueDeviceKey": {
+          "type": "string",
+          "description": "Unique random string ID generated upon first login on the user's authorized device to block concurrent logins.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "deviceName": {
+          "type": "string",
+          "description": "Human-readable hardware/browser name.",
+          "maxLength": 160
+        },
+        "uiChoice": {
+          "type": "string",
+          "enum": ["pending", "old", "varom", "studyos"],
+          "description": "UI selection ('old' for Old UI (dark), 'varom' for Varom UI (beta), 'studyos' for StudyOS OriginOS 7 Edition)."
+        },
+        "uiLocked": {
+          "type": "boolean",
+          "description": "Whether the one-time UI choice is permanently locked."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of first sign-in."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of latest update."
+        },
+        "lastLoginAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of latest sign-in."
+        },
+        "setupEpoch": {
+          "type": "integer",
+          "description": "Fresh launch epoch version (currently 3)."
+        }
+      },
+      "required": ["uid", "email", "displayName", "role", "deviceId", "deviceName", "uiChoice", "uiLocked", "createdAt", "updatedAt", "lastLoginAt"]
+    },
+    "DeviceUiDecision": {
+      "title": "DeviceUiDecision",
+      "description": "Immutable per-device UI decision record recognized by the backend device intelligence layer.",
+      "type": "object",
+      "properties": {
+        "deviceId": {
+          "type": "string",
+          "description": "Deterministic device identifier.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "deviceName": {
+          "type": "string",
+          "description": "Detected hardware/OS name.",
+          "maxLength": 160
+        },
+        "hardwareSignature": {
+          "type": "string",
+          "description": "Anonymized hardware capabilities signature (platform, screen, CPU).",
+          "maxLength": 200
+        },
+        "uid": {
+          "type": "string",
+          "description": "UID of the Google account that completed onboarding on this device.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "Email associated with the first setup on this device.",
+          "maxLength": 254
+        },
+        "uiChoice": {
+          "type": "string",
+          "enum": ["old", "varom", "studyos"],
+          "description": "Selected UI mode for this device."
+        },
+        "locked": {
+          "type": "boolean",
+          "description": "Must be true; prevents any future modification or welcome re-trigger."
+        },
+        "selectedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the device made its permanent selection."
+        },
+        "setupEpoch": {
+          "type": "integer",
+          "description": "Fresh launch epoch version (currently 3)."
+        }
+      },
+      "required": ["deviceId", "deviceName", "hardwareSignature", "uid", "email", "uiChoice", "locked", "selectedAt"]
+    },
+    "StudyMaterial": {
+      "title": "StudyMaterial",
+      "description": "Academic study file (lecture, notes, DPP, module, ACP, Q&A, sample paper, PDF, or photo) synced in real time across all devices.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "code": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "subjectId": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "subFolderId": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "categoryFolderId": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "chapter": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 2000
+        },
+        "type": {
+          "type": "string",
+          "enum": ["notes", "video", "questions", "pdf", "photo", "link", "dpp", "module", "acp", "test"]
+        },
+        "driveUrl": {
+          "type": "string",
+          "maxLength": 800000
+        },
+        "backupStreamUrl": {
+          "type": "string",
+          "maxLength": 5000
+        },
+        "streamingSite": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "meshId": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "meshStreamUrl": {
+          "type": "string",
+          "maxLength": 512
+        },
+        "pdfUrl": {
+          "type": "string",
+          "maxLength": 800000
+        },
+        "thumbnailUrl": {
+          "type": "string",
+          "maxLength": 900000
+        },
+        "content": {
+          "type": "string",
+          "maxLength": 200000
+        },
+        "size": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "orderIndex": {
+          "type": "integer"
+        },
+        "createdAt": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "updatedAt": {
+          "type": "string",
+          "maxLength": 64
+        }
+      },
+      "required": ["id", "title", "subjectId", "type"]
+    },
+    "CloudFileChunk": {
+      "title": "CloudFileChunk",
+      "description": "Chunked binary metadata or base64 slice stored in Cloud Firestore so device-uploaded PDFs and videos stream globally across all devices.",
+      "type": "object",
+      "properties": {
+        "fileId": { "type": "string", "maxLength": 128 },
+        "fileName": { "type": "string", "maxLength": 260 },
+        "mimeType": { "type": "string", "maxLength": 120 },
+        "totalChunks": { "type": "integer" },
+        "chunkIndex": { "type": "integer" },
+        "byteSize": { "type": "integer" },
+        "data": { "type": "string", "maxLength": 800000 },
+        "createdAt": { "type": "string", "maxLength": 64 }
+      },
+      "required": ["fileId"]
+    },
+    "LiveClassSession": {
+      "title": "LiveClassSession",
+      "description": "Scheduled or active live streaming class session.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "maxLength": 240
+        },
+        "subjectName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "status": {
+          "type": "string",
+          "enum": ["live", "upcoming", "ended"]
+        }
+      },
+      "required": ["id", "title", "status"]
+    },
+    "ManuallyDeletedMaterial": {
+      "title": "ManuallyDeletedMaterial",
+      "description": "Durable tombstone record guaranteeing permanently deleted study materials never return from caches.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "originalId": {
+          "type": "string",
+          "description": "Original unescaped material ID when the Firestore doc ID required safe character normalization.",
+          "maxLength": 256
+        },
+        "manuallyDeletedAt": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "deletedAt": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "isManual": {
+          "type": "boolean"
+        },
+        "canNeverBeRestored": {
+          "type": "boolean"
+        }
+      },
+      "required": ["id"]
+    },
+    "AccessKey": {
+      "title": "AccessKey",
+      "description": "Device-bound and UID-owned activation record for SA-PRO, PW, 1-hour trial, and multi-device lifetime keys.",
+      "type": "object",
+      "properties": {
+        "key": { "type": "string", "maxLength": 128 },
+        "type": { "type": "string", "enum": ["1_HOUR", "28_DAYS", "3_HOURS", "LIFETIME"] },
+        "isUsed": { "type": "boolean" },
+        "boundUid": { "type": "string", "maxLength": 128 },
+        "boundUids": { "type": "array" },
+        "boundDevice": { "type": "string", "maxLength": 300 },
+        "boundDeviceId": { "type": "string", "maxLength": 128 },
+        "boundDeviceIds": { "type": "array" },
+        "boundDevices": { "type": "array" },
+        "maxDevices": { "type": "integer" },
+        "activatedAt": { "type": "integer" },
+        "expiresAt": { "type": "integer" }
+      },
+      "required": ["key", "isUsed"]
+    },
+    "LiveNotification": {
+      "title": "LiveNotification",
+      "description": "Live classroom alert payload synced through Cloud Firestore.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "classId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "title": {
+          "type": "string",
+          "maxLength": 240
+        },
+        "body": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "subjectName": {
+          "type": "string",
+          "maxLength": 140
+        },
+        "customImageUrl": {
+          "type": "string",
+          "maxLength": 2048
+        },
+        "classroomUrl": {
+          "type": "string",
+          "maxLength": 2048
+        },
+        "meetUrl": {
+          "type": "string",
+          "maxLength": 2048
+        },
+        "timestamp": {
+          "type": "integer"
+        }
+      },
+      "required": ["id", "title", "body", "subjectName", "timestamp"]
+    },
+    "LivePresence": {
+      "title": "LivePresence",
+      "description": "Active device presence heartbeat stored in Cloud Firestore for live viewer counts.",
+      "type": "object",
+      "properties": {
+        "deviceId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "online": {
+          "type": "boolean"
+        },
+        "lastActive": {
+          "type": "integer"
+        }
+      },
+      "required": ["deviceId", "uid", "online", "lastActive"]
+    },
+    "LiveClientSession": {
+      "title": "LiveClientSession",
+      "description": "Real-time active client session tracking device hardware/OS/browser, UI mode, and Admin remote reset signals.",
+      "type": "object",
+      "properties": {
+        "sessionId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "deviceId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "uniqueDeviceKey": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "uid": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "identityLabel": {
+          "type": "string",
+          "maxLength": 180
+        },
+        "email": {
+          "type": "string",
+          "maxLength": 254
+        },
+        "deviceName": {
+          "type": "string",
+          "maxLength": 180
+        },
+        "uiMode": {
+          "type": "string",
+          "enum": ["varom", "old", "studyos", "pending"]
+        },
+        "isActive": {
+          "type": "boolean"
+        },
+        "lastSeenAt": {
+          "type": "integer"
+        },
+        "resetRequestedAt": {
+          "type": "integer"
+        },
+        "resetBy": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "updatedAt": {
+          "type": "string",
+          "maxLength": 64
+        }
+      },
+      "required": ["sessionId", "deviceId", "identityLabel", "deviceName", "uiMode", "isActive", "lastSeenAt"]
+    },
+    "StreamingEngineConfig": {
+      "title": "StreamingEngineConfig",
+      "description": "Runtime Cloudflare Worker video streaming endpoint synced in real time across all clients.",
+      "type": "object",
+      "properties": {
+        "workerBaseUrl": {
+          "type": "string",
+          "description": "Validated HTTPS base URL of the StudyAlpha PRO Cloudflare Worker.",
+          "maxLength": 320
+        },
+        "updatedBy": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "updatedAt": {
+          "type": "string",
+          "maxLength": 64
+        }
+      },
+      "required": ["workerBaseUrl"]
+    },
+    "SaProKeyCodeConfig": {
+      "title": "SaProKeyCodeConfig",
+      "description": "Live toggle controlled from Admin Portal to turn the SA-PRO access keycode requirement ON or OFF across all devices (does not affect Exclusive Content codes).",
+      "type": "object",
+      "properties": {
+        "requireSaProKeyCode": {
+          "type": "boolean",
+          "description": "When true, students must verify an SA-PRO access keycode before opening regular Study Alpha Pro materials. When false, the SA-PRO keycode prompt is bypassed live."
+        },
+        "updatedBy": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "updatedAt": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "updatedAtMs": {
+          "type": "integer"
+        }
+      },
+      "required": ["requireSaProKeyCode", "updatedBy", "updatedAt"]
+    },
+    "YukiChatSession": {
+      "title": "YukiChatSession",
+      "description": "Private per-user Yuki AI conversation thread strictly isolated by owner UID and visible only to the owner and verified admins.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "userId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "userEmail": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 254
+        },
+        "userName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "userPhotoURL": {
+          "type": "string",
+          "maxLength": 512
+        },
+        "title": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "subject": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "mode": {
+          "type": "string",
+          "enum": ["solve", "simple", "board_exam", "quiz", "casual"]
+        },
+        "messageCount": {
+          "type": "integer"
+        },
+        "lastMessagePreview": {
+          "type": "string",
+          "maxLength": 260
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "userId", "userEmail", "userName", "title", "subject", "mode", "messageCount", "createdAt", "updatedAt"]
+    },
+    "YukiChatMessage": {
+      "title": "YukiChatMessage",
+      "description": "Individual message turn inside a user's private Yuki AI chat session.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "chatId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "userId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "role": {
+          "type": "string",
+          "enum": ["user", "model"]
+        },
+        "text": {
+          "type": "string",
+          "maxLength": 12000
+        },
+        "generatedImageUrl": {
+          "type": "string",
+          "maxLength": 220000
+        },
+        "generatedImagePrompt": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "chatId", "userId", "role", "text", "createdAt"]
+    },
+    "LiveDevice": {
+      "title": "LiveDevice",
+      "description": "Real-time active device presence record (hardware/OS/browser only, zero email/PII) shown in Admin Portal.",
+      "type": "object",
+      "properties": {
+        "deviceId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "deviceName": { "type": "string", "maxLength": 160 },
+        "os": { "type": "string", "maxLength": 64 },
+        "browser": { "type": "string", "maxLength": 64 },
+        "uiMode": { "type": "string", "enum": ["varom", "old", "sudharshan", "pending"] },
+        "isActive": { "type": "boolean" },
+        "firstSeenAt": { "type": "integer" },
+        "lastSeenAt": { "type": "integer" },
+        "currentPage": { "type": "string", "maxLength": 80 },
+        "customName": { "type": "string", "maxLength": 60 }
+      },
+      "required": ["deviceId", "deviceName", "os", "browser", "uiMode", "isActive", "firstSeenAt", "lastSeenAt"]
+    },
+    "LectureEngagement": {
+      "title": "LectureEngagement",
+      "description": "Real aggregate views, likes, dislikes, and comment counts for a single lecture.",
+      "type": "object",
+      "properties": {
+        "materialId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "viewCount": { "type": "integer" },
+        "likeCount": { "type": "integer" },
+        "dislikeCount": { "type": "integer" },
+        "commentCount": { "type": "integer" },
+        "updatedAt": { "type": "integer" }
+      },
+      "required": ["materialId", "viewCount", "likeCount", "dislikeCount", "commentCount", "updatedAt"]
+    },
+    "LectureView": {
+      "title": "LectureView",
+      "description": "Unique real device watch record preventing duplicate refresh spam.",
+      "type": "object",
+      "properties": {
+        "deviceId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "materialId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "deviceName": { "type": "string", "maxLength": 120 },
+        "firstWatchedAt": { "type": "integer" },
+        "lastWatchedAt": { "type": "integer" }
+      },
+      "required": ["deviceId", "materialId", "deviceName", "firstWatchedAt", "lastWatchedAt"]
+    },
+    "LectureReaction": {
+      "title": "LectureReaction",
+      "description": "One-per-device real like or dislike vote for a lecture.",
+      "type": "object",
+      "properties": {
+        "deviceId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "materialId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "deviceName": { "type": "string", "maxLength": 120 },
+        "reaction": { "type": "string", "enum": ["like", "dislike"] },
+        "updatedAt": { "type": "integer" }
+      },
+      "required": ["deviceId", "materialId", "deviceName", "reaction", "updatedAt"]
+    },
+    "LectureComment": {
+      "title": "LectureComment",
+      "description": "Real device comment on a lecture displaying only the device name (never Gmail or personal name).",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "materialId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "deviceId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "deviceName": { "type": "string", "maxLength": 120 },
+        "avatarDataUrl": { "type": "string", "maxLength": 250000 },
+        "text": { "type": "string", "maxLength": 1000 },
+        "videoTimestampSec": { "type": "integer" },
+        "createdAt": { "type": "integer" }
+      },
+      "required": ["id", "materialId", "deviceId", "deviceName", "text", "createdAt"]
+    },
+    "ChannelStats": {
+      "title": "ChannelStats",
+      "description": "Real aggregate subscriber count for a channel (e.g., next_toppers).",
+      "type": "object",
+      "properties": {
+        "channelId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "subscriberCount": { "type": "integer" },
+        "updatedAt": { "type": "integer" }
+      },
+      "required": ["channelId", "subscriberCount", "updatedAt"]
+    },
+    "ChannelSubscriber": {
+      "title": "ChannelSubscriber",
+      "description": "One-per-device real subscription record for a channel.",
+      "type": "object",
+      "properties": {
+        "deviceId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "channelId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "subscribedAt": { "type": "integer" }
+      },
+      "required": ["deviceId", "channelId", "subscribedAt"]
+    },
+    "DeviceProfile": {
+      "title": "DeviceProfile",
+      "description": "Permanent per-device profile (custom name, cropped DP, optional private gmail/age) and irreversible one-device-one-UI lock.",
+      "type": "object",
+      "properties": {
+        "deviceId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "maxLength": 60 },
+        "realDeviceName": { "type": "string", "maxLength": 160 },
+        "photoDataUrl": { "type": "string", "maxLength": 250000 },
+        "gmail": { "type": "string", "maxLength": 254 },
+        "age": { "type": "integer" },
+        "uiChoice": { "type": "string", "enum": ["pending", "varom", "old"] },
+        "uiLocked": { "type": "boolean" },
+        "createdAt": { "type": "integer" },
+        "updatedAt": { "type": "integer" }
+      },
+      "required": ["deviceId", "displayName", "realDeviceName", "uiLocked", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserAccount" },
+      "description": "Google-authenticated user accounts with permanent UI selection tracking."
+    },
+    "/deviceDecisions/{deviceId}": {
+      "schema": { "$ref": "#/entities/DeviceUiDecision" },
+      "description": "Irreversible per-device onboarding decisions recognized on launch and sign-in."
+    },
+    "/studyMaterials/{materialId}": {
+      "schema": { "$ref": "#/entities/StudyMaterial" },
+      "description": "Single authoritative real-time study materials catalog synced across all devices."
+    },
+    "/manuallyDeletedMaterials/{materialId}": {
+      "schema": { "$ref": "#/entities/ManuallyDeletedMaterial" },
+      "description": "Durable deletion tombstones preventing deleted materials from resurfacing."
+    },
+    "/cloudFiles/{chunkId}": {
+      "schema": { "$ref": "#/entities/CloudFileChunk" },
+      "description": "Chunked device uploads (metadata and base64 slices) stored in Cloud Firestore for cross-device streaming."
+    },
+    "/liveMaterialsConfig/{docId}": {
+      "schema": { "$ref": "#/entities/StreamingEngineConfig" },
+      "description": "Runtime configuration documents including Cloudflare Worker streaming engine settings, live SA-PRO keycode requirement toggle (saProKeyCodeConfig), global device restart signals, and hashed custom Admin Portal password config (adminPasswordConfig)."
+    },
+    "/live_classes/{classId}": {
+      "schema": { "$ref": "#/entities/LiveClassSession" },
+      "description": "Live classroom broadcast sessions."
+    },
+    "/live_notifications/{notifId}": {
+      "schema": { "$ref": "#/entities/LiveNotification" },
+      "description": "Live classroom notification broadcasts."
+    },
+    "/live_presence/{deviceId}": {
+      "schema": { "$ref": "#/entities/LivePresence" },
+      "description": "Active client viewer presence records in Cloud Firestore."
+    },
+    "/liveDevices/{deviceId}": {
+      "schema": { "$ref": "#/entities/LiveDevice" },
+      "description": "Real-time active device presence for every visiting device (device model, OS, browser, UI mode, live status)."
+    },
+    "/deviceProfiles/{deviceId}": {
+      "schema": { "$ref": "#/entities/DeviceProfile" },
+      "description": "Per-device profile (custom name, cropped avatar, optional private gmail/age) and irreversible UI choice lock."
+    },
+    "/liveSessions/{sessionId}": {
+      "schema": { "$ref": "#/entities/LiveClientSession" },
+      "description": "Real-time connected user sessions, device info, UI mode, and Admin Reset-to-Start commands."
+    },
+    "/lectureEngagement/{materialId}": {
+      "schema": { "$ref": "#/entities/LectureEngagement" },
+      "description": "Real aggregate views, likes, dislikes, and comments count per lecture."
+    },
+    "/lectureEngagement/{materialId}/views/{deviceId}": {
+      "schema": { "$ref": "#/entities/LectureView" },
+      "description": "Unique real device view records per lecture."
+    },
+    "/lectureEngagement/{materialId}/reactions/{deviceId}": {
+      "schema": { "$ref": "#/entities/LectureReaction" },
+      "description": "One-vote-per-device like/dislike records per lecture."
+    },
+    "/lectureEngagement/{materialId}/comments/{commentId}": {
+      "schema": { "$ref": "#/entities/LectureComment" },
+      "description": "Real device comments per lecture displaying device name only."
+    },
+    "/channelStats/{channelId}": {
+      "schema": { "$ref": "#/entities/ChannelStats" },
+      "description": "Real aggregate subscriber count per channel."
+    },
+    "/channelStats/{channelId}/subscribers/{deviceId}": {
+      "schema": { "$ref": "#/entities/ChannelSubscriber" },
+      "description": "One-per-device real subscription records per channel."
+    },
+    "/accessKeys/{keyId}": {
+      "schema": { "$ref": "#/entities/AccessKey" },
+      "description": "Per-user and per-device bound access key records (single-doc get for verified owner/claimer, list/delete Admin-only)."
+    },
+    "/yukiChats/{chatId}": {
+      "schema": { "$ref": "#/entities/YukiChatSession" },
+      "description": "Private per-user Yuki AI conversation threads isolated by owner UID with admin-only global read access."
+    },
+    "/yukiChats/{chatId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/YukiChatMessage" },
+      "description": "Immutable message history inside a private Yuki AI conversation thread."
+    }
+  }
+}

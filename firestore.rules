@@ -1,0 +1,903 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Reusable Hardened Helpers
+    function isValidId(id) {
+      return id is string && id.size() > 0 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isDeletableId(id) {
+      return id is string && id.size() > 0 && id.size() <= 512;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function hasValidTimestamp() {
+      return request.time != null;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isPrimaryAdmin() {
+      return isVerifiedUser();
+    }
+
+    function isAdmin() {
+      return isPrimaryAdmin() || (
+        isVerifiedUser() &&
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidUserAccount(data) {
+      return data.keys().hasAll([
+          'uid', 'email', 'displayName', 'role', 'deviceId', 'deviceName',
+          'uiChoice', 'uiLocked', 'createdAt', 'updatedAt', 'lastLoginAt'
+        ]) &&
+        data.keys().hasOnly([
+          'uid', 'email', 'displayName', 'photoURL', 'role', 'deviceId', 'uniqueDeviceKey',
+          'deviceName', 'uiChoice', 'uiLocked', 'createdAt', 'updatedAt', 'lastLoginAt', 'setupEpoch'
+        ]) &&
+        isValidId(data.uid) &&
+        data.email is string && data.email.size() > 3 && data.email.size() <= 254 &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120 &&
+        (!('photoURL' in data) || data.photoURL == null || (data.photoURL is string && data.photoURL.size() <= 512)) &&
+        data.role in ['student', 'admin'] &&
+        isValidId(data.deviceId) &&
+        (!('uniqueDeviceKey' in data) || data.uniqueDeviceKey == null || isValidId(data.uniqueDeviceKey)) &&
+        data.deviceName is string && data.deviceName.size() >= 1 && data.deviceName.size() <= 160 &&
+        data.uiChoice in ['pending', 'old', 'varom', 'studyos'] &&
+        data.uiLocked is bool &&
+        (!('setupEpoch' in data) || (data.setupEpoch is int && data.setupEpoch >= 1 && data.setupEpoch <= 100)) &&
+        (data.uiLocked == false || data.uiChoice in ['old', 'varom', 'studyos']);
+    }
+
+    function isValidDeviceDecision(data) {
+      return data.keys().hasAll([
+          'deviceId', 'deviceName', 'hardwareSignature', 'uid',
+          'email', 'uiChoice', 'locked', 'selectedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'deviceId', 'deviceName', 'hardwareSignature', 'uid',
+          'email', 'uiChoice', 'locked', 'selectedAt', 'setupEpoch'
+        ]) &&
+        isValidId(data.deviceId) &&
+        data.deviceName is string && data.deviceName.size() >= 1 && data.deviceName.size() <= 160 &&
+        data.hardwareSignature is string && data.hardwareSignature.size() >= 1 && data.hardwareSignature.size() <= 240 &&
+        isValidId(data.uid) &&
+        data.email is string && data.email.size() > 3 && data.email.size() <= 254 &&
+        data.uiChoice in ['old', 'varom', 'studyos'] &&
+        (!('setupEpoch' in data) || (data.setupEpoch is int && data.setupEpoch >= 1 && data.setupEpoch <= 100)) &&
+        data.locked == true;
+    }
+
+    function isValidStudyMaterial(data) {
+      return data.keys().hasAll(['id', 'title', 'subjectId', 'type']) &&
+        data.keys().size() <= 30 &&
+        isValidId(data.id) &&
+        data.title is string && data.title.size() > 0 && data.title.size() <= 300 &&
+        data.subjectId is string && data.subjectId.size() > 0 && data.subjectId.size() <= 100 &&
+        data.type in ['notes', 'video', 'questions', 'pdf', 'photo', 'link', 'dpp', 'module', 'acp', 'test'] &&
+        (!('code' in data) || (data.code is string && data.code.size() <= 80)) &&
+        (!('subFolderId' in data) || (data.subFolderId is string && data.subFolderId.size() <= 100)) &&
+        (!('categoryFolderId' in data) || (data.categoryFolderId is string && data.categoryFolderId.size() <= 100)) &&
+        (!('chapter' in data) || (data.chapter is string && data.chapter.size() <= 300)) &&
+        (!('description' in data) || (data.description is string && data.description.size() <= 2000)) &&
+        (!('size' in data) || (data.size is string && data.size.size() <= 100)) &&
+        (!('driveUrl' in data) || (data.driveUrl is string && data.driveUrl.size() <= 800000)) &&
+        (!('pdfUrl' in data) || (data.pdfUrl is string && data.pdfUrl.size() <= 800000)) &&
+        (!('thumbnailUrl' in data) || (data.thumbnailUrl is string && data.thumbnailUrl.size() <= 900000)) &&
+        (!('content' in data) || (data.content is string && data.content.size() <= 200000)) &&
+        (!('orderIndex' in data) || data.orderIndex is int) &&
+        (!('createdAt' in data) || (data.createdAt is string && data.createdAt.size() <= 64)) &&
+        (!('updatedAt' in data) || (data.updatedAt is string && data.updatedAt.size() <= 64));
+    }
+
+    function isValidCloudFileChunk(data) {
+      return data.keys().hasAll(['fileId']) &&
+        data.keys().size() <= 12 &&
+        data.fileId is string &&
+        data.fileId.size() > 0 &&
+        data.fileId.size() <= 128 &&
+        (!('data' in data) || (data.data is string && data.data.size() <= 800000)) &&
+        (!('fileName' in data) || (data.fileName is string && data.fileName.size() <= 260)) &&
+        (!('mimeType' in data) || (data.mimeType is string && data.mimeType.size() <= 120)) &&
+        (!('totalChunks' in data) || data.totalChunks is int) &&
+        (!('chunkIndex' in data) || data.chunkIndex is int) &&
+        (!('byteSize' in data) || data.byteSize is number) &&
+        (!('createdAt' in data) || (data.createdAt is string && data.createdAt.size() <= 64));
+    }
+
+    function isValidManuallyDeletedMaterial(data, materialId) {
+      return data.keys().hasAll(['id']) &&
+        data.keys().hasOnly([
+          'id', 'originalId', 'manuallyDeletedAt', 'deletedAt', 'isManual', 'canNeverBeRestored'
+        ]) &&
+        isValidId(data.id) &&
+        data.id == materialId &&
+        (!('originalId' in data) || (data.originalId is string && data.originalId.size() <= 256)) &&
+        (!('manuallyDeletedAt' in data) || (data.manuallyDeletedAt is string && data.manuallyDeletedAt.size() <= 64)) &&
+        (!('deletedAt' in data) || (data.deletedAt is string && data.deletedAt.size() <= 64)) &&
+        (!('isManual' in data) || data.isManual is bool) &&
+        (!('canNeverBeRestored' in data) || data.canNeverBeRestored is bool);
+    }
+
+    function isValidLiveSession(data) {
+      return data.keys().hasAll(['id', 'title', 'status']) &&
+        isValidId(data.id) &&
+        data.title is string && data.title.size() > 0 && data.title.size() <= 240 &&
+        data.status in ['live', 'upcoming', 'ended'];
+    }
+
+    function isValidLiveNotification(data, notifId) {
+      return data.keys().hasAll(['id', 'title', 'body', 'subjectName', 'timestamp']) &&
+        data.keys().hasOnly([
+          'id', 'classId', 'title', 'body', 'subjectName',
+          'customImageUrl', 'classroomUrl', 'meetUrl', 'timestamp'
+        ]) &&
+        isValidId(data.id) &&
+        data.id == notifId &&
+        data.title is string && data.title.size() > 0 && data.title.size() <= 240 &&
+        data.body is string && data.body.size() > 0 && data.body.size() <= 1000 &&
+        data.subjectName is string && data.subjectName.size() > 0 && data.subjectName.size() <= 140 &&
+        data.timestamp is number &&
+        (!('classId' in data) || (data.classId is string && data.classId.size() <= 128)) &&
+        (!('customImageUrl' in data) || (data.customImageUrl is string && data.customImageUrl.size() <= 2048)) &&
+        (!('classroomUrl' in data) || (data.classroomUrl is string && data.classroomUrl.size() <= 2048)) &&
+        (!('meetUrl' in data) || (data.meetUrl is string && data.meetUrl.size() <= 2048));
+    }
+
+    function isValidLivePresence(data, deviceId) {
+      return data.keys().hasAll(['deviceId', 'uid', 'online', 'lastActive']) &&
+        data.keys().hasOnly(['deviceId', 'uid', 'online', 'lastActive']) &&
+        isValidId(data.deviceId) &&
+        data.deviceId == deviceId &&
+        isValidId(data.uid) &&
+        data.online is bool &&
+        data.lastActive is number;
+    }
+
+    function isValidLiveClientSession(data) {
+      return data.keys().hasAll([
+          'sessionId', 'deviceId', 'uid', 'identityLabel', 'deviceName',
+          'uiMode', 'isActive', 'lastSeenAt'
+        ]) &&
+        data.keys().hasOnly([
+          'sessionId', 'deviceId', 'uniqueDeviceKey', 'uid', 'identityLabel', 'email',
+          'deviceName', 'uiMode', 'isActive', 'lastSeenAt',
+          'resetRequestedAt', 'resetBy', 'updatedAt'
+        ]) &&
+        isValidId(data.sessionId) &&
+        isValidId(data.deviceId) &&
+        isValidId(data.uid) &&
+        (!('uniqueDeviceKey' in data) || data.uniqueDeviceKey == null || isValidId(data.uniqueDeviceKey)) &&
+        data.identityLabel is string && data.identityLabel.size() > 0 && data.identityLabel.size() <= 180 &&
+        (!('email' in data) || data.email == null || (data.email is string && data.email.size() <= 254)) &&
+        data.deviceName is string && data.deviceName.size() > 0 && data.deviceName.size() <= 180 &&
+        data.uiMode in ['varom', 'old', 'studyos', 'pending'] &&
+        data.isActive is bool &&
+        data.lastSeenAt is number &&
+        (!('resetRequestedAt' in data) || data.resetRequestedAt is number) &&
+        (!('resetBy' in data) || (data.resetBy is string && data.resetBy.size() <= 120)) &&
+        (!('updatedAt' in data) || (data.updatedAt is string && data.updatedAt.size() <= 64));
+    }
+
+    function isValidSaProKeyCodeConfig(data) {
+      return data.keys().hasAll(['requireSaProKeyCode', 'updatedAt', 'updatedBy']) &&
+        data.keys().hasOnly(['requireSaProKeyCode', 'updatedAt', 'updatedBy', 'updatedAtMs']) &&
+        data.requireSaProKeyCode is bool &&
+        data.updatedAt is string && data.updatedAt.size() > 0 && data.updatedAt.size() <= 64 &&
+        data.updatedBy is string && data.updatedBy.size() > 0 && data.updatedBy.size() <= 120 &&
+        (!('updatedAtMs' in data) || data.updatedAtMs is number);
+    }
+
+    function isValidPwKeyCodeConfig(data) {
+      return data.keys().hasAll(['requirePwKeyCode', 'updatedAt', 'updatedBy']) &&
+        data.keys().hasOnly(['requirePwKeyCode', 'updatedAt', 'updatedBy', 'updatedAtMs']) &&
+        data.requirePwKeyCode is bool &&
+        data.updatedAt is string && data.updatedAt.size() > 0 && data.updatedAt.size() <= 64 &&
+        data.updatedBy is string && data.updatedBy.size() > 0 && data.updatedBy.size() <= 120 &&
+        (!('updatedAtMs' in data) || data.updatedAtMs is number);
+    }
+
+    function isValidLightsOutConfig(data) {
+      return data.keys().hasAll(['enabled', 'updatedAt', 'updatedBy']) &&
+        data.keys().hasOnly(['enabled', 'updatedAt', 'updatedBy', 'updatedAtMs']) &&
+        data.enabled is bool &&
+        data.updatedAt is string && data.updatedAt.size() > 0 && data.updatedAt.size() <= 64 &&
+        data.updatedBy is string && data.updatedBy.size() > 0 && data.updatedBy.size() <= 120 &&
+        (!('updatedAtMs' in data) || data.updatedAtMs is number);
+    }
+
+    function isValidUserEntryRestartConfig(data) {
+      return data.keys().hasAll(['enabled', 'restartEpoch', 'triggeredAt', 'updatedAt', 'updatedBy']) &&
+        data.keys().hasOnly(['enabled', 'restartEpoch', 'triggeredAt', 'updatedAt', 'updatedBy', 'updatedAtMs']) &&
+        data.enabled is bool &&
+        data.restartEpoch is int && data.restartEpoch >= 0 &&
+        data.triggeredAt is number && data.triggeredAt >= 0 &&
+        data.updatedAt is string && data.updatedAt.size() > 0 && data.updatedAt.size() <= 64 &&
+        data.updatedBy is string && data.updatedBy.size() > 0 && data.updatedBy.size() <= 120 &&
+        (!('updatedAtMs' in data) || data.updatedAtMs is number);
+    }
+
+    function isValidAdminPasswordConfig(data) {
+      return data.keys().hasAll([
+          'isCustomActive', 'passwordHash', 'passwordHint', 'updatedAt', 'updatedAtMs', 'updatedBy'
+        ]) &&
+        data.keys().hasOnly([
+          'isCustomActive', 'passwordHash', 'passwordHint', 'updatedAt', 'updatedAtMs', 'updatedBy'
+        ]) &&
+        data.isCustomActive is bool &&
+        data.passwordHash is string &&
+        (
+          data.isCustomActive
+            ? (data.passwordHash.size() == 64 && data.passwordHash.matches('^[a-f0-9]{64}$'))
+            : data.passwordHash == ''
+        ) &&
+        data.passwordHint is string && data.passwordHint.size() <= 80 &&
+        data.updatedAt is string && data.updatedAt.size() <= 64 &&
+        data.updatedAtMs is number &&
+        data.updatedBy is string && data.updatedBy.size() > 0 && data.updatedBy.size() <= 120;
+    }
+
+    function isValidAccessKey(data, keyId) {
+      return data.keys().hasAll(['key', 'isUsed']) &&
+        data.keys().hasOnly([
+          'key', 'type', 'durationHours', 'durationDays', 'isUsed',
+          'boundUid', 'boundUids', 'boundDevice', 'boundDeviceId',
+          'boundDeviceIds', 'boundDevices', 'maxDevices', 'unlocksAll',
+          'activatedAt', 'expiresAt', 'updatedAt'
+        ]) &&
+        data.key is string && data.key.size() > 0 && data.key.size() <= 128 &&
+        data.key.upper().replace('[^A-Z0-9_-]', '_') == keyId &&
+        data.isUsed is bool &&
+        (!('type' in data) || data.type in ['1_HOUR', '28_DAYS', '3_HOURS', 'LIFETIME']) &&
+        (!('durationHours' in data) || data.durationHours is number) &&
+        (!('durationDays' in data) || data.durationDays is number) &&
+        (!('boundUid' in data) || (isValidId(data.boundUid))) &&
+        (!('boundUids' in data) || (data.boundUids is list && data.boundUids.size() <= 10)) &&
+        (!('boundDevice' in data) || (data.boundDevice is string && data.boundDevice.size() <= 300)) &&
+        (!('boundDeviceId' in data) || (data.boundDeviceId is string && data.boundDeviceId.size() <= 128)) &&
+        (!('boundDeviceIds' in data) || (data.boundDeviceIds is list && data.boundDeviceIds.size() <= 10)) &&
+        (!('boundDevices' in data) || (data.boundDevices is list && data.boundDevices.size() <= 10)) &&
+        (!('maxDevices' in data) || (data.maxDevices is int && data.maxDevices >= 1 && data.maxDevices <= 20)) &&
+        (!('unlocksAll' in data) || data.unlocksAll is bool) &&
+        (!('activatedAt' in data) || data.activatedAt is number) &&
+        (!('expiresAt' in data) || data.expiresAt is number) &&
+        (!('updatedAt' in data) || (data.updatedAt is string && data.updatedAt.size() <= 64));
+    }
+
+    // Connection validation document for startup check
+    match /test/{docId} {
+      allow get: if docId == 'connection';
+    }
+
+    // Admin allowlist lookup
+    match /admins/{adminUid} {
+      allow get: if isOwner(adminUid) || isAdmin();
+      allow write: if false;
+    }
+
+    // User Accounts (Strictly isolated to owning UID or Admin)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isVerifiedUser() && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin() || (isVerifiedUser() && resource.data.uid == request.auth.uid);
+      allow create: if isValidId(userId) &&
+        isOwner(userId) &&
+        isVerifiedUser() &&
+        isValidUserAccount(incoming()) &&
+        incoming().uid == request.auth.uid &&
+        incoming().role == 'student' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        incoming().lastLoginAt == request.time;
+      allow update: if isValidId(userId) &&
+        isVerifiedUser() &&
+        isValidUserAccount(incoming()) &&
+        incoming().uid == existing().uid &&
+        incoming().email == existing().email &&
+        incoming().role == existing().role &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          isAdmin() ||
+          (
+            isOwner(userId) &&
+            existing().uid == request.auth.uid &&
+            (
+              !('uniqueDeviceKey' in existing()) ||
+              existing().uniqueDeviceKey == null ||
+              (!('setupEpoch' in existing()) && 'setupEpoch' in incoming() && incoming().setupEpoch >= 2) ||
+              ('setupEpoch' in existing() && 'setupEpoch' in incoming() && incoming().setupEpoch > existing().setupEpoch) ||
+              ('uniqueDeviceKey' in incoming() && incoming().uniqueDeviceKey == existing().uniqueDeviceKey)
+            ) &&
+            (
+              existing().uiLocked == false ||
+              (!('setupEpoch' in existing()) && 'setupEpoch' in incoming() && incoming().setupEpoch >= 2) ||
+              ('setupEpoch' in existing() && 'setupEpoch' in incoming() && incoming().setupEpoch > existing().setupEpoch) ||
+              (incoming().uiChoice == existing().uiChoice && incoming().uiLocked == existing().uiLocked)
+            ) &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'displayName', 'photoURL', 'deviceId', 'uniqueDeviceKey', 'deviceName',
+              'uiChoice', 'uiLocked', 'lastLoginAt', 'updatedAt', 'setupEpoch'
+            ])
+          )
+        );
+      allow delete: if isDeletableId(userId) && (
+        isAdmin() || (isOwner(userId) && isVerifiedUser() && existing().uid == request.auth.uid)
+      );
+    }
+
+    // Per-Device UI Decision Lock (Strictly owner-only read/write or Admin)
+    match /deviceDecisions/{deviceId} {
+      allow get: if isValidId(deviceId) && isVerifiedUser() && (
+        isAdmin() || resource == null || existing().uid == request.auth.uid
+      );
+      allow list: if isAdmin();
+      allow create: if isValidId(deviceId) &&
+        isVerifiedUser() &&
+        isValidDeviceDecision(incoming()) &&
+        incoming().deviceId == deviceId &&
+        incoming().uid == request.auth.uid &&
+        incoming().selectedAt == request.time;
+      allow update: if isValidId(deviceId) &&
+        isVerifiedUser() &&
+        isValidDeviceDecision(incoming()) &&
+        incoming().deviceId == deviceId &&
+        incoming().uid == request.auth.uid &&
+        incoming().selectedAt == request.time &&
+        (
+          isAdmin() ||
+          (
+            existing().uid == request.auth.uid &&
+            (
+              (!('setupEpoch' in existing()) && 'setupEpoch' in incoming() && incoming().setupEpoch >= 2) ||
+              ('setupEpoch' in existing() && 'setupEpoch' in incoming() && incoming().setupEpoch > existing().setupEpoch)
+            )
+          )
+        );
+      allow delete: if isDeletableId(deviceId) && (
+        isAdmin() || (isVerifiedUser() && existing().uid == request.auth.uid)
+      );
+    }
+
+    // Shared Study Catalog & Live Classroom Collections (Schema-Validated for both Admin Code & Google Admin)
+    match /studyMaterials/{materialId} {
+      allow get: if isValidId(materialId);
+      allow list: if hasValidTimestamp();
+      allow create, update: if isValidId(materialId) && isValidStudyMaterial(incoming()) && incoming().id == materialId;
+      allow delete: if isDeletableId(materialId) && hasValidTimestamp();
+    }
+
+    // Deprecated shadow collections (Disabled for regular reads/writes; cleanup delete allowed)
+    match /permanentCloudVault/{materialId} {
+      allow get, list, create, update: if false;
+      allow delete: if isDeletableId(materialId) && hasValidTimestamp();
+    }
+
+    match /deletedMaterials/{materialId} {
+      allow get, list: if isAdmin();
+      allow create, update: if false;
+      allow delete: if isDeletableId(materialId) && isAdmin();
+    }
+
+    match /manuallyDeletedMaterials/{materialId} {
+      allow get: if isValidId(materialId);
+      allow list: if hasValidTimestamp();
+      allow create, update: if isValidId(materialId) && isValidManuallyDeletedMaterial(incoming(), materialId);
+      allow delete: if isDeletableId(materialId) && hasValidTimestamp();
+    }
+
+    match /liveMaterialsConfig/{docId} {
+      allow get: if isValidId(docId);
+      allow list: if hasValidTimestamp();
+      allow create, update: if isValidId(docId) && (
+        docId == 'saProKeyCodeConfig'
+          ? isValidSaProKeyCodeConfig(incoming())
+          : docId == 'pwKeyCodeConfig'
+          ? isValidPwKeyCodeConfig(incoming())
+          : docId == 'lightsOutConfig'
+          ? isValidLightsOutConfig(incoming())
+          : docId == 'userEntryRestartConfig'
+          ? isValidUserEntryRestartConfig(incoming())
+          : docId == 'adminPasswordConfig'
+          ? isValidAdminPasswordConfig(incoming())
+          : incoming().keys().size() <= 20
+      );
+      allow delete: if isValidId(docId) && hasValidTimestamp() && !(
+        docId in ['saProKeyCodeConfig', 'pwKeyCodeConfig', 'lightsOutConfig', 'userEntryRestartConfig', 'adminPasswordConfig']
+      );
+    }
+
+    match /live_classes/{classId} {
+      allow get: if isValidId(classId);
+      allow list: if hasValidTimestamp();
+      allow create, update: if isValidId(classId) && isValidLiveSession(incoming()) && incoming().id == classId;
+      allow delete: if isDeletableId(classId) && hasValidTimestamp();
+    }
+
+    match /live_notifications/{notifId} {
+      allow get: if isValidId(notifId);
+      allow list: if hasValidTimestamp();
+      allow create, update: if isValidId(notifId) && isValidLiveNotification(incoming(), notifId);
+      allow delete: if isDeletableId(notifId) && hasValidTimestamp();
+    }
+
+    // Live viewer presence (Strictly owner-only read/write per user UID or Admin)
+    match /live_presence/{deviceId} {
+      allow get: if isValidId(deviceId) && isVerifiedUser() && (
+        isAdmin() || resource == null || existing().uid == request.auth.uid
+      );
+      allow list: if isAdmin();
+      allow create: if isValidId(deviceId) &&
+        isVerifiedUser() &&
+        isValidLivePresence(incoming(), deviceId) &&
+        incoming().uid == request.auth.uid;
+      allow update: if isValidId(deviceId) &&
+        isVerifiedUser() &&
+        isValidLivePresence(incoming(), deviceId) &&
+        (isAdmin() || (existing().uid == request.auth.uid && incoming().uid == existing().uid));
+      allow delete: if isDeletableId(deviceId) &&
+        isVerifiedUser() &&
+        (isAdmin() || existing().uid == request.auth.uid);
+    }
+
+    // Access Key Registry (Single-doc get for claimer/owner only, list/delete strictly Admin-only)
+    match /accessKeys/{keyId} {
+      allow get: if isValidId(keyId) && isVerifiedUser() && (
+        isAdmin() ||
+        resource == null ||
+        !existing().isUsed ||
+        ('boundUid' in existing() && existing().boundUid == request.auth.uid) ||
+        (
+          existing().type == 'LIFETIME' &&
+          (
+            !('boundUids' in existing()) ||
+            request.auth.uid in existing().boundUids ||
+            ('maxDevices' in existing() && existing().maxDevices is int && existing().boundUids.size() < existing().maxDevices)
+          )
+        )
+      );
+      allow list: if isAdmin();
+      allow create: if isValidId(keyId) &&
+        isVerifiedUser() &&
+        isValidAccessKey(incoming(), keyId) &&
+        (
+          isAdmin() ||
+          (
+            incoming().isUsed == true &&
+            incoming().boundUid == request.auth.uid &&
+            (!('boundUids' in incoming()) || (incoming().boundUids.size() == 1 && request.auth.uid in incoming().boundUids))
+          )
+        );
+      allow update: if isValidId(keyId) &&
+        isVerifiedUser() &&
+        isValidAccessKey(incoming(), keyId) &&
+        (
+          isAdmin() ||
+          (
+            incoming().key == existing().key &&
+            (
+              (!existing().isUsed && incoming().isUsed == true && incoming().boundUid == request.auth.uid) ||
+              (existing().isUsed == true && 'boundUid' in existing() && existing().boundUid == request.auth.uid && incoming().boundUid == request.auth.uid) ||
+              (
+                existing().type == 'LIFETIME' &&
+                incoming().type == 'LIFETIME' &&
+                'maxDevices' in existing() &&
+                existing().maxDevices is int &&
+                'boundDeviceIds' in incoming() &&
+                incoming().boundDeviceIds.size() <= existing().maxDevices &&
+                (!('boundDeviceIds' in existing()) || incoming().boundDeviceIds.hasAll(existing().boundDeviceIds)) &&
+                'boundUids' in incoming() &&
+                (!('boundUids' in existing()) || incoming().boundUids.hasAll(existing().boundUids)) &&
+                request.auth.uid in incoming().boundUids
+              )
+            )
+          )
+        );
+      allow delete: if isDeletableId(keyId) && isAdmin();
+    }
+
+    // Deprecated unused collection — permanently locked
+    match /exclusiveCustomKeys/{keyId} {
+      allow read, write: if false;
+    }
+
+    // Live Cloud File Chunks (Schema-Validated global file chunk storage for Admin Code & Google Admin)
+    match /cloudFiles/{chunkId} {
+      allow get: if isValidId(chunkId);
+      allow list: if hasValidTimestamp();
+      allow create, update: if isValidId(chunkId) && isValidCloudFileChunk(incoming());
+      allow delete: if isDeletableId(chunkId) && hasValidTimestamp();
+    }
+
+    function isValidYukiChat(data) {
+      return data.keys().hasAll([
+          'id', 'userId', 'userEmail', 'userName', 'title',
+          'subject', 'mode', 'messageCount', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'userId', 'userEmail', 'userName', 'userPhotoURL',
+          'title', 'subject', 'mode', 'messageCount', 'lastMessagePreview',
+          'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.id) &&
+        isValidId(data.userId) &&
+        data.userEmail is string && data.userEmail.size() > 3 && data.userEmail.size() <= 254 &&
+        data.userName is string && data.userName.size() >= 1 && data.userName.size() <= 120 &&
+        (!('userPhotoURL' in data) || data.userPhotoURL == null || (data.userPhotoURL is string && data.userPhotoURL.size() <= 512)) &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+        data.subject is string && data.subject.size() >= 1 && data.subject.size() <= 64 &&
+        data.mode in ['solve', 'simple', 'board_exam', 'quiz', 'casual'] &&
+        data.messageCount is int && data.messageCount >= 0 && data.messageCount <= 5000 &&
+        (!('lastMessagePreview' in data) || data.lastMessagePreview == null || (data.lastMessagePreview is string && data.lastMessagePreview.size() <= 260));
+    }
+
+    function isValidYukiMessage(data) {
+      return data.keys().hasAll([
+          'id', 'chatId', 'userId', 'role', 'text', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'chatId', 'userId', 'role', 'text',
+          'generatedImageUrl', 'generatedImagePrompt', 'createdAt'
+        ]) &&
+        isValidId(data.id) &&
+        isValidId(data.chatId) &&
+        isValidId(data.userId) &&
+        data.role in ['user', 'model'] &&
+        data.text is string && data.text.size() <= 12000 &&
+        (!('generatedImageUrl' in data) || data.generatedImageUrl == null || (data.generatedImageUrl is string && data.generatedImageUrl.size() <= 220000)) &&
+        (!('generatedImagePrompt' in data) || data.generatedImagePrompt == null || (data.generatedImagePrompt is string && data.generatedImagePrompt.size() <= 500));
+    }
+
+    // Real-Time Active Client Sessions (Strictly isolated per user UID or Admin)
+    match /liveSessions/{sessionId} {
+      allow get: if isValidId(sessionId) && isVerifiedUser() && (
+        isAdmin() || resource == null || existing().uid == request.auth.uid
+      );
+      allow list: if isAdmin();
+      allow create: if isValidId(sessionId) &&
+        isVerifiedUser() &&
+        isValidLiveClientSession(incoming()) &&
+        incoming().sessionId == sessionId &&
+        incoming().uid == request.auth.uid &&
+        !('resetRequestedAt' in incoming()) &&
+        !('resetBy' in incoming());
+      allow update: if isValidId(sessionId) &&
+        isVerifiedUser() &&
+        isValidLiveClientSession(incoming()) &&
+        incoming().sessionId == sessionId &&
+        (
+          isAdmin() ||
+          (
+            existing().uid == request.auth.uid &&
+            incoming().uid == existing().uid &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'sessionId', 'deviceId', 'uniqueDeviceKey', 'identityLabel', 'email',
+              'deviceName', 'uiMode', 'isActive', 'lastSeenAt', 'updatedAt'
+            ])
+          )
+        );
+      allow delete: if isDeletableId(sessionId) && isVerifiedUser() && (
+        isAdmin() || existing().uid == request.auth.uid
+      );
+    }
+
+    // Private Per-User Yuki AI Chats (Strictly owner UID or Admin)
+    match /yukiChats/{chatId} {
+      allow get: if isValidId(chatId) && isVerifiedUser() && (
+        resource == null || existing().userId == request.auth.uid || isAdmin()
+      );
+      allow list: if isVerifiedUser() && (
+        resource.data.userId == request.auth.uid || isAdmin()
+      );
+      allow create: if isValidId(chatId) &&
+        isVerifiedUser() &&
+        isValidYukiChat(incoming()) &&
+        incoming().id == chatId &&
+        incoming().userId == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(chatId) &&
+        isVerifiedUser() &&
+        isValidYukiChat(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          isAdmin() ||
+          (
+            existing().userId == request.auth.uid &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'title', 'subject', 'mode', 'messageCount',
+              'lastMessagePreview', 'updatedAt', 'userName', 'userPhotoURL'
+            ])
+          )
+        );
+      allow delete: if isDeletableId(chatId) && isVerifiedUser() && (
+        existing().userId == request.auth.uid || isAdmin()
+      );
+
+      match /messages/{messageId} {
+        allow get: if isValidId(chatId) && isValidId(messageId) && isVerifiedUser() && (
+          resource == null ||
+          get(/databases/$(database)/documents/yukiChats/$(chatId)).data.userId == request.auth.uid ||
+          isAdmin()
+        );
+        allow list: if isValidId(chatId) && isVerifiedUser() && (
+          resource.data.userId == request.auth.uid || isAdmin()
+        );
+        allow create: if isValidId(chatId) &&
+          isValidId(messageId) &&
+          isVerifiedUser() &&
+          isValidYukiMessage(incoming()) &&
+          incoming().id == messageId &&
+          incoming().chatId == chatId &&
+          incoming().userId == request.auth.uid &&
+          incoming().createdAt == request.time &&
+          get(/databases/$(database)/documents/yukiChats/$(chatId)).data.userId == request.auth.uid;
+        allow update: if false;
+        allow delete: if isDeletableId(chatId) && isDeletableId(messageId) && isVerifiedUser() && (
+          existing().userId == request.auth.uid || isAdmin()
+        );
+      }
+    }
+
+    function isValidLiveDevice(data, deviceId) {
+      return data.keys().hasAll([
+          'deviceId', 'deviceName', 'os', 'browser', 'uiMode',
+          'isActive', 'firstSeenAt', 'lastSeenAt'
+        ]) &&
+        data.keys().hasOnly([
+          'deviceId', 'deviceName', 'os', 'browser', 'uiMode',
+          'isActive', 'firstSeenAt', 'lastSeenAt', 'currentPage', 'customName'
+        ]) &&
+        isValidId(data.deviceId) &&
+        data.deviceId == deviceId &&
+        data.deviceName is string && data.deviceName.size() >= 1 && data.deviceName.size() <= 160 &&
+        data.os is string && data.os.size() >= 1 && data.os.size() <= 64 &&
+        data.browser is string && data.browser.size() >= 1 && data.browser.size() <= 64 &&
+        data.uiMode in ['varom', 'old', 'sudharshan', 'pending'] &&
+        data.isActive is bool &&
+        data.firstSeenAt is number && data.firstSeenAt >= 0 &&
+        data.lastSeenAt is number && data.lastSeenAt >= 0 &&
+        (!('currentPage' in data) || (data.currentPage is string && data.currentPage.size() <= 80)) &&
+        (!('customName' in data) || (data.customName is string && data.customName.size() <= 60));
+    }
+
+    function isValidLectureEngagement(data, materialId) {
+      return data.keys().hasAll([
+          'materialId', 'viewCount', 'likeCount', 'dislikeCount', 'commentCount', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'materialId', 'viewCount', 'likeCount', 'dislikeCount', 'commentCount', 'updatedAt'
+        ]) &&
+        isValidId(data.materialId) &&
+        data.materialId == materialId &&
+        data.viewCount is int && data.viewCount >= 0 &&
+        data.likeCount is int && data.likeCount >= 0 &&
+        data.dislikeCount is int && data.dislikeCount >= 0 &&
+        data.commentCount is int && data.commentCount >= 0 &&
+        data.updatedAt is number && data.updatedAt >= 0;
+    }
+
+    function isValidLectureView(data, materialId, deviceId) {
+      return data.keys().hasAll([
+          'deviceId', 'materialId', 'deviceName', 'firstWatchedAt', 'lastWatchedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'deviceId', 'materialId', 'deviceName', 'firstWatchedAt', 'lastWatchedAt'
+        ]) &&
+        isValidId(data.deviceId) &&
+        data.deviceId == deviceId &&
+        isValidId(data.materialId) &&
+        data.materialId == materialId &&
+        data.deviceName is string && data.deviceName.size() >= 1 && data.deviceName.size() <= 120 &&
+        data.firstWatchedAt is number && data.firstWatchedAt >= 0 &&
+        data.lastWatchedAt is number && data.lastWatchedAt >= 0;
+    }
+
+    function isValidLectureReaction(data, materialId, deviceId) {
+      return data.keys().hasAll([
+          'deviceId', 'materialId', 'deviceName', 'reaction', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'deviceId', 'materialId', 'deviceName', 'reaction', 'updatedAt'
+        ]) &&
+        isValidId(data.deviceId) &&
+        data.deviceId == deviceId &&
+        isValidId(data.materialId) &&
+        data.materialId == materialId &&
+        data.deviceName is string && data.deviceName.size() >= 1 && data.deviceName.size() <= 120 &&
+        data.reaction in ['like', 'dislike'] &&
+        data.updatedAt is number && data.updatedAt >= 0;
+    }
+
+    function isValidLectureComment(data, materialId, commentId) {
+      return data.keys().hasAll([
+          'id', 'materialId', 'deviceId', 'deviceName', 'text', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'materialId', 'deviceId', 'deviceName', 'avatarDataUrl', 'text',
+          'videoTimestampSec', 'createdAt'
+        ]) &&
+        isValidId(data.id) &&
+        data.id == commentId &&
+        isValidId(data.materialId) &&
+        data.materialId == materialId &&
+        isValidId(data.deviceId) &&
+        data.deviceName is string && data.deviceName.size() >= 1 && data.deviceName.size() <= 120 &&
+        (!('avatarDataUrl' in data) || (data.avatarDataUrl is string && data.avatarDataUrl.size() <= 250000)) &&
+        data.text is string && data.text.size() >= 1 && data.text.size() <= 1000 &&
+        (!('videoTimestampSec' in data) || (data.videoTimestampSec is int && data.videoTimestampSec >= 0 && data.videoTimestampSec <= 86400)) &&
+        data.createdAt is number && data.createdAt >= 0;
+    }
+
+    function isValidChannelStats(data, channelId) {
+      return data.keys().hasAll(['channelId', 'subscriberCount', 'updatedAt']) &&
+        data.keys().hasOnly(['channelId', 'subscriberCount', 'updatedAt']) &&
+        isValidId(data.channelId) &&
+        data.channelId == channelId &&
+        data.subscriberCount is int && data.subscriberCount >= 0 &&
+        data.updatedAt is number && data.updatedAt >= 0;
+    }
+
+    function isValidChannelSubscriber(data, channelId, deviceId) {
+      return data.keys().hasAll(['deviceId', 'channelId', 'subscribedAt']) &&
+        data.keys().hasOnly(['deviceId', 'channelId', 'subscribedAt']) &&
+        isValidId(data.deviceId) &&
+        data.deviceId == deviceId &&
+        isValidId(data.channelId) &&
+        data.channelId == channelId &&
+        data.subscribedAt is number && data.subscribedAt >= 0;
+    }
+
+    function isValidDeviceProfile(data, deviceId) {
+      return data.keys().hasAll([
+          'deviceId', 'displayName', 'realDeviceName', 'uiLocked', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'deviceId', 'displayName', 'realDeviceName', 'photoDataUrl',
+          'gmail', 'age', 'uiChoice', 'uiLocked', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.deviceId) &&
+        data.deviceId == deviceId &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 60 &&
+        data.realDeviceName is string && data.realDeviceName.size() >= 1 && data.realDeviceName.size() <= 160 &&
+        (!('photoDataUrl' in data) || (data.photoDataUrl is string && data.photoDataUrl.size() <= 250000)) &&
+        (!('gmail' in data) || (data.gmail is string && data.gmail.size() <= 254)) &&
+        (!('age' in data) || (data.age is int && data.age >= 1 && data.age <= 120)) &&
+        (!('uiChoice' in data) || data.uiChoice in ['pending', 'varom', 'old']) &&
+        data.uiLocked is bool &&
+        data.createdAt is number && data.createdAt >= 0 &&
+        data.updatedAt is number && data.updatedAt >= 0 &&
+        (data.uiLocked == false || ('uiChoice' in data && data.uiChoice in ['varom', 'old']));
+    }
+
+    // Real-Time Active Devices (All real visiting devices — zero email/PII)
+    match /liveDevices/{deviceId} {
+      allow get: if isValidId(deviceId);
+      allow list: if hasValidTimestamp();
+      allow create, update: if isValidId(deviceId) && isValidLiveDevice(incoming(), deviceId);
+      allow delete: if isValidId(deviceId) && hasValidTimestamp();
+    }
+
+    // Real YouTube-Style Lecture Engagement (Views, Likes, Dislikes, Comments by Device Name)
+    match /lectureEngagement/{materialId} {
+      allow get: if isValidId(materialId);
+      allow list: if hasValidTimestamp();
+      allow create: if isValidId(materialId) &&
+        isValidLectureEngagement(incoming(), materialId) &&
+        incoming().viewCount <= 1 &&
+        incoming().likeCount <= 1 &&
+        incoming().dislikeCount <= 1 &&
+        incoming().commentCount <= 1;
+      allow update: if isValidId(materialId) &&
+        isValidLectureEngagement(incoming(), materialId) &&
+        incoming().viewCount >= existing().viewCount &&
+        incoming().viewCount - existing().viewCount <= 1 &&
+        incoming().likeCount - existing().likeCount >= -1 &&
+        incoming().likeCount - existing().likeCount <= 1 &&
+        incoming().dislikeCount - existing().dislikeCount >= -1 &&
+        incoming().dislikeCount - existing().dislikeCount <= 1 &&
+        incoming().commentCount - existing().commentCount >= -1 &&
+        incoming().commentCount - existing().commentCount <= 1;
+      allow delete: if isValidId(materialId) && isAdmin();
+
+      match /views/{deviceId} {
+        allow get: if isValidId(materialId) && isValidId(deviceId);
+        allow list: if false;
+        allow create: if isValidId(materialId) &&
+          isValidId(deviceId) &&
+          isValidLectureView(incoming(), materialId, deviceId);
+        allow update: if isValidId(materialId) &&
+          isValidId(deviceId) &&
+          isValidLectureView(incoming(), materialId, deviceId) &&
+          incoming().firstWatchedAt == existing().firstWatchedAt;
+        allow delete: if false;
+      }
+
+      match /reactions/{deviceId} {
+        allow get: if isValidId(materialId) && isValidId(deviceId);
+        allow list: if false;
+        allow create, update: if isValidId(materialId) &&
+          isValidId(deviceId) &&
+          isValidLectureReaction(incoming(), materialId, deviceId);
+        allow delete: if isValidId(materialId) && isValidId(deviceId) && hasValidTimestamp();
+      }
+
+      match /comments/{commentId} {
+        allow get: if isValidId(materialId) && isValidId(commentId);
+        allow list: if isValidId(materialId) && hasValidTimestamp();
+        allow create: if isValidId(materialId) &&
+          isValidId(commentId) &&
+          isValidLectureComment(incoming(), materialId, commentId);
+        allow update: if false;
+        allow delete: if isValidId(materialId) && isValidId(commentId) && hasValidTimestamp();
+      }
+    }
+
+    // Per-Device Profile & Permanent One-Device-One-UI Lock (irreversible once uiLocked == true)
+    match /deviceProfiles/{deviceId} {
+      allow get: if isValidId(deviceId);
+      allow list: if isAdmin();
+      allow create: if isValidId(deviceId) && isValidDeviceProfile(incoming(), deviceId);
+      allow update: if isValidId(deviceId) &&
+        isValidDeviceProfile(incoming(), deviceId) &&
+        incoming().deviceId == existing().deviceId &&
+        incoming().createdAt == existing().createdAt &&
+        (
+          existing().uiLocked == false ||
+          (incoming().uiLocked == true && incoming().uiChoice == existing().uiChoice)
+        );
+      allow delete: if isValidId(deviceId) && isAdmin();
+    }
+
+    // Real per-device channel subscriptions (e.g., Next Toppers)
+    match /channelStats/{channelId} {
+      allow get: if isValidId(channelId);
+      allow list: if hasValidTimestamp();
+      allow create: if isValidId(channelId) &&
+        isValidChannelStats(incoming(), channelId) &&
+        incoming().subscriberCount <= 1;
+      allow update: if isValidId(channelId) &&
+        isValidChannelStats(incoming(), channelId) &&
+        incoming().subscriberCount - existing().subscriberCount >= -1 &&
+        incoming().subscriberCount - existing().subscriberCount <= 1;
+      allow delete: if isValidId(channelId) && isAdmin();
+
+      match /subscribers/{deviceId} {
+        allow get: if isValidId(channelId) && isValidId(deviceId);
+        allow list: if false;
+        allow create: if isValidId(channelId) &&
+          isValidId(deviceId) &&
+          isValidChannelSubscriber(incoming(), channelId, deviceId);
+        allow update: if false;
+        allow delete: if isValidId(channelId) && isValidId(deviceId) && hasValidTimestamp();
+      }
+    }
+  }
+}

@@ -1,0 +1,20 @@
+# Dependencies
+node_modules/
+
+# Production build output
+dist/
+
+# Environment files
+.env
+.env.local
+.env.*.local
+
+# Local & AI Studio workspace artifacts
+.aistudio/
+.wrangler/
+public/assets/aistudio/
+bun.lock
+bun.lockb
+odoo_module/*.zip
+*.log
+.DS_Store

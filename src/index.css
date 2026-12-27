@@ -1,0 +1,2711 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --breakpoint-xs: 420px;
+}
+
+/* =====================================================================
+   VAROM UI — iOS LIQUID GLASS ("WATER-LIKE" TRANSPARENCY & REFRACTION)
+   60/120FPS GPU-COMPOSITED ARCHITECTURE:
+   - Static backdrop-filter ONLY on primary floating surfaces (no nested blur)
+   - Never animate backdrop-filter or box-shadow (only transform & opacity)
+   - Interactive --glass-x / --glass-y specular water caustic light dispersion
+   ===================================================================== */
+:root {
+  color-scheme: light;
+  --cos-bg: #eef4fa;
+  --cos-ink: #0f172a;
+  --cos-muted: #475569;
+  --cos-acrylic: linear-gradient(145deg, rgba(255, 255, 255, 0.78) 0%, rgba(244, 249, 255, 0.68) 100%);
+  --cos-acrylic-strong: linear-gradient(145deg, rgba(255, 255, 255, 0.88) 0%, rgba(246, 250, 255, 0.78) 100%);
+  --cos-acrylic-tile: linear-gradient(145deg, rgba(255, 255, 255, 0.82) 0%, rgba(240, 247, 254, 0.72) 100%);
+  --cos-border: rgba(255, 255, 255, 0.72);
+  --cos-border-hairline: rgba(148, 163, 184, 0.22);
+  --cos-border-strong: rgba(56, 189, 248, 0.55);
+  --cos-rim-top: rgba(255, 255, 255, 0.92);
+  --cos-rim-left: rgba(255, 255, 255, 0.68);
+  --cos-water-refraction: rgba(56, 189, 248, 0.16);
+  --cos-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.88),
+    0 10px 28px -10px rgba(15, 23, 42, 0.10),
+    0 2px 8px -2px rgba(14, 165, 233, 0.06);
+  --cos-shadow-hover:
+    inset 0 1px 0 rgba(255, 255, 255, 0.95),
+    0 18px 36px -12px rgba(15, 23, 42, 0.14),
+    0 6px 18px -4px rgba(14, 165, 233, 0.16);
+  --cos-edge-glow: rgba(56, 189, 248, 0.25);
+}
+
+/* =====================================================================
+   SUDHARSHAN UI GROUP — OBSIDIAN & AMBER/GOLD PALETTE VARIABLES
+   ===================================================================== */
+.dark,
+[data-ui-mode="sudharshan"],
+.dark[data-ui-mode="sudharshan"],
+html[data-ui-mode="sudharshan"] {
+  color-scheme: dark;
+  --cos-bg: #050507;
+  --cos-ink: #FAFAFA;
+  --cos-muted: #A1A1AA;
+  --cos-acrylic: linear-gradient(145deg, rgba(14, 16, 21, 0.94) 0%, rgba(10, 12, 17, 0.92) 100%);
+  --cos-acrylic-strong: linear-gradient(145deg, rgba(17, 20, 27, 0.96) 0%, rgba(12, 14, 19, 0.94) 100%);
+  --cos-acrylic-tile: linear-gradient(145deg, rgba(20, 23, 32, 0.92) 0%, rgba(14, 16, 21, 0.90) 100%);
+  --cos-border: rgba(245, 158, 11, 0.25);
+  --cos-border-hairline: rgba(245, 158, 11, 0.16);
+  --cos-border-strong: rgba(251, 191, 36, 0.65);
+  --cos-rim-top: rgba(251, 191, 36, 0.22);
+  --cos-rim-left: rgba(245, 158, 11, 0.14);
+  --cos-water-refraction: rgba(245, 158, 11, 0.12);
+  --cos-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.06),
+    0 10px 28px -8px rgba(0, 0, 0, 0.65);
+  --cos-shadow-hover:
+    inset 0 1px 0 rgba(251, 191, 36, 0.14),
+    0 16px 36px -8px rgba(0, 0, 0, 0.8),
+    0 4px 16px -4px rgba(245, 158, 11, 0.18);
+  --cos-edge-glow: rgba(245, 158, 11, 0.28);
+}
+
+/* =====================================================================
+   GRIFFIN OS (DARK CLEAN UI) — OBSIDIAN SLATE & SKY-BLUE GLASS PALETTE
+   ===================================================================== */
+[data-ui-mode="old"],
+.dark[data-ui-mode="old"],
+html[data-ui-mode="old"] {
+  color-scheme: dark;
+  --cos-bg: #0B0F17;
+  --cos-ink: #F8FAFC;
+  --cos-muted: #94A3B8;
+  --cos-acrylic: linear-gradient(145deg, rgba(18, 25, 39, 0.86) 0%, rgba(12, 17, 27, 0.80) 100%);
+  --cos-acrylic-strong: linear-gradient(145deg, rgba(22, 31, 48, 0.92) 0%, rgba(14, 20, 32, 0.86) 100%);
+  --cos-acrylic-tile: linear-gradient(145deg, rgba(24, 34, 52, 0.88) 0%, rgba(15, 21, 34, 0.84) 100%);
+  --cos-border: rgba(56, 189, 248, 0.22);
+  --cos-border-hairline: rgba(148, 163, 184, 0.16);
+  --cos-border-strong: rgba(56, 189, 248, 0.56);
+  --cos-rim-top: rgba(125, 211, 252, 0.22);
+  --cos-rim-left: rgba(56, 189, 248, 0.14);
+  --cos-water-refraction: rgba(56, 189, 248, 0.14);
+  --cos-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.08),
+    0 12px 30px -10px rgba(0, 0, 0, 0.65);
+  --cos-shadow-hover:
+    inset 0 1px 0 rgba(125, 211, 252, 0.16),
+    0 18px 38px -10px rgba(0, 0, 0, 0.78),
+    0 4px 16px -4px rgba(56, 189, 248, 0.20);
+  --cos-edge-glow: rgba(56, 189, 248, 0.28);
+}
+
+@layer base {
+  * {
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  button,
+  a,
+  [role="button"],
+  .cursor-pointer {
+    touch-action: manipulation;
+  }
+
+  html {
+    background-color: var(--cos-bg);
+    color: var(--cos-ink);
+    overflow-x: clip;
+    scrollbar-gutter: stable;
+    overscroll-behavior-y: none;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  body {
+    font-family: 'Plus Jakarta Sans', 'Google Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    background-color: var(--cos-bg);
+    color: var(--cos-ink);
+    overflow-x: clip;
+    overscroll-behavior-y: none;
+    min-height: 100vh;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  #root {
+    overflow-x: clip;
+    min-width: 0;
+  }
+
+  h1, h2, h3, h4, h5, h6 {
+    font-family: 'Outfit', 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+    letter-spacing: -0.02em;
+  }
+
+  .font-mono {
+    font-family: 'JetBrains Mono', monospace;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .font-display-serif {
+    font-family: 'Fraunces', 'Outfit', Georgia, serif;
+    letter-spacing: -0.02em;
+  }
+}
+
+@layer utilities {
+  .no-scrollbar::-webkit-scrollbar,
+  .scrollbar-none::-webkit-scrollbar {
+    display: none;
+  }
+  .no-scrollbar,
+  .scrollbar-none {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+}
+
+/* =====================================================================
+   iOS LIQUID GLASS SURFACES (STRICTLY SCOPED TO VAROM UI PRIMARY LAYERS)
+   - Static backdrop-filter: blur(18px) saturate(185%) on primary glass surfaces
+   - Zero nested backdrop-filter inside cards/bars to prevent GPU overdraw
+   - Static box-shadow (never animated) so GPU compositing stays locked at 60/120fps
+   ===================================================================== */
+@layer components {
+  .liquid-acrylic-dock,
+  .premium-glass-header {
+    position: relative;
+    background: var(--cos-acrylic-strong);
+    border: 1px solid var(--cos-border);
+    box-shadow: var(--cos-shadow);
+  }
+
+  .liquid-acrylic-bar,
+  .premium-glass-bar {
+    position: relative;
+    background: var(--cos-acrylic);
+    border: 1px solid var(--cos-border);
+    box-shadow: var(--cos-shadow);
+  }
+
+  .liquid-acrylic-card,
+  .premium-glass-card {
+    position: relative;
+    background: var(--cos-acrylic);
+    border: 1px solid var(--cos-border);
+    box-shadow: var(--cos-shadow);
+    border-radius: 24px;
+  }
+
+  .varom-ui-active .liquid-acrylic-dock,
+  .varom-ui-active .premium-glass-header,
+  .varom-ui-active .liquid-acrylic-bar,
+  .varom-ui-active .varom-water-lens-pill,
+  .old-ui-active .liquid-acrylic-dock,
+  .old-ui-active .premium-glass-header,
+  .old-ui-active .liquid-acrylic-bar,
+  .old-ui-active .varom-water-lens-pill {
+    -webkit-backdrop-filter: blur(12px) saturate(135%);
+    backdrop-filter: blur(12px) saturate(135%);
+  }
+
+  .varom-ui-active .liquid-acrylic-card,
+  .varom-ui-active .premium-glass-card {
+    background: linear-gradient(145deg, rgba(255, 255, 255, 0.88) 0%, rgba(246, 250, 255, 0.82) 100%);
+    -webkit-backdrop-filter: blur(8px) saturate(125%);
+    backdrop-filter: blur(8px) saturate(125%);
+    border-color: rgba(255, 255, 255, 0.78);
+  }
+
+  .old-ui-active .liquid-acrylic-card,
+  .old-ui-active .premium-glass-card {
+    background: linear-gradient(145deg, rgba(18, 25, 39, 0.90) 0%, rgba(12, 17, 27, 0.86) 100%);
+    -webkit-backdrop-filter: blur(8px) saturate(125%);
+    backdrop-filter: blur(8px) saturate(125%);
+    border-color: rgba(148, 163, 184, 0.20);
+  }
+
+  .sudharshan-ui-active .liquid-acrylic-dock,
+  .sudharshan-ui-active .premium-glass-header,
+  .sudharshan-ui-active .liquid-acrylic-bar,
+  .sudharshan-ui-active .varom-water-lens-pill {
+    -webkit-backdrop-filter: blur(10px) saturate(125%);
+    backdrop-filter: blur(10px) saturate(125%);
+  }
+
+  .sudharshan-ui-active .liquid-acrylic-card,
+  .sudharshan-ui-active .premium-glass-card {
+    background: linear-gradient(145deg, rgba(16, 19, 27, 0.90) 0%, rgba(11, 13, 19, 0.86) 100%);
+    -webkit-backdrop-filter: blur(8px) saturate(120%);
+    backdrop-filter: blur(8px) saturate(120%);
+  }
+}
+
+/* =====================================================================
+   TRANSLUCENT LIQUID GLASS MODALS & POPOVERS (Admin PIN, Keycode, Popups)
+   Uses a sibling `.liquid-glass-backdrop` layer so the modal card itself
+   is NOT trapped inside a parent backdrop-filter Backdrop Root and truly
+   refracts & blurs the live scene behind it.
+   ===================================================================== */
+.liquid-glass-backdrop {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100dvh;
+  z-index: 0;
+  pointer-events: none;
+  overflow: hidden;
+  background: rgba(15, 23, 42, 0.56);
+  -webkit-backdrop-filter: blur(10px) saturate(125%);
+  backdrop-filter: blur(10px) saturate(125%);
+}
+
+.dark .liquid-glass-backdrop,
+html[data-ui-mode="sudharshan"] .liquid-glass-backdrop {
+  background: rgba(3, 5, 10, 0.80);
+  -webkit-backdrop-filter: blur(10px) saturate(120%);
+  backdrop-filter: blur(10px) saturate(120%);
+}
+
+html[data-ui-mode="old"] .liquid-glass-backdrop,
+.old-ui-active .liquid-glass-backdrop {
+  background: rgba(5, 9, 17, 0.78) !important;
+  opacity: 1 !important;
+  -webkit-backdrop-filter: blur(10px) saturate(125%) !important;
+  backdrop-filter: blur(10px) saturate(125%) !important;
+}
+
+.liquid-glass-modal {
+  position: relative;
+  z-index: 10;
+  background: linear-gradient(145deg, rgba(255, 255, 255, 0.94) 0%, rgba(246, 250, 255, 0.90) 100%) !important;
+  -webkit-backdrop-filter: blur(12px) saturate(135%);
+  backdrop-filter: blur(12px) saturate(135%);
+  border: 1px solid rgba(255, 255, 255, 0.86);
+  color: #14171F;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.95),
+    0 20px 50px -12px rgba(15, 23, 42, 0.24);
+}
+
+.dark .liquid-glass-modal,
+html[data-ui-mode="sudharshan"] .liquid-glass-modal {
+  background: linear-gradient(145deg, rgba(16, 19, 27, 0.94) 0%, rgba(11, 13, 19, 0.90) 100%) !important;
+  -webkit-backdrop-filter: blur(12px) saturate(130%);
+  backdrop-filter: blur(12px) saturate(130%);
+  border: 1px solid rgba(245, 158, 11, 0.34);
+  color: #FAFAFA;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.08),
+    0 24px 56px -12px rgba(0, 0, 0, 0.82);
+}
+
+html[data-ui-mode="old"] .liquid-glass-modal,
+.old-ui-active .liquid-glass-modal {
+  background: linear-gradient(145deg, rgba(18, 25, 39, 0.94) 0%, rgba(11, 16, 27, 0.90) 100%) !important;
+  -webkit-backdrop-filter: blur(12px) saturate(130%);
+  backdrop-filter: blur(12px) saturate(130%);
+  border: 1px solid rgba(56, 189, 248, 0.28) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.08),
+    0 22px 52px rgba(0, 0, 0, 0.82) !important;
+  color: #F8FAFC !important;
+}
+
+.low-end-device .liquid-glass-modal,
+.no-backdrop-blur .liquid-glass-modal {
+  background: rgba(255, 255, 255, 0.98) !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+
+.dark.low-end-device .liquid-glass-modal,
+.dark.no-backdrop-blur .liquid-glass-modal,
+html[data-ui-mode="old"].low-end-device .liquid-glass-modal,
+.old-ui-active.low-end-device .liquid-glass-modal {
+  background: #111827 !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+
+/* =====================================================================
+   KEYCODE & PIN MODALS — SOLID LIQUID GLASS + FROSTED FULL-VIEWPORT BACK
+   ===================================================================== */
+.premium-keycode-backdrop {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100dvh;
+  z-index: 0;
+  pointer-events: auto;
+  overflow: hidden;
+  background: radial-gradient(circle at 50% 35%, rgba(226, 238, 252, 0.42) 0%, rgba(15, 23, 42, 0.56) 100%) !important;
+  -webkit-backdrop-filter: blur(12px) saturate(135%) !important;
+  backdrop-filter: blur(12px) saturate(135%) !important;
+}
+
+.dark .premium-keycode-backdrop,
+html[data-ui-mode="sudharshan"] .premium-keycode-backdrop {
+  background: radial-gradient(circle at 50% 35%, rgba(30, 36, 52, 0.58) 0%, rgba(3, 5, 10, 0.82) 100%) !important;
+  -webkit-backdrop-filter: blur(12px) saturate(125%) !important;
+  backdrop-filter: blur(12px) saturate(125%) !important;
+}
+
+html[data-ui-mode="old"] .premium-keycode-backdrop,
+.old-ui-active .premium-keycode-backdrop {
+  background: radial-gradient(circle at 50% 35%, rgba(15, 23, 42, 0.66) 0%, rgba(5, 9, 17, 0.84) 100%) !important;
+  -webkit-backdrop-filter: blur(12px) saturate(125%) !important;
+  backdrop-filter: blur(12px) saturate(125%) !important;
+}
+
+.premium-keycode-modal {
+  position: relative;
+  z-index: 10;
+  background: linear-gradient(145deg, rgba(255, 255, 255, 0.90) 0%, rgba(242, 248, 255, 0.86) 100%) !important;
+  -webkit-backdrop-filter: blur(12px) saturate(140%) !important;
+  backdrop-filter: blur(12px) saturate(140%) !important;
+  border: 1px solid rgba(255, 255, 255, 0.88);
+  color: #0F172A;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.96),
+    0 24px 60px -14px rgba(15, 23, 42, 0.26);
+}
+
+.dark .premium-keycode-modal,
+html[data-ui-mode="sudharshan"] .premium-keycode-modal {
+  background: linear-gradient(145deg, rgba(18, 22, 32, 0.90) 0%, rgba(10, 13, 20, 0.86) 100%) !important;
+  -webkit-backdrop-filter: blur(12px) saturate(135%) !important;
+  backdrop-filter: blur(12px) saturate(135%) !important;
+  border: 1px solid rgba(245, 158, 11, 0.36);
+  color: #FAFAFA;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.12),
+    0 24px 60px -14px rgba(0, 0, 0, 0.84);
+}
+
+html[data-ui-mode="old"] .premium-keycode-modal,
+.old-ui-active .premium-keycode-modal {
+  background: linear-gradient(145deg, rgba(18, 25, 39, 0.92) 0%, rgba(11, 16, 27, 0.88) 100%) !important;
+  -webkit-backdrop-filter: blur(12px) saturate(135%) !important;
+  backdrop-filter: blur(12px) saturate(135%) !important;
+  border: 1px solid rgba(56, 189, 248, 0.34) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.12),
+    0 24px 60px -14px rgba(0, 0, 0, 0.84) !important;
+  color: #F8FAFC !important;
+}
+
+.premium-keycode-input {
+  background: rgba(255, 255, 255, 0.64);
+  border: 1px solid rgba(148, 163, 184, 0.38);
+  color: #0f172a;
+  box-shadow:
+    inset 0 1px 2px rgba(15, 23, 42, 0.05),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.7);
+  transition: border-color 180ms ease, box-shadow 180ms ease, background-color 180ms ease;
+}
+
+.premium-keycode-input:focus {
+  background: rgba(255, 255, 255, 0.88);
+  border-color: #0284c7;
+  box-shadow: 0 0 0 3px rgba(14, 165, 233, 0.18);
+}
+
+.dark .premium-keycode-input,
+html[data-ui-mode="sudharshan"] .premium-keycode-input {
+  background: rgba(20, 24, 34, 0.68);
+  border: 1px solid rgba(245, 158, 11, 0.28);
+  color: #FAFAFA;
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.45);
+}
+
+.dark .premium-keycode-input:focus,
+html[data-ui-mode="sudharshan"] .premium-keycode-input:focus {
+  background: rgba(24, 29, 41, 0.86);
+  border-color: #FBBF24;
+  box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.20);
+}
+
+html[data-ui-mode="old"] .premium-keycode-input,
+.old-ui-active .premium-keycode-input {
+  background: rgba(15, 23, 42, 0.72) !important;
+  border: 1px solid rgba(56, 189, 248, 0.28) !important;
+  color: #F8FAFC !important;
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.45) !important;
+}
+
+html[data-ui-mode="old"] .premium-keycode-input:focus,
+.old-ui-active .premium-keycode-input:focus {
+  background: rgba(15, 23, 42, 0.90) !important;
+  border-color: rgba(56, 189, 248, 0.72) !important;
+  box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.20) !important;
+}
+
+.premium-keycode-btn-secondary {
+  background: rgba(255, 255, 255, 0.62);
+  border: 1px solid rgba(148, 163, 184, 0.34);
+  color: #334155;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.85);
+  transition: background-color 160ms ease, border-color 160ms ease, transform 160ms ease;
+}
+
+.premium-keycode-btn-secondary:hover {
+  background: rgba(255, 255, 255, 0.88);
+  border-color: rgba(56, 189, 248, 0.5);
+}
+
+.dark .premium-keycode-btn-secondary,
+html[data-ui-mode="sudharshan"] .premium-keycode-btn-secondary {
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(245, 158, 11, 0.24);
+  color: #E4E4E7;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+.dark .premium-keycode-btn-secondary:hover,
+html[data-ui-mode="sudharshan"] .premium-keycode-btn-secondary:hover {
+  background: rgba(255, 255, 255, 0.14);
+  border-color: rgba(251, 191, 36, 0.45);
+}
+
+html[data-ui-mode="old"] .premium-keycode-btn-secondary,
+.old-ui-active .premium-keycode-btn-secondary {
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(56, 189, 248, 0.26);
+  color: #E2E8F0;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+html[data-ui-mode="old"] .premium-keycode-btn-secondary:hover,
+.old-ui-active .premium-keycode-btn-secondary:hover {
+  background: rgba(255, 255, 255, 0.14);
+  border-color: rgba(56, 189, 248, 0.52);
+}
+
+/* Preserve frosted blur on capable touch screens; low-end fallback is handled by .low-end-device */
+
+.sudharshan-ui-active .liquid-acrylic-card,
+.sudharshan-ui-active .liquid-acrylic-bar,
+.sudharshan-ui-active .liquid-acrylic-dock {
+  border: 1px solid rgba(245, 158, 11, 0.26);
+}
+
+/* Ensure material cards do not clip their outer glowing hover aura */
+.coloros17-note-card {
+  contain: layout style;
+}
+
+/* Prevent nested blur-inside-blur (exponential GPU overdraw elimination) */
+.varom-ui-active .liquid-acrylic-card .liquid-acrylic-card,
+.varom-ui-active .liquid-acrylic-card .liquid-acrylic-bar,
+.varom-ui-active .liquid-acrylic-bar .liquid-acrylic-card,
+.varom-ui-active .liquid-acrylic-tile,
+.varom-ui-active .liquid-acrylic-input,
+.varom-ui-active .premium-glass-input,
+.varom-ui-active .liquid-acrylic-card button,
+.varom-ui-active .liquid-acrylic-bar button,
+.varom-ui-active .liquid-acrylic-dock button,
+.old-ui-active .liquid-acrylic-card .liquid-acrylic-card,
+.old-ui-active .liquid-acrylic-card .liquid-acrylic-bar,
+.old-ui-active .liquid-acrylic-bar .liquid-acrylic-card,
+.old-ui-active .liquid-acrylic-tile,
+.old-ui-active .liquid-acrylic-input,
+.old-ui-active .premium-glass-input,
+.old-ui-active .liquid-acrylic-card button,
+.old-ui-active .liquid-acrylic-bar button,
+.old-ui-active .liquid-acrylic-dock button,
+.varom-ui-active .solid-liquid-glass-surface .solid-liquid-glass-surface,
+.varom-ui-active .solid-liquid-glass-surface .liquid-acrylic-card,
+.varom-ui-active .solid-liquid-glass-surface .liquid-acrylic-tile,
+.varom-ui-active .solid-liquid-glass-surface .liquid-acrylic-input,
+.old-ui-active .solid-liquid-glass-surface .solid-liquid-glass-surface,
+.old-ui-active .solid-liquid-glass-surface .liquid-acrylic-card,
+.old-ui-active .solid-liquid-glass-surface .liquid-acrylic-tile,
+.old-ui-active .solid-liquid-glass-surface .liquid-acrylic-input,
+.sudharshan-ui-active .solid-liquid-glass-surface .solid-liquid-glass-surface,
+.sudharshan-ui-active .solid-liquid-glass-surface .liquid-acrylic-card,
+.sudharshan-ui-active .solid-liquid-glass-surface .liquid-acrylic-tile,
+.sudharshan-ui-active .solid-liquid-glass-surface .liquid-acrylic-input,
+.sudharshan-ui-active .liquid-acrylic-card .liquid-acrylic-card,
+.sudharshan-ui-active .liquid-acrylic-card .liquid-acrylic-bar,
+.sudharshan-ui-active .liquid-acrylic-bar .liquid-acrylic-card,
+.sudharshan-ui-active .liquid-acrylic-tile,
+.sudharshan-ui-active .liquid-acrylic-input,
+.sudharshan-ui-active .premium-glass-input,
+.sudharshan-ui-active .liquid-acrylic-card button,
+.sudharshan-ui-active .liquid-acrylic-bar button,
+.sudharshan-ui-active .liquid-acrylic-dock button {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+
+@layer components {
+  .liquid-acrylic-input,
+  .premium-glass-input {
+    background: var(--cos-acrylic-strong);
+    border: 1px solid var(--cos-border);
+    box-shadow: var(--cos-shadow);
+  }
+
+  .liquid-acrylic-tile {
+    background: var(--cos-acrylic-tile);
+    border: 1px solid var(--cos-border);
+    box-shadow: var(--cos-shadow);
+  }
+
+  .liquid-acrylic-strong {
+    background: var(--cos-acrylic-strong);
+    border: 1px solid var(--cos-border);
+    box-shadow: 0 14px 32px -12px rgba(15, 23, 42, 0.22);
+  }
+
+  .liquid-acrylic-button {
+    background: var(--cos-acrylic-tile);
+    border: 1px solid var(--cos-border);
+    box-shadow: 0 2px 8px -4px rgba(15, 23, 42, 0.14);
+    transition: background-color 0.14s ease, border-color 0.14s ease;
+  }
+
+  .liquid-acrylic-button:hover {
+    background: var(--cos-acrylic-strong);
+  }
+
+  .liquid-glass-pill {
+    background: var(--cos-acrylic-tile);
+    border: 1px solid var(--cos-border);
+    box-shadow: 0 4px 12px -6px rgba(15, 23, 42, 0.14);
+    transition: background-color 0.14s ease, border-color 0.14s ease;
+  }
+
+  .liquid-glass-pill:hover {
+    background: var(--cos-acrylic-strong);
+  }
+}
+
+/* Simple Faded Squircle Tile for Document / File Icon — Clean Light Varom UI (No Glassmorphism) */
+.varom-ui-active .liquid-pdf-dp-tile {
+  position: relative;
+  background: #EDF3FA;
+  border: 1px solid rgba(148, 163, 184, 0.24);
+  box-shadow: none;
+}
+
+/* Simple Faded Squircle Tile for Document / File Icon — Griffin OS Dark Clean UI */
+.old-ui-active .liquid-pdf-dp-tile,
+.dark .liquid-pdf-dp-tile {
+  position: relative;
+  background: #161E2E;
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  box-shadow: none;
+}
+
+/* Simple Faded Squircle Tile for Document / File Icon — Sudharshan UI (No Glassmorphism) */
+.sudharshan-ui-active .liquid-pdf-dp-tile {
+  position: relative;
+  background: #171A23;
+  border: 1px solid rgba(245, 158, 11, 0.22);
+  box-shadow: none;
+}
+
+/* =====================================================================
+   FAST 120FPS FOLDER ELEVATION (Zero Hover/Keyboard Glow Borders)
+   ===================================================================== */
+@layer components {
+  .varom-ui-active .coloros-folder-card,
+  .varom-ui-active .coloros17-note-card,
+  .varom-ui-active .varom-os-note-card,
+  .old-ui-active .coloros-folder-card,
+  .old-ui-active .coloros17-note-card,
+  .old-ui-active .varom-os-note-card,
+  .sudharshan-ui-active .coloros-folder-card,
+  .sudharshan-ui-active .coloros17-note-card,
+  .sudharshan-ui-active .varom-os-note-card {
+    position: relative;
+    isolation: isolate;
+    transition:
+      translate 0.14s cubic-bezier(0.16, 1, 0.3, 1),
+      scale 0.14s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  .varom-ui-active .coloros-folder-card::before,
+  .varom-ui-active .coloros17-note-card::before,
+  .varom-ui-active .varom-os-note-card::before,
+  .old-ui-active .coloros-folder-card::before,
+  .old-ui-active .coloros17-note-card::before,
+  .old-ui-active .varom-os-note-card::before,
+  .sudharshan-ui-active .coloros-folder-card::before,
+  .sudharshan-ui-active .coloros17-note-card::before,
+  .sudharshan-ui-active .varom-os-note-card::before,
+  .varom-ui-active .coloros-folder-card::after,
+  .varom-ui-active .coloros17-note-card::after,
+  .varom-ui-active .varom-os-note-card::after,
+  .old-ui-active .coloros-folder-card::after,
+  .old-ui-active .coloros17-note-card::after,
+  .old-ui-active .varom-os-note-card::after,
+  .sudharshan-ui-active .coloros-folder-card::after,
+  .sudharshan-ui-active .coloros17-note-card::after,
+  .sudharshan-ui-active .varom-os-note-card::after {
+    display: none;
+    content: none;
+  }
+
+  @media (any-hover: hover) {
+    .varom-ui-active .coloros-folder-card:hover,
+    .varom-ui-active .coloros17-note-card:hover,
+    .varom-ui-active .varom-os-note-card:hover,
+    .old-ui-active .coloros-folder-card:hover,
+    .old-ui-active .coloros17-note-card:hover,
+    .old-ui-active .varom-os-note-card:hover,
+    .sudharshan-ui-active .coloros-folder-card:hover,
+    .sudharshan-ui-active .coloros17-note-card:hover,
+    .sudharshan-ui-active .varom-os-note-card:hover {
+      translate: 0 -2px;
+      z-index: 20;
+    }
+  }
+}
+
+/* =====================================================================
+   GEMINI-STYLE COLOR DUST & ORGANIC STARDUST KEYFRAMES (GPU 60 FPS)
+   ===================================================================== */
+@keyframes geminiDustDriftA {
+  0%, 100% {
+    transform: translate3d(0%, 0%, 0) scale3d(1, 1, 1);
+  }
+  33% {
+    transform: translate3d(7%, 5%, 0) scale3d(1.12, 0.96, 1);
+  }
+  66% {
+    transform: translate3d(-5%, 8%, 0) scale3d(0.95, 1.09, 1);
+  }
+}
+
+@keyframes geminiDustDriftB {
+  0%, 100% {
+    transform: translate3d(0%, 0%, 0) scale3d(1, 1, 1);
+  }
+  35% {
+    transform: translate3d(-8%, -6%, 0) scale3d(1.08, 1.12, 1);
+  }
+  70% {
+    transform: translate3d(6%, -4%, 0) scale3d(0.94, 1.04, 1);
+  }
+}
+
+@keyframes geminiDustDriftC {
+  0%, 100% {
+    transform: translate3d(0%, 0%, 0) scale3d(1, 1, 1);
+  }
+  50% {
+    transform: translate3d(5%, -7%, 0) scale3d(1.14, 1.06, 1);
+  }
+}
+
+.gemini-dust-a {
+  animation: geminiDustDriftA 22s ease-in-out infinite;
+  will-change: transform;
+}
+
+.gemini-dust-b {
+  animation: geminiDustDriftB 27s ease-in-out infinite;
+  will-change: transform;
+}
+
+.gemini-dust-c {
+  animation: geminiDustDriftC 31s ease-in-out infinite;
+  will-change: transform;
+}
+
+/* =====================================================================
+   GRIFFIN OS — DARK CLEAN UI THEME (#0B0F17 Obsidian Slate + Sky-Blue Accents)
+   ===================================================================== */
+html[data-ui-mode="old"],
+html[data-ui-mode="old"] body {
+  background-color: #0B0F17 !important;
+  color: #F8FAFC !important;
+}
+
+html[data-ui-mode="old"] .liquid-acrylic-card,
+html[data-ui-mode="old"] .liquid-acrylic-tile,
+html[data-ui-mode="old"] .liquid-acrylic-bar,
+html[data-ui-mode="old"] .liquid-acrylic-dock,
+html[data-ui-mode="old"] .liquid-acrylic-input,
+.old-ui-active .liquid-acrylic-card,
+.old-ui-active .liquid-acrylic-tile,
+.old-ui-active .liquid-acrylic-bar,
+.old-ui-active .liquid-acrylic-dock,
+.old-ui-active .liquid-acrylic-input {
+  -webkit-backdrop-filter: blur(10px) saturate(135%);
+  backdrop-filter: blur(10px) saturate(135%);
+  background: linear-gradient(145deg, rgba(18, 25, 39, 0.88) 0%, rgba(12, 17, 27, 0.84) 100%);
+  border: 1px solid rgba(148, 163, 184, 0.20);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.08),
+    0 12px 30px -10px rgba(0, 0, 0, 0.62);
+  color: #F8FAFC;
+}
+
+html[data-ui-mode="old"] .liquid-glass-backdrop,
+.old-ui-active .liquid-glass-backdrop {
+  background: rgba(5, 9, 17, 0.82) !important;
+  -webkit-backdrop-filter: blur(10px) saturate(125%);
+  backdrop-filter: blur(10px) saturate(125%);
+}
+
+/* Keep rendered PDF sheets crisp and white inside dark chrome */
+html[data-ui-mode="old"] [data-pdf-page],
+html[data-ui-mode="old"] [data-pdf-canvas="true"] {
+  background-color: #ffffff !important;
+}
+
+/* Globally disable mobile browser tap highlight flash across all elements */
+*,
+*::before,
+*::after {
+  -webkit-tap-highlight-color: transparent !important;
+}
+
+html[data-ui-mode="old"] input:not([data-bare="true"]):not(.premium-keycode-input):not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="file"]),
+html[data-ui-mode="old"] textarea:not([data-bare="true"]),
+html[data-ui-mode="old"] select:not([data-bare="true"]) {
+  background-color: #111827 !important;
+  color: #F8FAFC !important;
+  border: 1px solid rgba(148, 163, 184, 0.24) !important;
+}
+
+html[data-ui-mode="old"] select option,
+html[data-ui-mode="old"] select optgroup,
+.old-ui-active select option,
+.old-ui-active select optgroup {
+  background-color: #0F172A;
+  color: #F8FAFC;
+}
+
+html[data-ui-mode="old"] input:not([data-bare="true"]):not(.premium-keycode-input):not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="file"]):focus,
+html[data-ui-mode="old"] textarea:not([data-bare="true"]):focus,
+html[data-ui-mode="old"] select:not([data-bare="true"]):focus {
+  border-color: rgba(56, 189, 248, 0.65) !important;
+  outline: none !important;
+}
+
+html[data-ui-mode="old"] input::placeholder,
+html[data-ui-mode="old"] textarea::placeholder {
+  color: #64748B !important;
+  opacity: 1 !important;
+}
+
+html[data-ui-mode="old"] ::-webkit-scrollbar-track {
+  background: #0B0F17 !important;
+}
+
+html[data-ui-mode="old"] ::-webkit-scrollbar-thumb {
+  background: #334155 !important;
+  border-radius: 9999px !important;
+}
+
+html[data-ui-mode="old"] ::-webkit-scrollbar-thumb:hover {
+  background: #38bdf8 !important;
+}
+
+/* =====================================================================
+   iOS LIQUID GLASS PILL BUTTONS — 60/120FPS ZERO-JANK INTERACTION
+   ===================================================================== */
+@layer components {
+  .varom-ui-active .liquid-btn {
+    position: relative;
+    overflow: hidden;
+    border-radius: 9999px;
+    transform: translate3d(0, 0, 0);
+    backface-visibility: hidden;
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.7),
+      0 4px 12px -4px rgba(15, 23, 42, 0.10);
+    transition:
+      transform 0.18s cubic-bezier(0.22, 1, 0.36, 1),
+      background-color 0.14s ease,
+      border-color 0.14s ease,
+      color 0.14s ease,
+      opacity 0.14s ease;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .old-ui-active .liquid-btn,
+  .sudharshan-ui-active .liquid-btn {
+    position: relative;
+    overflow: hidden;
+    border-radius: 9999px;
+    transform: translate3d(0, 0, 0);
+    backface-visibility: hidden;
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.09),
+      0 4px 12px -4px rgba(0, 0, 0, 0.55);
+    transition:
+      transform 0.18s cubic-bezier(0.22, 1, 0.36, 1),
+      background-color 0.14s ease,
+      border-color 0.14s ease,
+      color 0.14s ease,
+      opacity 0.14s ease;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .varom-ui-active button.no-liquid,
+  .varom-ui-active .nav-segment-btn,
+  .old-ui-active button.no-liquid,
+  .old-ui-active .nav-segment-btn,
+  .sudharshan-ui-active button.no-liquid,
+  .sudharshan-ui-active .nav-segment-btn {
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  @media (any-hover: hover) {
+    .varom-ui-active .liquid-btn:hover:not(:disabled),
+    .old-ui-active .liquid-btn:hover:not(:disabled),
+    .sudharshan-ui-active .liquid-btn:hover:not(:disabled) {
+      transform: translate3d(0, -1px, 0);
+    }
+  }
+
+  .varom-ui-active .coloros17-liquid-cta,
+  .varom-ui-active .varom-os-liquid-cta,
+  .old-ui-active .coloros17-liquid-cta,
+  .old-ui-active .varom-os-liquid-cta {
+    border-radius: 12px;
+    border: 1px solid rgba(56, 189, 248, 0.45);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.35),
+      0 8px 18px -6px rgba(14, 165, 233, 0.28);
+  }
+
+  .sudharshan-ui-active .coloros17-liquid-cta,
+  .sudharshan-ui-active .varom-os-liquid-cta {
+    border-radius: 12px;
+    border: 1px solid rgba(251, 191, 36, 0.55);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.35),
+      0 8px 20px -6px rgba(245, 158, 11, 0.32);
+  }
+
+  .varom-ui-active .coloros17-depth-panel,
+  .varom-ui-active .varom-os-depth-panel,
+  .old-ui-active .coloros17-depth-panel,
+  .old-ui-active .varom-os-depth-panel {
+    box-shadow: var(--cos-shadow);
+  }
+
+  .sudharshan-ui-active .coloros17-depth-panel,
+  .sudharshan-ui-active .varom-os-depth-panel {
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.05),
+      0 10px 28px -8px rgba(0, 0, 0, 0.65);
+  }
+
+  .varom-ui-active .coloros17-note-card,
+  .varom-ui-active .varom-os-note-card,
+  .old-ui-active .coloros17-note-card,
+  .old-ui-active .varom-os-note-card {
+    position: relative;
+    font-weight: 700;
+    transform: translate3d(0, 0, 0);
+    backface-visibility: hidden;
+    box-shadow: var(--cos-shadow);
+    transition:
+      transform 0.095s cubic-bezier(0.2, 0, 0, 1),
+      border-color 0.095s ease,
+      box-shadow 0.095s ease;
+  }
+
+  .sudharshan-ui-active .coloros17-note-card,
+  .sudharshan-ui-active .varom-os-note-card {
+    position: relative;
+    font-weight: 700;
+    transform: translate3d(0, 0, 0);
+    backface-visibility: hidden;
+    box-shadow: 0 6px 18px -6px rgba(0, 0, 0, 0.55);
+    transition:
+      transform 0.095s cubic-bezier(0.2, 0, 0, 1),
+      border-color 0.095s ease,
+      box-shadow 0.095s ease;
+  }
+
+  .varom-ui-active .nav-segment-btn,
+  .old-ui-active .nav-segment-btn,
+  .sudharshan-ui-active .nav-segment-btn {
+    border-radius: 9999px;
+    transition: color 0.1s ease;
+  }
+}
+
+.varom-ui-active .interactive-card,
+.old-ui-active .interactive-card,
+.sudharshan-ui-active .interactive-card {
+  transition: transform 0.095s cubic-bezier(0.2, 0, 0, 1), opacity 0.12s ease;
+}
+
+.varom-ui-active .interactive-btn,
+.old-ui-active .interactive-btn,
+.sudharshan-ui-active .interactive-btn {
+  border-radius: 9999px;
+  transition: transform 0.1s cubic-bezier(0.2, 0, 0, 1), opacity 0.1s ease;
+}
+
+/* =====================================================================
+   120FPS FAST POP-UP INTERACTION (NO SLOW JIGGLE / BOUNCE ON PC HOVER)
+   ===================================================================== */
+@layer components {
+  .coloros-folder-card:active,
+  .coloros17-note-card:active,
+  .varom-os-note-card:active {
+    translate: 0 -1px;
+    scale: 0.982;
+    transition-duration: 0.08s;
+  }
+
+  .liquid-btn:not(:disabled):active,
+  .interactive-btn:not(:disabled):active {
+    scale: 0.968;
+    transition-duration: 0.08s;
+  }
+}
+
+/* =====================================================================
+   SNAPPY ENTRANCE & SPRING ANIMATIONS (60-120fps Compositor Only)
+   ===================================================================== */
+@keyframes fadeInSnappy {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 10px, 0) scale3d(0.975, 0.975, 1);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.animate-fadeIn {
+  animation: fadeInSnappy 0.24s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+/* Opacity-only fade for fixed fullscreen modal backdrops (zero transform so
+   Chromium/Windows DPI scaling never clips or shrinks position:fixed backdrop-blur layers) */
+@keyframes backdropFadeOnly {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.animate-backdropFade {
+  animation: backdropFadeOnly 0.22s ease-out forwards;
+}
+
+@keyframes blurTransition {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 10px, 0) scale3d(0.985, 0.985, 1);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.animate-blur-transition {
+  animation: blurTransition 0.24s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes errorShake {
+  0%, 100% { transform: translate3d(0, 0, 0); }
+  15%, 45%, 75% { transform: translate3d(-5px, 0, 0); }
+  30%, 60%, 90% { transform: translate3d(5px, 0, 0); }
+}
+
+.animate-shake {
+  animation: errorShake 0.36s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+}
+
+
+/* Clean Scrollbar */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.35);
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(14, 165, 233, 0.55);
+}
+
+/* Squircle & Varom UI Multi-Color Orbital Helpers */
+@keyframes squircleSpinReverse {
+  0% { transform: rotate(0deg); }
+  100% { transform: rotate(-360deg); }
+}
+.animate-squircle-spin-reverse { animation: squircleSpinReverse 2.8s linear infinite; }
+
+@keyframes squircleBreath {
+  0%, 100% { transform: scale(0.96); opacity: 0.55; }
+  50% { transform: scale(1.06); opacity: 0.9; }
+}
+.animate-squircle-breath { animation: squircleBreath 2s ease-in-out infinite; }
+
+@keyframes varomOrbitSpin {
+  0% { transform: rotate(0deg); }
+  100% { transform: rotate(360deg); }
+}
+.animate-varom-orbit {
+  animation: varomOrbitSpin 2.1s linear infinite;
+  will-change: transform;
+}
+
+@keyframes varomDotPulse {
+  0%, 100% { transform: scale(0.76); opacity: 0.72; }
+  50% { transform: scale(1.18); opacity: 1; }
+}
+.animate-varom-dot {
+  animation: varomDotPulse 1.5s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+/* Study Media Modal / Fullscreen Player Architecture */
+html.modal-open,
+body.modal-open {
+  overflow: hidden !important;
+  overscroll-behavior: none !important;
+}
+
+body.modal-open #root {
+  pointer-events: none !important;
+  touch-action: none !important;
+  user-select: none !important;
+}
+
+[data-modal-root="true"] {
+  overscroll-behavior: none !important;
+  touch-action: none;
+}
+
+[data-modal-root="true"] [data-modal-card="true"] {
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  animation: saproModalCrispBlurIn 300ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+
+.study-modal-overlay:not([data-pip-active="true"]),
+[data-modal="true"]:not([data-notepad-sheet="true"]):not([data-pip-active="true"]):not([data-glass-dialog="true"]),
+.modal-backdrop:not([data-pip-active="true"]) {
+  position: fixed !important;
+  top: 0 !important;
+  right: 0 !important;
+  bottom: 0 !important;
+  left: 0 !important;
+  width: auto !important;
+  height: auto !important;
+  z-index: 2147483647 !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  background-color: rgba(8, 12, 22, 0.74) !important;
+  -webkit-backdrop-filter: blur(10px) saturate(130%) !important;
+  backdrop-filter: blur(10px) saturate(130%) !important;
+  overflow: hidden !important;
+  box-sizing: border-box !important;
+}
+
+[data-modal="true"][data-notepad-sheet="true"] {
+  position: fixed !important;
+  top: 0 !important;
+  right: 0 !important;
+  bottom: 0 !important;
+  left: 0 !important;
+  width: auto !important;
+  height: auto !important;
+  z-index: 2147483647 !important;
+  overflow: hidden !important;
+  box-sizing: border-box !important;
+}
+
+.study-modal-overlay[data-video-modal="true"]:not([data-pip-active="true"]),
+[data-modal="true"][data-video-modal="true"]:not([data-pip-active="true"]) {
+  background: rgba(0, 0, 0, 0.88) !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+
+.study-modal-overlay[data-video-modal="true"][data-fullscreen="true"]:not([data-pip-active="true"]),
+[data-modal="true"][data-video-modal="true"][data-fullscreen="true"]:not([data-pip-active="true"]) {
+  background: #000000 !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+
+/* Clean Cinema Contrast Scrims inside Video Player */
+.video-player-scrim-top {
+  background: linear-gradient(
+    180deg,
+    rgba(0, 0, 0, 0.78) 0%,
+    rgba(0, 0, 0, 0.32) 55%,
+    rgba(0, 0, 0, 0) 100%
+  );
+}
+
+.video-player-scrim-bottom {
+  background: linear-gradient(
+    0deg,
+    rgba(0, 0, 0, 0.86) 0%,
+    rgba(0, 0, 0, 0.42) 55%,
+    rgba(0, 0, 0, 0) 100%
+  );
+}
+
+.study-modal-box:not([data-pip-active="true"]):not([data-fullscreen="true"]),
+.study-modal-box:not([data-pip-active="true"])[data-fullscreen="false"] {
+  position: relative !important;
+  width: 96vw !important;
+  max-width: 1180px !important;
+  margin: auto !important;
+  display: flex !important;
+  flex-direction: column !important;
+  border-radius: 20px !important;
+  overflow: hidden !important;
+  background-color: #0D1017 !important;
+  border: 1px solid rgba(255, 255, 255, 0.16) !important;
+  box-shadow: 0 24px 60px -12px rgba(0, 0, 0, 0.65) !important;
+}
+
+/* Mobile & Tablet Video Player (< 1024px): Sleek Cinema Frame */
+.study-modal-box[data-mode="video"]:not([data-pip-active="true"]):not([data-fullscreen="true"]):not([data-rotated-landscape="true"]),
+.study-modal-box[data-mode="video"]:not([data-pip-active="true"])[data-fullscreen="false"]:not([data-rotated-landscape="true"]) {
+  width: min(calc(100vw - 14px), 960px) !important;
+  max-width: calc(100vw - 14px) !important;
+  height: auto !important;
+  max-height: 92dvh !important;
+  border-radius: 16px !important;
+  border: 1px solid rgba(255, 255, 255, 0.14) !important;
+  box-shadow: 0 24px 64px -12px rgba(0, 0, 0, 0.9) !important;
+  background-color: #0f0f0f !important;
+}
+
+/* PC-Only Large Cinema Video Stage (Desktop / Laptop screens >= 1024px) */
+@media (min-width: 1024px) {
+  .study-modal-box[data-mode="video"]:not([data-pip-active="true"]):not([data-fullscreen="true"]):not([data-rotated-landscape="true"]),
+  .study-modal-box[data-mode="video"]:not([data-pip-active="true"])[data-fullscreen="false"]:not([data-rotated-landscape="true"]) {
+    width: min(92vw, 1080px) !important;
+    max-width: 1080px !important;
+    height: auto !important;
+    max-height: 92dvh !important;
+    border-radius: 18px !important;
+    border: 1px solid rgba(255, 255, 255, 0.14) !important;
+    box-shadow: 0 32px 84px -16px rgba(0, 0, 0, 0.92) !important;
+    background-color: #0f0f0f !important;
+  }
+}
+
+.study-modal-box[data-mode="pdf"] {
+  height: 92dvh !important;
+  max-height: 94dvh !important;
+}
+
+.study-modal-box:not([data-fullscreen="true"]) .study-video-wrapper,
+.study-modal-box[data-fullscreen="false"] .study-video-wrapper {
+  position: relative !important;
+  width: 100% !important;
+  aspect-ratio: 16 / 9 !important;
+  height: auto !important;
+  max-height: 62dvh !important;
+  background-color: #000 !important;
+  overflow: hidden !important;
+}
+
+.study-modal-box[data-yt="true"]:not([data-fullscreen="true"]):not([data-rotated-landscape="true"]) .study-video-wrapper {
+  max-height: 58dvh !important;
+}
+
+@media (min-width: 1024px) {
+  .study-modal-box[data-yt="true"]:not([data-fullscreen="true"]):not([data-rotated-landscape="true"]) .study-video-wrapper {
+    max-height: 64dvh !important;
+  }
+}
+
+.study-modal-box:not([data-fullscreen="true"]) .study-pdf-wrapper,
+.study-modal-box[data-fullscreen="false"] .study-pdf-wrapper {
+  position: relative !important;
+  width: 100% !important;
+  flex: 1 1 0% !important;
+  min-height: 0 !important;
+  background-color: #141824 !important;
+  overflow: hidden !important;
+}
+
+.varom-ui-active .study-modal-box[data-mode="pdf"]:not([data-pip-active="true"]):not([data-fullscreen="true"]),
+.varom-ui-active .study-modal-box[data-mode="pdf"]:not([data-pip-active="true"])[data-fullscreen="false"] {
+  background-color: #FFFFFF !important;
+  border: 1px solid rgba(15, 23, 42, 0.12) !important;
+  box-shadow: 0 24px 60px -16px rgba(15, 23, 42, 0.24) !important;
+}
+
+.varom-ui-active .study-modal-box .study-pdf-wrapper,
+.varom-ui-active .study-modal-box[data-fullscreen="true"] .study-pdf-wrapper,
+.varom-ui-active .study-modal-box[data-fullscreen="true"] [data-pdf-wrapper="true"] {
+  background-color: #F4F7FC !important;
+}
+
+.study-modal-box:not([data-pip-active="true"])[data-fullscreen="true"]:not([data-rotated-landscape="true"]) {
+  position: fixed !important;
+  top: 0 !important;
+  right: 0 !important;
+  bottom: 0 !important;
+  left: 0 !important;
+  width: 100vw !important;
+  height: 100dvh !important;
+  max-width: none !important;
+  max-height: none !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  border-radius: 0 !important;
+  border: none !important;
+  box-shadow: none !important;
+  display: flex !important;
+  flex-direction: column !important;
+  background-color: #000000 !important;
+  z-index: 2147483647 !important;
+}
+
+.study-modal-box[data-rotated-landscape="true"] {
+  position: fixed !important;
+  top: 50% !important;
+  left: 50% !important;
+  max-width: none !important;
+  max-height: none !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  border-radius: 0 !important;
+  border: none !important;
+  box-shadow: none !important;
+  display: flex !important;
+  flex-direction: column !important;
+  background-color: #000000 !important;
+  z-index: 2147483647 !important;
+}
+
+.study-modal-box[data-fullscreen="true"] .study-video-wrapper,
+.study-modal-box[data-fullscreen="true"] [data-video-wrapper="true"],
+.study-modal-box[data-rotated-landscape="true"] .study-video-wrapper,
+.study-modal-box[data-rotated-landscape="true"] [data-video-wrapper="true"] {
+  position: relative !important;
+  width: 100% !important;
+  height: 100% !important;
+  max-height: none !important;
+  aspect-ratio: auto !important;
+  flex: 1 1 auto !important;
+  background-color: #000000 !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  overflow: hidden !important;
+}
+
+.study-modal-box[data-fullscreen="true"] [data-split-comments="true"] .study-video-wrapper,
+.study-modal-box[data-fullscreen="true"] [data-split-comments="true"] [data-video-wrapper="true"],
+.study-modal-box[data-rotated-landscape="true"] [data-split-comments="true"] .study-video-wrapper,
+.study-modal-box[data-rotated-landscape="true"] [data-split-comments="true"] [data-video-wrapper="true"] {
+  width: auto !important;
+  min-width: 0 !important;
+  flex: 1 1 0% !important;
+}
+
+.study-video-wrapper video,
+[data-video-wrapper="true"] video {
+  width: 100% !important;
+  height: 100% !important;
+  object-fit: contain !important;
+  transform: translate3d(0, 0, 0);
+  will-change: transform;
+  contain: layout style;
+}
+
+/* Pause Gemini Color Dust GPU animations automatically during active video playback */
+.gemini-dust-paused,
+.gemini-dust-paused *,
+[data-animations-paused="true"] .gemini-dust-a,
+[data-animations-paused="true"] .gemini-dust-b,
+[data-animations-paused="true"] .gemini-dust-c {
+  animation-play-state: paused !important;
+  will-change: auto !important;
+}
+
+.study-modal-box[data-fullscreen="true"] .study-pdf-wrapper,
+.study-modal-box[data-fullscreen="true"] [data-pdf-wrapper="true"] {
+  position: relative !important;
+  width: 100% !important;
+  height: 100% !important;
+  min-height: 0 !important;
+  max-height: none !important;
+  flex: 1 1 0% !important;
+  background-color: #141824 !important;
+  overflow: hidden !important;
+}
+
+.study-pdf-wrapper iframe,
+[data-pdf-wrapper="true"] iframe {
+  border: none !important;
+  touch-action: auto !important;
+  pointer-events: auto !important;
+}
+
+@keyframes floatingHeart {
+  0% { transform: translateY(0) scale(0.8) rotate(-5deg); opacity: 0; }
+  15% { opacity: 0.6; }
+  50% { transform: translateY(-50vh) scale(1.1) rotate(10deg); }
+  85% { opacity: 0.5; }
+  100% { transform: translateY(-110vh) scale(0.9) rotate(-15deg); opacity: 0; }
+}
+
+@keyframes emojiGlowPulse {
+  0%, 100% { opacity: 0.7; transform: scale(0.97); }
+  50% { opacity: 1; transform: scale(1.05); }
+}
+.animate-emoji-glow-pulse {
+  animation: emojiGlowPulse 2.4s ease-in-out infinite;
+}
+
+/* =====================================================================
+   DEVICE-ADAPTIVE LOW-END MODE (Zero GPU Blur Lag & Zero Animation Overhead)
+   ===================================================================== */
+.low-end-device *,
+.no-backdrop-blur *,
+.low-end-device .modal-backdrop,
+.low-end-device .study-modal-overlay,
+.low-end-device .liquid-glass-backdrop,
+.low-end-device .premium-keycode-backdrop,
+.low-end-device .sapro-intro-backdrop {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+
+.low-end-device .liquid-acrylic-dock,
+.low-end-device .premium-glass-header,
+.low-end-device .liquid-acrylic-bar,
+.low-end-device .premium-glass-bar,
+.low-end-device .liquid-acrylic-card,
+.low-end-device .premium-glass-card,
+.low-end-device .solid-liquid-glass-bar,
+.low-end-device .solid-liquid-glass-surface,
+.low-end-device .solid-liquid-glass-card,
+.low-end-device .solid-liquid-glass-dock,
+.low-end-device .premium-keycode-modal {
+  background: rgba(255, 255, 255, 0.96) !important;
+}
+
+.dark.low-end-device .liquid-acrylic-dock,
+.dark.low-end-device .premium-glass-header,
+.dark.low-end-device .liquid-acrylic-bar,
+.dark.low-end-device .premium-glass-bar,
+.dark.low-end-device .liquid-acrylic-card,
+.dark.low-end-device .premium-glass-card,
+.dark.low-end-device .solid-liquid-glass-bar,
+.dark.low-end-device .solid-liquid-glass-surface,
+.dark.low-end-device .solid-liquid-glass-card,
+.dark.low-end-device .solid-liquid-glass-dock,
+.dark.low-end-device .premium-keycode-modal,
+.old-ui-active.low-end-device .liquid-acrylic-dock,
+.old-ui-active.low-end-device .premium-glass-header,
+.old-ui-active.low-end-device .liquid-acrylic-bar,
+.old-ui-active.low-end-device .liquid-acrylic-card,
+.old-ui-active.low-end-device .solid-liquid-glass-bar,
+.old-ui-active.low-end-device .solid-liquid-glass-surface,
+.old-ui-active.low-end-device .solid-liquid-glass-card,
+.old-ui-active.low-end-device .solid-liquid-glass-dock,
+.old-ui-active.low-end-device .premium-keycode-modal {
+  background: #111827 !important;
+}
+
+.low-end-device .liquid-glass-backdrop,
+.low-end-device .premium-keycode-backdrop,
+.low-end-device .study-modal-overlay {
+  background: rgba(9, 13, 22, 0.84) !important;
+}
+
+.low-end-device .sapro-blur-veil {
+  display: none !important;
+}
+
+.low-end-device .animate-emoji-glow-pulse,
+.low-end-device .sapro-crisp-blur-in,
+.low-end-device .sapro-home-enter-blur,
+.low-end-device .sapro-subtab-blur-in,
+.low-end-device .sapro-modal-blur-enter,
+.low-end-device [data-modal-root="true"] [data-modal-card="true"],
+.low-end-device .gemini-dust-a,
+.low-end-device .gemini-dust-b,
+.low-end-device .gemini-dust-c {
+  animation: none !important;
+}
+
+.low-end-device .sapro-intro-sheen::after,
+.low-end-device .sapro-intro-btn-sheen::after,
+.no-backdrop-blur .sapro-intro-sheen::after,
+.no-backdrop-blur .sapro-intro-btn-sheen::after {
+  animation: none !important;
+  display: none !important;
+  content: none !important;
+  opacity: 0 !important;
+}
+
+.low-end-device .sapro-intro-backdrop:not(.varom-intro-backdrop),
+.no-backdrop-blur .sapro-intro-backdrop:not(.varom-intro-backdrop) {
+  background-color: #070b14 !important;
+}
+
+.low-end-device .varom-intro-backdrop,
+.no-backdrop-blur .varom-intro-backdrop {
+  background-color: #eaf3fd !important;
+}
+
+.low-end-device .sapro-boot-glow,
+.low-end-device .sapro-intro-aurora-a,
+.low-end-device .sapro-intro-aurora-b,
+.low-end-device .sapro-intro-halo {
+  animation: none !important;
+  will-change: auto !important;
+}
+
+.low-end-device .coloros-folder-card,
+.low-end-device .interactive-card,
+.low-end-device .interactive-btn,
+.low-end-device button:not(.no-liquid):not(.nav-segment-btn),
+.low-end-device .liquid-btn {
+  transition: transform 0.14s cubic-bezier(0.2, 0, 0, 1), opacity 0.14s ease, background-color 0.14s ease !important;
+}
+
+.low-end-device .animate-fadeIn,
+.low-end-device .animate-blur-transition {
+  animation-duration: 0.14s !important;
+  animation-timing-function: cubic-bezier(0.2, 0, 0, 1) !important;
+}
+
+/* =====================================================================
+   120 FPS HIGH-REFRESH GPU COMPOSITOR LOCK (.mode-120hz)
+   Avoid resting 3D transforms & perspective on text surfaces to keep
+   sub-pixel typography razor sharp and backdrop-filter glitch-free.
+   ===================================================================== */
+.mode-120hz .coloros-folder-card,
+.mode-120hz .coloros17-note-card,
+.mode-120hz .varom-os-note-card {
+  transition-duration: 0.12s;
+  transition-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.mode-120hz .animate-fadeIn,
+.mode-120hz .animate-blur-transition {
+  animation-duration: 0.14s;
+  animation-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* =====================================================================
+   MPS WORKS MULTI-COLOR / COLOR-CHANGING VIDEO CONTROLLER THEME
+   ===================================================================== */
+@keyframes mpsRainbowBarShift {
+  0% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+  100% { background-position: 0% 50%; }
+}
+
+@keyframes mpsRainbowTextCycle {
+  0%   { color: #fb7185; }
+  20%  { color: #fbbf24; }
+  40%  { color: #34d399; }
+  60%  { color: #38bdf8; }
+  80%  { color: #c084fc; }
+  100% { color: #fb7185; }
+}
+
+@keyframes mpsRainbowThumbCycle {
+  0%   { background-color: #fda4af; box-shadow: 0 0 14px rgba(251, 113, 133, 0.95); }
+  20%  { background-color: #fde047; box-shadow: 0 0 14px rgba(251, 191, 36, 0.95); }
+  40%  { background-color: #6ee7b7; box-shadow: 0 0 14px rgba(52, 211, 153, 0.95); }
+  60%  { background-color: #7dd3fc; box-shadow: 0 0 14px rgba(56, 189, 248, 0.95); }
+  80%  { background-color: #d8b4fe; box-shadow: 0 0 14px rgba(192, 132, 252, 0.95); }
+  100% { background-color: #fda4af; box-shadow: 0 0 14px rgba(251, 113, 133, 0.95); }
+}
+
+@keyframes mpsRainbowSpinnerCycle {
+  0%   { border-top-color: #fb7185; }
+  20%  { border-top-color: #fbbf24; }
+  40%  { border-top-color: #34d399; }
+  60%  { border-top-color: #38bdf8; }
+  80%  { border-top-color: #c084fc; }
+  100% { border-top-color: #fb7185; }
+}
+
+.mps-controller-bar {
+  background-image: linear-gradient(
+    90deg,
+    #f43f5e 0%,
+    #f59e0b 20%,
+    #10b981 40%,
+    #06b6d4 60%,
+    #3b82f6 78%,
+    #a855f7 90%,
+    #ec4899 100%
+  );
+  background-size: 280% 100%;
+  animation: mpsRainbowBarShift 3.6s linear infinite;
+}
+
+.mps-controller-thumb {
+  animation: mpsRainbowThumbCycle 4.2s linear infinite;
+}
+
+.mps-controller-accent {
+  animation: mpsRainbowTextCycle 4.2s linear infinite;
+}
+
+.mps-controller-hover {
+  color: rgba(255, 255, 255, 0.95);
+  transition: transform 0.15s ease, color 0.15s ease;
+}
+
+.mps-controller-hover:hover {
+  animation: mpsRainbowTextCycle 2.8s linear infinite;
+}
+
+.mps-controller-spinner {
+  animation: spin 1s linear infinite, mpsRainbowSpinnerCycle 4.2s linear infinite;
+}
+
+
+
+/* ==========================================================================
+   RESPONSIVE CSS GRID TEMPLATES (VIDEO, BATCH & 90-DEGREE PORTRAIT FOLDERS)
+   Ensures uniform card sizing and strict 3-column desktop grids (no flex wrap)
+   ========================================================================== */
+
+/* Video / Lecture Grid: 1 col mobile, 2 cols small tablet, 3 uniform cards per row on desktop */
+.sapro-video-grid {
+  display: grid;
+  grid-template-columns: repeat(1, minmax(0, 1fr));
+  grid-auto-rows: 1fr;
+  align-items: stretch;
+  gap: 0.875rem;
+  width: 100%;
+}
+
+.sapro-video-grid > * {
+  min-width: 0;
+  height: 100%;
+}
+
+@media (min-width: 480px) {
+  .sapro-video-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1rem;
+  }
+}
+
+@media (min-width: 1024px) {
+  .sapro-video-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 1.375rem;
+  }
+}
+
+/* HomePage Study Batch Grid: 1 col mobile, 2 cols tablet/laptop (clean 2x2), 4 uniform cards on wide desktop */
+.sapro-batch-grid {
+  display: grid;
+  grid-template-columns: repeat(1, minmax(0, 1fr));
+  grid-auto-rows: 1fr;
+  align-items: stretch;
+  gap: 1rem;
+  width: 100%;
+}
+
+.sapro-batch-grid > * {
+  min-width: 0;
+  height: 100%;
+}
+
+@media (min-width: 640px) {
+  .sapro-batch-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1.25rem;
+  }
+}
+
+@media (min-width: 1200px) {
+  .sapro-batch-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 1.375rem;
+  }
+}
+
+/* Folder Grid: 2 uniform landscape widescreen folder cards on phones, 3 per row on tablet & desktop */
+.sapro-folder-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-auto-rows: 1fr;
+  align-items: stretch;
+  gap: 0.75rem;
+  width: 100%;
+}
+
+.sapro-folder-grid > * {
+  min-width: 0;
+  height: 100%;
+}
+
+@media (min-width: 640px) {
+  .sapro-folder-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 1.125rem;
+  }
+}
+
+@media (min-width: 1024px) {
+  .sapro-folder-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 1.375rem;
+  }
+}
+
+/* Centered 2-Folder Grid for 2-item Exclusive Vault sections (Corn/Leaks, Videos/Photos) */
+.sapro-folder-grid-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-auto-rows: 1fr;
+  align-items: stretch;
+  gap: 0.875rem;
+  width: 100%;
+  max-width: 40rem;
+  margin-inline: auto;
+}
+
+.sapro-folder-grid-pair > * {
+  min-width: 0;
+  height: 100%;
+}
+
+@media (min-width: 640px) {
+  .sapro-folder-grid-pair {
+    gap: 1.375rem;
+    max-width: 46rem;
+  }
+}
+
+/* Widescreen 16:9 Folder Card with Concentric Curved Corners Matching Batch Folders */
+.sapro-portrait-folder {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  height: 100%;
+  min-width: 0;
+  border-radius: 20px;
+}
+
+.sapro-portrait-folder-media {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border-radius: 14px;
+}
+
+.sapro-portrait-folder-media > * {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+@media (min-width: 640px) {
+  .sapro-portrait-folder {
+    border-radius: 24px;
+  }
+
+  .sapro-portrait-folder-media {
+    border-radius: 16px;
+  }
+}
+
+/* Clean crisp Old UI hover border highlight (fast 120fps, zero slow sweep) */
+.old-ui-card-sheen {
+  position: relative;
+  overflow: hidden;
+}
+
+/* Fast GPU-composited folder pop-up hover & tap feel (locked 120fps, zero transform conflict) */
+@layer components {
+  .sapro-portrait-folder,
+  .old-ui-card-sheen,
+  .sapro-fast-pop-card {
+    transition:
+      translate 0.2s cubic-bezier(0.16, 1, 0.3, 1),
+      scale 0.2s cubic-bezier(0.16, 1, 0.3, 1),
+      border-color 0.2s ease,
+      box-shadow 0.2s ease,
+      background-color 0.2s ease;
+  }
+
+  @media (any-hover: hover) {
+    .sapro-portrait-folder:hover,
+    .old-ui-card-sheen:hover,
+    .sapro-fast-pop-card:hover {
+      translate: 0 -2px;
+      z-index: 20;
+    }
+  }
+
+  .sapro-portrait-folder:active,
+  .old-ui-card-sheen:active,
+  .sapro-fast-pop-card:active {
+    translate: 0 0;
+    scale: 0.984;
+    transition-duration: 0.08s;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .old-ui-card-sheen::after,
+  .sapro-portrait-folder,
+  .old-ui-card-sheen,
+  .sapro-fast-pop-card {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+/* =====================================================================
+   FROSTED SOLID LIQUID GLASS SURFACES (BARS, DOCKS, CARDS & PANELS)
+   Uses CSS individual `translate` + `scale` so hover pops cleanly on <motion.div>
+   ===================================================================== */
+.solid-liquid-glass-bar {
+  position: relative;
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.80) 0%, rgba(242, 248, 255, 0.70) 100%);
+  -webkit-backdrop-filter: blur(14px) saturate(145%);
+  backdrop-filter: blur(14px) saturate(145%);
+  border: 1px solid rgba(255, 255, 255, 0.88);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.96),
+    inset 0 -1px 0 rgba(148, 163, 184, 0.14),
+    0 12px 26px -14px rgba(15, 23, 42, 0.16);
+}
+
+.solid-liquid-glass-surface {
+  position: relative;
+  background: linear-gradient(145deg, rgba(255, 255, 255, 0.86) 0%, rgba(244, 249, 255, 0.78) 100%);
+  -webkit-backdrop-filter: blur(10px) saturate(135%);
+  backdrop-filter: blur(10px) saturate(135%);
+  border: 1px solid rgba(255, 255, 255, 0.86);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.96),
+    inset 0 -1px 0 rgba(148, 163, 184, 0.14),
+    0 12px 28px -12px rgba(15, 23, 42, 0.14);
+}
+
+.solid-liquid-glass-card {
+  position: relative;
+  background: linear-gradient(145deg, rgba(255, 255, 255, 0.86) 0%, rgba(244, 249, 255, 0.78) 100%);
+  -webkit-backdrop-filter: blur(8px) saturate(130%);
+  backdrop-filter: blur(8px) saturate(130%);
+  border: 1px solid rgba(255, 255, 255, 0.86);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.96),
+    0 10px 24px -12px rgba(15, 23, 42, 0.14);
+  transition:
+    translate 0.18s cubic-bezier(0.16, 1, 0.3, 1),
+    scale 0.18s cubic-bezier(0.16, 1, 0.3, 1),
+    border-color 0.18s ease;
+}
+
+.solid-liquid-glass-card::before {
+  display: none;
+  content: none;
+}
+
+@media (any-hover: hover) {
+  .solid-liquid-glass-card:hover {
+    translate: 0 -2px;
+  }
+}
+
+.solid-liquid-glass-card:active {
+  translate: 0 0;
+  scale: 0.985;
+}
+
+.solid-liquid-glass-dock {
+  background: linear-gradient(145deg, rgba(236, 244, 253, 0.82) 0%, rgba(226, 238, 250, 0.72) 100%);
+  -webkit-backdrop-filter: blur(12px) saturate(140%);
+  backdrop-filter: blur(12px) saturate(140%);
+  border: 1px solid rgba(255, 255, 255, 0.84);
+  box-shadow:
+    inset 0 1px 2px rgba(15, 23, 42, 0.06),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.8);
+}
+
+html[data-ui-mode="old"] .solid-liquid-glass-bar,
+.old-ui-active .solid-liquid-glass-bar {
+  background: linear-gradient(135deg, rgba(18, 25, 39, 0.90) 0%, rgba(11, 16, 27, 0.86) 100%);
+  -webkit-backdrop-filter: blur(10px) saturate(130%);
+  backdrop-filter: blur(10px) saturate(130%);
+  border: 1px solid rgba(148, 163, 184, 0.20);
+  color: #F8FAFC;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.10),
+    inset 0 -1px 0 rgba(56, 189, 248, 0.10),
+    0 12px 26px -12px rgba(0, 0, 0, 0.68);
+}
+
+html[data-ui-mode="old"] .solid-liquid-glass-surface,
+.old-ui-active .solid-liquid-glass-surface,
+html[data-ui-mode="old"] .solid-liquid-glass-card,
+.old-ui-active .solid-liquid-glass-card {
+  background: linear-gradient(145deg, rgba(18, 25, 39, 0.88) 0%, rgba(11, 16, 27, 0.82) 100%);
+  -webkit-backdrop-filter: blur(8px) saturate(130%);
+  backdrop-filter: blur(8px) saturate(130%);
+  border: 1px solid rgba(148, 163, 184, 0.20);
+  color: #F8FAFC;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.09),
+    0 12px 28px rgba(0, 0, 0, 0.54);
+}
+
+@media (any-hover: hover) {
+  html[data-ui-mode="old"] .solid-liquid-glass-card:hover,
+  .old-ui-active .solid-liquid-glass-card:hover {
+    translate: 0 -2px;
+  }
+}
+
+html[data-ui-mode="old"] .solid-liquid-glass-dock,
+.old-ui-active .solid-liquid-glass-dock {
+  background: linear-gradient(145deg, rgba(14, 20, 32, 0.86) 0%, rgba(9, 13, 22, 0.80) 100%);
+  -webkit-backdrop-filter: blur(12px) saturate(140%);
+  backdrop-filter: blur(12px) saturate(140%);
+  border: 1px solid rgba(148, 163, 184, 0.20);
+  box-shadow:
+    inset 0 1px 2px rgba(0, 0, 0, 0.48),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.06);
+}
+
+html[data-ui-mode="sudharshan"] .solid-liquid-glass-bar,
+.sudharshan-ui-active .solid-liquid-glass-bar {
+  background: linear-gradient(135deg, rgba(18, 21, 30, 0.86) 0%, rgba(10, 12, 18, 0.80) 100%);
+  -webkit-backdrop-filter: blur(14px) saturate(140%);
+  backdrop-filter: blur(14px) saturate(140%);
+  border: 1px solid rgba(245, 158, 11, 0.28);
+  box-shadow:
+    inset 0 1px 0 rgba(251, 191, 36, 0.16),
+    0 12px 26px -12px rgba(0, 0, 0, 0.72);
+}
+
+html[data-ui-mode="sudharshan"] .solid-liquid-glass-surface,
+.sudharshan-ui-active .solid-liquid-glass-surface,
+html[data-ui-mode="sudharshan"] .solid-liquid-glass-card,
+.sudharshan-ui-active .solid-liquid-glass-card {
+  background: linear-gradient(145deg, rgba(18, 21, 30, 0.90) 0%, rgba(10, 12, 18, 0.86) 100%);
+  border: 1px solid rgba(245, 158, 11, 0.26);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.09),
+    0 10px 24px rgba(0, 0, 0, 0.58);
+}
+
+html[data-ui-mode="sudharshan"] .solid-liquid-glass-dock,
+.sudharshan-ui-active .solid-liquid-glass-dock {
+  background: linear-gradient(145deg, rgba(14, 17, 24, 0.86) 0%, rgba(9, 11, 16, 0.80) 100%);
+  -webkit-backdrop-filter: blur(12px) saturate(135%);
+  backdrop-filter: blur(12px) saturate(135%);
+  border: 1px solid rgba(245, 158, 11, 0.24);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.5);
+}
+
+/* =====================================================================
+   NEXT TOPPERS — CRISP VIBRANT EMERALD COURSE PORTAL (Light & Dark)
+   Solid high-contrast cards + GPU falling leaves/petals at 60/120fps.
+   ===================================================================== */
+.nt-web-bar {
+  background: rgba(255, 255, 255, 0.96);
+  border: 1px solid #d4efe0;
+  box-shadow: 0 2px 10px -4px rgba(5, 150, 105, 0.1);
+}
+
+.nt-web-panel {
+  background: #ffffff;
+  border: 1px solid #d6efe1;
+  box-shadow: 0 4px 14px -6px rgba(5, 150, 105, 0.1);
+}
+
+.nt-web-card {
+  position: relative;
+  background: #ffffff;
+  border: 1px solid #d6efe1;
+  box-shadow: 0 3px 12px -5px rgba(5, 150, 105, 0.11);
+  transition:
+    transform 0.14s cubic-bezier(0.16, 1, 0.3, 1),
+    border-color 0.14s ease,
+    box-shadow 0.14s ease;
+}
+
+@media (any-hover: hover) {
+  .nt-web-card:hover {
+    transform: translate3d(0, -1px, 0);
+    border-color: #6ee7b7;
+    box-shadow: 0 10px 26px -12px rgba(5, 150, 105, 0.30);
+  }
+}
+
+.nt-web-card:active {
+  transform: scale3d(0.994, 0.994, 1);
+}
+
+.nt-web-input {
+  background: rgba(255, 255, 255, 0.95);
+  border: 1.5px solid #a7dfb9;
+  color: #0f172a;
+  box-shadow: 0 1px 2px rgba(5, 150, 105, 0.06);
+}
+
+.nt-web-input:focus {
+  background: #ffffff;
+  border-color: #059669;
+  box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.24);
+}
+
+@keyframes nt-skeleton-shimmer {
+  0% {
+    background-position: -200% 0;
+  }
+  100% {
+    background-position: 200% 0;
+  }
+}
+
+.nt-skeleton {
+  background: linear-gradient(90deg, #e7f6ee 25%, #d1fae5 50%, #e7f6ee 75%);
+  background-size: 200% 100%;
+  animation: nt-skeleton-shimmer 1.25s ease-in-out infinite;
+}
+
+/* Slow, Gentle Falling Green Leaves & Pink Petals (GPU transform-only, zero blur) */
+.nt-falling-leaf {
+  position: absolute;
+  top: -28px;
+  pointer-events: none;
+  will-change: transform;
+  animation-name: nt-leaf-fall;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+}
+
+@keyframes nt-leaf-fall {
+  0% {
+    transform: translate3d(0, -5vh, 0) rotate(var(--nt-rot, 0deg));
+  }
+  25% {
+    transform: translate3d(var(--nt-sway, 24px), 26vh, 0) rotate(calc(var(--nt-rot, 0deg) + 85deg));
+  }
+  50% {
+    transform: translate3d(calc(var(--nt-sway, 24px) * -0.45), 55vh, 0) rotate(calc(var(--nt-rot, 0deg) + 175deg));
+  }
+  75% {
+    transform: translate3d(calc(var(--nt-sway, 24px) * 0.6), 82vh, 0) rotate(calc(var(--nt-rot, 0deg) + 265deg));
+  }
+  100% {
+    transform: translate3d(0, 112vh, 0) rotate(calc(var(--nt-rot, 0deg) + 360deg));
+  }
+}
+
+.gemini-dust-paused .nt-falling-leaf {
+  animation-play-state: paused;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nt-falling-leaf {
+    animation: none;
+    display: none;
+  }
+}
+
+/* YouTube-Style Double-Tap Seek Ripple + Sequential Triple-Chevron Arrow Wave */
+@keyframes yt-seek-ripple-kf {
+  0% {
+    opacity: 0;
+    transform: scale(0.86);
+  }
+  18% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  82% {
+    opacity: 0.92;
+    transform: scale(1.04);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.08);
+  }
+}
+
+.yt-seek-ripple {
+  animation: yt-seek-ripple-kf 0.68s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes yt-chevron-wave-kf {
+  0%, 100% {
+    opacity: 0.22;
+    transform: scale(0.92);
+  }
+  42% {
+    opacity: 1;
+    transform: scale(1.1);
+  }
+}
+
+.yt-chevron-wave-1 {
+  animation: yt-chevron-wave-kf 0.52s ease-in-out infinite;
+  animation-delay: 0s;
+}
+.yt-chevron-wave-2 {
+  animation: yt-chevron-wave-kf 0.52s ease-in-out infinite;
+  animation-delay: 0.13s;
+}
+.yt-chevron-wave-3 {
+  animation: yt-chevron-wave-kf 0.52s ease-in-out infinite;
+  animation-delay: 0.26s;
+}
+
+/* Dark Theme Support for Next Toppers Course Portal (Griffin OS & Sudharshan Dark) */
+.dark .nt-web-bar,
+.old-ui-active .nt-web-bar {
+  background: #0f1623;
+  border-color: #1e293b;
+  box-shadow: 0 8px 24px -8px rgba(0, 0, 0, 0.52);
+}
+
+.dark .nt-web-panel,
+.old-ui-active .nt-web-panel {
+  background: #0f1623;
+  border-color: #1e293b;
+  box-shadow: 0 6px 20px -8px rgba(0, 0, 0, 0.48);
+}
+
+.dark .nt-web-card,
+.old-ui-active .nt-web-card {
+  background: #131b2b;
+  border-color: #243247;
+  box-shadow: 0 6px 18px -6px rgba(0, 0, 0, 0.45);
+}
+
+.dark .nt-web-input,
+.old-ui-active .nt-web-input {
+  background: #0b111c;
+  border-color: #243247;
+  color: #f8fafc;
+}
+
+.dark .nt-web-input:focus,
+.old-ui-active .nt-web-input:focus {
+  background: #0f1623;
+  border-color: #10b981;
+  box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.25);
+}
+
+.dark .nt-skeleton,
+.old-ui-active .nt-skeleton {
+  background: linear-gradient(90deg, #131b2b 25%, #1d293d 50%, #131b2b 75%);
+  background-size: 200% 100%;
+}
+
+.dark .nt-falling-leaf,
+.old-ui-active .nt-falling-leaf {
+  opacity: 0.38 !important;
+}
+
+@media (any-hover: hover) {
+  .dark .nt-web-card:hover,
+  .old-ui-active .nt-web-card:hover {
+    transform: translate3d(0, -1px, 0);
+    border-color: #10b981;
+    box-shadow: 0 8px 22px -10px rgba(16, 185, 129, 0.28);
+  }
+}
+
+/* =====================================================================
+   LIQUID TOUCH & GLASS UI — 120FPS ROOT STUDY BATCH CARDS ONLY
+   ===================================================================== */
+.liquid-touch-batch-card {
+  --lt-tint: rgba(248, 251, 255, 0.9);
+  --lt-border: rgba(226, 234, 246, 0.95);
+  --lt-glow: rgba(148, 163, 184, 0.22);
+
+  position: relative;
+  background: linear-gradient(145deg, rgba(255, 255, 255, 0.95) 0%, var(--lt-tint) 100%);
+  border: 1px solid var(--lt-border);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.98),
+    0 14px 28px -18px rgba(15, 23, 42, 0.16);
+  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+  contain: layout style;
+}
+
+.liquid-touch-batch-card[data-batch-tone="pw"] {
+  --lt-tint: rgba(242, 246, 253, 0.92);
+  --lt-border: rgba(206, 214, 232, 0.95);
+  --lt-glow: rgba(71, 85, 105, 0.24);
+}
+
+.liquid-touch-batch-card[data-batch-tone="mps"] {
+  --lt-tint: rgba(234, 246, 255, 0.92);
+  --lt-border: rgba(186, 222, 252, 0.95);
+  --lt-glow: rgba(14, 165, 233, 0.24);
+}
+
+html[data-ui-mode="old"] .liquid-touch-batch-card,
+.dark .liquid-touch-batch-card,
+.dark-mode .liquid-touch-batch-card {
+  background: linear-gradient(145deg, rgba(22, 31, 48, 0.92) 0%, rgba(13, 18, 30, 0.90) 100%);
+  border-color: rgba(148, 163, 184, 0.20);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.08),
+    0 16px 32px -18px rgba(0, 0, 0, 0.65);
+}
+
+html[data-ui-mode="old"] .liquid-touch-batch-card[data-batch-tone="pw"],
+.dark .liquid-touch-batch-card[data-batch-tone="pw"] {
+  background: linear-gradient(145deg, rgba(23, 30, 44, 0.92) 0%, rgba(13, 18, 28, 0.92) 100%);
+  border-color: rgba(148, 163, 184, 0.24);
+}
+
+html[data-ui-mode="old"] .liquid-touch-batch-card[data-batch-tone="mps"],
+.dark .liquid-touch-batch-card[data-batch-tone="mps"] {
+  background: linear-gradient(145deg, rgba(16, 32, 48, 0.90) 0%, rgba(11, 18, 30, 0.92) 100%);
+  border-color: rgba(56, 189, 248, 0.26);
+}
+
+.liquid-touch-batch-card:active {
+  transform: scale3d(0.97, 0.97, 1);
+}
+
+.liquid-touch-ripple {
+  position: absolute;
+  width: 24px;
+  height: 24px;
+  margin-left: -12px;
+  margin-top: -12px;
+  border-radius: 9999px;
+  pointer-events: none;
+  background: radial-gradient(
+    circle,
+    rgba(255, 255, 255, 0.62) 0%,
+    var(--lt-glow) 48%,
+    transparent 72%
+  );
+  transform: scale3d(0.4, 0.4, 1);
+  opacity: 0.85;
+  animation: liquidTouchRipple 0.56s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes liquidTouchRipple {
+  0% {
+    transform: scale3d(0.4, 0.4, 1);
+    opacity: 0.82;
+  }
+  100% {
+    transform: scale3d(14, 14, 1);
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .liquid-touch-batch-card {
+    transform: none !important;
+  }
+  .liquid-touch-ripple {
+    display: none;
+  }
+}
+
+/* =====================================================================
+   SELECTIVE 3D DEPTH — GATED BY DEVICE-ADAPTIVE ENGINE (data-3d-effects)
+   ===================================================================== */
+.hero-3d-stage {
+  perspective: 1100px;
+}
+
+.hero-3d-card {
+  --hero-rx: 0deg;
+  --hero-ry: 0deg;
+  transform: translateZ(0);
+  transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+html[data-3d-effects="on"] .hero-3d-card {
+  transform: rotateX(var(--hero-rx)) rotateY(var(--hero-ry));
+  transform-style: preserve-3d;
+}
+
+html[data-3d-effects="on"] .hero-3d-depth {
+  transform: translateZ(20px);
+}
+
+html[data-3d-effects="on"] .hero-3d-depth-sm {
+  transform: translateZ(12px);
+}
+
+/* =====================================================================
+   FROSTED LIQUID-GLASS INTRO ANIMATIONS (Welcome & Mode Switch Overlays)
+   Pure GPU compositor (transform + opacity) animations with crisp blur
+   strictly scoped to the single centered modal card & fullscreen backdrop.
+   ===================================================================== */
+@keyframes saproIntroAuroraA {
+  0%, 100% {
+    transform: translate3d(-4%, -3%, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(5%, 4%, 0) scale(1.08);
+  }
+}
+
+@keyframes saproIntroAuroraB {
+  0%, 100% {
+    transform: translate3d(4%, 3%, 0) scale(1.04);
+  }
+  50% {
+    transform: translate3d(-5%, -4%, 0) scale(0.96);
+  }
+}
+
+@keyframes saproIntroHaloPulse {
+  0%, 100% {
+    transform: scale(0.92);
+    opacity: 0.55;
+  }
+  50% {
+    transform: scale(1.14);
+    opacity: 0.92;
+  }
+}
+
+@keyframes saproIntroRingExpand {
+  0% {
+    transform: scale(0.76);
+    opacity: 0.72;
+  }
+  100% {
+    transform: scale(1.58);
+    opacity: 0;
+  }
+}
+
+@keyframes saproIntroSheenSweep {
+  0% {
+    transform: translate3d(-135%, 0, 0) skewX(-20deg);
+    opacity: 0;
+  }
+  18% {
+    opacity: 0.65;
+  }
+  52% {
+    transform: translate3d(210%, 0, 0) skewX(-20deg);
+    opacity: 0;
+  }
+  100% {
+    transform: translate3d(210%, 0, 0) skewX(-20deg);
+    opacity: 0;
+  }
+}
+
+@keyframes saproIntroBtnSheen {
+  0% {
+    transform: translate3d(-140%, 0, 0) skewX(-18deg);
+  }
+  42%, 100% {
+    transform: translate3d(260%, 0, 0) skewX(-18deg);
+  }
+}
+
+.sapro-intro-backdrop {
+  -webkit-backdrop-filter: blur(12px) saturate(135%);
+  backdrop-filter: blur(12px) saturate(135%);
+}
+
+.sapro-intro-glass {
+  -webkit-backdrop-filter: blur(12px) saturate(135%);
+  backdrop-filter: blur(12px) saturate(135%);
+  isolation: isolate;
+}
+
+.sapro-intro-aurora-a {
+  animation: saproIntroAuroraA 9s ease-in-out infinite;
+  will-change: transform;
+}
+
+.sapro-intro-aurora-b {
+  animation: saproIntroAuroraB 11s ease-in-out infinite;
+  will-change: transform;
+}
+
+.sapro-intro-halo {
+  animation: saproIntroHaloPulse 3.2s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+.sapro-intro-ring {
+  animation: saproIntroRingExpand 1.35s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  will-change: transform, opacity;
+}
+
+.sapro-intro-ring-delayed {
+  animation: saproIntroRingExpand 1.55s cubic-bezier(0.16, 1, 0.3, 1) 0.22s forwards;
+  will-change: transform, opacity;
+}
+
+.sapro-intro-sheen::after {
+  content: '';
+  position: absolute;
+  inset: -10% auto -10% 0;
+  width: 44%;
+  pointer-events: none;
+  background: linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0) 0%,
+    rgba(255, 255, 255, 0.42) 50%,
+    rgba(255, 255, 255, 0) 100%
+  );
+  animation: saproIntroSheenSweep 4.2s cubic-bezier(0.22, 1, 0.36, 1) 0.3s infinite;
+  will-change: transform, opacity;
+}
+
+.sapro-intro-sheen-dark::after {
+  background: linear-gradient(
+    90deg,
+    rgba(56, 189, 248, 0) 0%,
+    rgba(56, 189, 248, 0.22) 50%,
+    rgba(56, 189, 248, 0) 100%
+  );
+}
+
+.sapro-intro-btn-sheen {
+  position: relative;
+  overflow: hidden;
+}
+
+.sapro-intro-btn-sheen::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 38%;
+  pointer-events: none;
+  background: linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0) 0%,
+    rgba(255, 255, 255, 0.36) 50%,
+    rgba(255, 255, 255, 0) 100%
+  );
+  animation: saproIntroBtnSheen 3.2s cubic-bezier(0.22, 1, 0.36, 1) 0.65s infinite;
+  will-change: transform;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sapro-intro-aurora-a,
+  .sapro-intro-aurora-b,
+  .sapro-intro-halo,
+  .sapro-intro-ring,
+  .sapro-intro-ring-delayed {
+    animation: none !important;
+  }
+
+  .sapro-intro-sheen::after,
+  .sapro-intro-btn-sheen::after {
+    animation: none !important;
+    display: none !important;
+    content: none !important;
+    opacity: 0 !important;
+  }
+}
+
+html[data-3d-effects="off"] .liquid-touch-batch-card {
+  transform: none !important;
+}
+
+html[data-3d-effects="on"] .ui-choice-3d-card {
+  transform-style: preserve-3d;
+}
+
+@keyframes saproBootGlowBreath {
+  0%, 100% { transform: scale(0.95); opacity: 0.55; }
+  50% { transform: scale(1.06); opacity: 0.9; }
+}
+
+.sapro-boot-glow {
+  animation: saproBootGlowBreath 3.6s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sapro-boot-glow {
+    animation: none !important;
+  }
+}
+
+@media (any-hover: hover) {
+  html[data-3d-effects="on"] .nt-3d-card {
+    transform-origin: center bottom;
+  }
+  html[data-3d-effects="on"] .nt-3d-card:hover {
+    transform: perspective(1000px) rotateX(1.4deg) translate3d(0, -4px, 0);
+  }
+}
+
+.nt-folder-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: stretch;
+  gap: 0.75rem;
+  width: 100%;
+}
+
+@media (min-width: 640px) {
+  .nt-folder-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 1rem;
+  }
+}
+
+@media (min-width: 1024px) {
+  .nt-folder-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 1.125rem;
+  }
+}
+
+.nt-folder-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  min-width: 0;
+  background: rgba(255, 255, 255, 0.92);
+  border: 1px solid #e2e8f0;
+  border-radius: 16px;
+  box-shadow: 0 4px 12px -4px rgba(15, 23, 42, 0.06);
+  overflow: hidden;
+  transition:
+    translate 0.18s cubic-bezier(0.16, 1, 0.3, 1),
+    scale 0.18s cubic-bezier(0.16, 1, 0.3, 1),
+    border-color 0.18s ease,
+    box-shadow 0.18s ease;
+}
+
+@media (min-width: 640px) {
+  .nt-folder-card {
+    border-radius: 18px;
+  }
+}
+
+@media (any-hover: hover) {
+  .nt-folder-card:hover {
+    translate: 0 -2px;
+  }
+}
+
+.dark .nt-folder-card,
+.old-ui-active .nt-folder-card {
+  background: #131B2B;
+  border-color: #1E293B;
+  box-shadow: 0 6px 18px -6px rgba(0, 0, 0, 0.48);
+}
+
+@media (any-hover: hover) {
+  .dark .nt-folder-card:hover,
+  .old-ui-active .nt-folder-card:hover {
+    translate: 0 -2px;
+  }
+}
+
+.nt-folder-card:active {
+  translate: 0 0;
+  scale: 0.988;
+}
+
+/* =====================================================================
+   HARD & CRISP OPTICAL BLUR VIEW TRANSITIONS (Home, Batches, Sections)
+   Uses animation-fill-mode: backwards so filter/transform clear cleanly
+   once focus snaps in — never breaking position: fixed descendants.
+   ===================================================================== */
+@keyframes saproCrispBlurFocusIn {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 10px, 0) scale3d(0.985, 0.985, 1);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale3d(1, 1, 1);
+  }
+}
+
+@keyframes saproHomeEnterBlurFocus {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 12px, 0) scale3d(0.98, 0.98, 1);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale3d(1, 1, 1);
+  }
+}
+
+@keyframes saproBlurVeilCrisp {
+  0% { opacity: 0; }
+  100% { opacity: 0; }
+}
+
+@keyframes saproBlurVeilHard {
+  0% { opacity: 0; }
+  100% { opacity: 0; }
+}
+
+@keyframes saproBlurVeilHome {
+  0% { opacity: 0; }
+  100% { opacity: 0; }
+}
+
+.sapro-crisp-blur-in {
+  animation: saproCrispBlurFocusIn 180ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
+}
+
+.sapro-home-enter-blur {
+  animation: saproHomeEnterBlurFocus 220ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
+}
+
+.sapro-blur-veil {
+  display: none !important;
+  pointer-events: none;
+}
+
+.sapro-blur-veil--crisp,
+.sapro-blur-veil--hard,
+.sapro-blur-veil--home,
+.sapro-blur-veil--micro {
+  display: none !important;
+}
+
+@keyframes saproBlurVeilMicro {
+  0% { opacity: 0; }
+  100% { opacity: 0; }
+}
+
+@keyframes saproSubtabCrispBlurIn {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 6px, 0) scale3d(0.99, 0.99, 1);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale3d(1, 1, 1);
+  }
+}
+
+@keyframes saproModalCrispBlurIn {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 10px, 0) scale3d(0.968, 0.968, 1);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale3d(1, 1, 1);
+  }
+}
+
+.sapro-subtab-blur-in {
+  animation: saproSubtabCrispBlurIn 160ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
+}
+
+.sapro-modal-blur-enter {
+  animation: saproModalCrispBlurIn 190ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
+}
+
+.sapro-modal-backdrop-blur {
+  -webkit-backdrop-filter: blur(10px) saturate(125%);
+  backdrop-filter: blur(10px) saturate(125%);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sapro-crisp-blur-in,
+  .sapro-home-enter-blur,
+  .sapro-subtab-blur-in,
+  .sapro-modal-blur-enter,
+  [data-modal-root="true"] [data-modal-card="true"] {
+    animation: none !important;
+    will-change: auto;
+  }
+  .sapro-blur-veil {
+    display: none !important;
+  }
+}
+
+/* =====================================================================
+   COMPOSITOR ACCELERATION HELPERS (Scoped to explicit containers only)
+   ===================================================================== */
+.buttery-smooth-120fps,
+.liquid-acrylic-card,
+.liquid-acrylic-bar,
+.liquid-acrylic-dock,
+.coloros-folder-card,
+.coloros17-note-card,
+.varom-os-note-card {
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+/* Ultra-fluid spring cubic-bezier — compositor-only properties for locked 60-120fps */
+.transition-buttery-fast {
+  transition-property: transform, opacity, background-color, border-color, color;
+  transition-duration: 130ms;
+  transition-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.transition-buttery-smooth {
+  transition-property: transform, opacity, background-color, border-color, color;
+  transition-duration: 190ms;
+  transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Silky interactive click press state */
+.buttery-click-press:active {
+  transform: translate3d(0, 1px, 0) scale3d(0.982, 0.982, 1) !important;
+  transition-duration: 75ms !important;
+}
+
+/* Hardware accelerated smooth scrolling across all containers */
+.smooth-scroll-container {
+  scroll-behavior: smooth;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+}
+
+
+
+
+
+

@@ -1,0 +1,85 @@
+[build]
+  publish = "dist"
+  command = "npm run build"
+  edge_functions = "netlify/edge-functions"
+
+[[edge_functions]]
+  path = "/api/drive/resolve"
+  function = "drive-resolve"
+
+[[edge_functions]]
+  path = "/api/drive/stream"
+  function = "drive-stream"
+
+[[edge_functions]]
+  path = "/api/drive/ts-seek"
+  function = "drive-ts-seek"
+
+[[edge_functions]]
+  path = "/api/pdf/stream"
+  function = "pdf-stream"
+
+[[edge_functions]]
+  path = "/api/pdf/meta"
+  function = "pdf-meta"
+
+[[edge_functions]]
+  path = "/api/ai/live-voices"
+  function = "ai-live-voices"
+
+[[edge_functions]]
+  path = "/api/ai/live-voice/status"
+  function = "ai-live-voice-status"
+
+[[edge_functions]]
+  path = "/api/ai/live-voice/turn"
+  function = "ai-live-voice-turn"
+
+[[edge_functions]]
+  path = "/api/ai/live-voice/token"
+  function = "ai-live-voice-token"
+
+[[edge_functions]]
+  path = "/api/ai/admin-voice-select"
+  function = "ai-admin-voice-select"
+
+[[edge_functions]]
+  path = "/api/ai/parse-notepad"
+  function = "ai-parse-notepad"
+
+[[edge_functions]]
+  path = "/api/ai/student-chat"
+  function = "ai-student-chat"
+
+[[edge_functions]]
+  path = "/api/ai/yuki-transcribe"
+  function = "ai-yuki-transcribe"
+
+[[edge_functions]]
+  path = "/api/ai/yuki-tts"
+  function = "ai-yuki-tts"
+
+[[edge_functions]]
+  path = "/api/ai/yuki-generate-image"
+  function = "ai-yuki-generate-image"
+
+[[edge_functions]]
+  path = "/api/ai/manager-status"
+  function = "ai-manager-status"
+
+[[redirects]]
+  from = "/__/auth/*"
+  to = "https://jovial-archive-442604-g0.firebaseapp.com/__/auth/:splat"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/__/firebase/*"
+  to = "https://jovial-archive-442604-g0.firebaseapp.com/__/firebase/:splat"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200

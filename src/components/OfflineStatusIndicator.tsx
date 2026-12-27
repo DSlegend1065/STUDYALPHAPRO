@@ -1,0 +1,89 @@
+import React, { useState, useEffect, useRef } from 'react';
+import { WifiOff, Wifi } from 'lucide-react';
+
+export const OfflineStatusIndicator: React.FC = () => {
+  const [isOffline, setIsOffline] = useState<boolean>(() => {
+    return typeof navigator !== 'undefined' ? !navigator.onLine : false;
+  });
+  const [showReconnected, setShowReconnected] = useState<boolean>(false);
+  const reconnectTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    const handleOnline = () => {
+      setIsOffline(false);
+      setShowReconnected(true);
+      if (reconnectTimerRef.current !== null) {
+        window.clearTimeout(reconnectTimerRef.current);
+      }
+      reconnectTimerRef.current = window.setTimeout(() => {
+        setShowReconnected(false);
+        reconnectTimerRef.current = null;
+      }, 2800);
+    };
+
+    const handleOffline = () => {
+      if (reconnectTimerRef.current !== null) {
+        window.clearTimeout(reconnectTimerRef.current);
+        reconnectTimerRef.current = null;
+      }
+      setShowReconnected(false);
+      setIsOffline(true);
+    };
+
+    window.addEventListener('online', handleOnline);
+    window.addEventListener('offline', handleOffline);
+
+    return () => {
+      if (reconnectTimerRef.current !== null) {
+        window.clearTimeout(reconnectTimerRef.current);
+      }
+      window.removeEventListener('online', handleOnline);
+      window.removeEventListener('offline', handleOffline);
+    };
+  }, []);
+
+  if (!isOffline && !showReconnected) {
+    return null;
+  }
+
+  return (
+    <div
+      style={{
+        top: 'calc(env(safe-area-inset-top, 0px) + 0.85rem)'
+      }}
+      className="fixed left-1/2 -translate-x-1/2 z-[2147483635] w-[calc(100%-1.5rem)] max-w-xs pointer-events-none transition-[opacity,transform] duration-200 ease-out animate-fadeIn"
+      role="status"
+      aria-live="polite"
+    >
+      {isOffline ? (
+        <div className="solid-liquid-glass-surface flex items-center gap-3 px-3.5 py-2.5 rounded-2xl select-none !border-amber-400/55 text-slate-900 dark:text-slate-100">
+          <div className="w-8 h-8 rounded-xl bg-amber-500/15 border border-amber-500/30 text-amber-500 flex items-center justify-center shrink-0">
+            <WifiOff className="w-4 h-4" />
+          </div>
+          <div className="min-w-0">
+            <div className="text-[11px] font-extrabold uppercase tracking-wider text-amber-600 dark:text-amber-400 leading-none">
+              Offline Mode
+            </div>
+            <div className="text-xs font-medium mt-0.5 truncate text-slate-600 dark:text-slate-300">
+              Using saved offline library
+            </div>
+          </div>
+        </div>
+      ) : showReconnected ? (
+        <div className="solid-liquid-glass-surface flex items-center gap-3 px-3.5 py-2.5 rounded-2xl select-none !border-emerald-400/55 text-slate-900 dark:text-slate-100">
+          <div className="w-8 h-8 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-500 flex items-center justify-center shrink-0">
+            <Wifi className="w-4 h-4" />
+          </div>
+          <div className="min-w-0">
+            <div className="text-[11px] font-extrabold uppercase tracking-wider text-emerald-600 dark:text-emerald-400 leading-none">
+              Back Online
+            </div>
+            <div className="text-xs font-medium mt-0.5 truncate text-slate-600 dark:text-slate-300">
+              Cloud library synced
+            </div>
+          </div>
+        </div>
+      ) : null}
+    </div>
+  );
+};

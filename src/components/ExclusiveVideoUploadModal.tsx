@@ -1,0 +1,595 @@
+import React, { useState, useRef, useEffect } from 'react';
+import { createPortal } from 'react-dom';
+import {
+  UploadCloud,
+  FileText,
+  Sparkles,
+  X,
+  CheckCircle2,
+  Link2,
+  FileCheck
+} from 'lucide-react';
+import { useStudy } from '../context/StudyContext';
+import {
+  getGoogleDriveThumbnail,
+  extractGoogleDriveId,
+  sanitizeInputUrl,
+  resolveMediaUrl,
+  isWebLinkResource,
+  isDirectVideoFileUrl,
+  isDirectImageFileUrl,
+  extractYouTubeId
+} from '../utils/driveUtils';
+import {
+  uploadFileToCloudFirestore,
+  compressImageFileToDataUrl,
+  formatFileBytes
+} from '../utils/cloudFileStorage';
+import { playSound, triggerHaptic } from '../utils/soundAndHaptics';
+import {
+  probeFileVideoDuration,
+  detectVideoDuration,
+  formatVideoDuration
+} from '../utils/videoDurationService';
+import { useModalScrollLock } from '../utils/useModalScrollLock';
+import { findDuplicateMatch } from '../utils/materialDedupe';
+
+import { LanguageCourseTrackId, LanguageCourseTrackMeta } from '../utils/scienceConsolidation';
+
+interface ExclusiveVideoUploadModalProps {
+  isOpen: boolean;
+  onClose: () => void;
+  currentSubFolderId?: string | null;
+  targetSubjectId?: string;
+  targetSubjectTitle?: string;
+  targetCourseTrackId?: LanguageCourseTrackId | null;
+  courseTrackOptions?: LanguageCourseTrackMeta[];
+  availableSubFolders?: Array<{ id: string; title: string }>;
+}
+
+export const ExclusiveVideoUploadModal: React.FC<ExclusiveVideoUploadModalProps> = ({
+  isOpen,
+  onClose,
+  currentSubFolderId,
+  targetSubjectId,
+  targetSubjectTitle,
+  targetCourseTrackId,
+  courseTrackOptions = [],
+  availableSubFolders
+}) => {
+  const {
+    studyMaterials,
+    createStudyMaterial,
+    showToast,
+    soundEnabled,
+    hapticsEnabled
+  } = useStudy();
+  const effectiveSubjectId = targetSubjectId || 'math';
+
+  const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [resourceUrlInput, setResourceUrlInput] = useState<string>('');
+  const [uploadMode, setUploadMode] = useState<'file' | 'link'>('link');
+
+  const [title, setTitle] = useState<string>('');
+  const [courseTrackId, setCourseTrackId] = useState<LanguageCourseTrackId | ''>(
+    targetCourseTrackId || courseTrackOptions[0]?.id || ''
+  );
+  const [subFolderId, setSubFolderId] = useState<string>(
+    currentSubFolderId || 'notes'
+  );
+  const [customSize, setCustomSize] = useState<string>('');
+
+  const [recognizedThumbnail, setRecognizedThumbnail] = useState<string>('');
+  const [isRecognizing, setIsRecognizing] = useState<boolean>(false);
+  const [recognitionStatus, setRecognitionStatus] = useState<string>('');
+  const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
+  const [uploadProgressPct, setUploadProgressPct] = useState<number>(0);
+  const [uploadStatusText, setUploadStatusText] = useState<string>('');
+
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const wasOpenRef = useRef<boolean>(false);
+  const lastDurationProbeUrlRef = useRef<string>('');
+
+  useModalScrollLock(isOpen);
+
+  // Reset form fields ONLY when the modal transitions from closed -> open (never mid-submit)
+  useEffect(() => {
+    if (isOpen && !wasOpenRef.current) {
+      setSelectedFile(null);
+      setResourceUrlInput('');
+      setTitle('');
+      setCustomSize('');
+      setRecognizedThumbnail('');
+      setRecognitionStatus('');
+      setIsRecognizing(false);
+      setUploadProgressPct(0);
+      setUploadStatusText('');
+      setCourseTrackId(targetCourseTrackId || courseTrackOptions[0]?.id || '');
+      setSubFolderId(currentSubFolderId || 'notes');
+    }
+    wasOpenRef.current = isOpen;
+  }, [isOpen, currentSubFolderId, targetCourseTrackId, courseTrackOptions]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !isSubmitting) {
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isOpen, isSubmitting, onClose]);
+
+  if (!isOpen) return null;
+
+  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    const isImage = file.type.startsWith('image/');
+    const isVideo = file.type.startsWith('video/') || /\.(mp4|webm|mov|mkv|m4v)$/i.test(file.name);
+    const isPdf = file.type === 'application/pdf' || /\.pdf$/i.test(file.name);
+
+    if (!isPdf && !isImage && !isVideo) {
+      showToast('Please select a valid Video (.mp4, .webm), PDF (.pdf), or Photo (.jpg, .png) file', 'error');
+      return;
+    }
+
+    setSelectedFile(file);
+    setCustomSize(formatFileBytes(file.size));
+
+    if (!title.trim()) {
+      const cleanName = file.name
+        .replace(/\.[^/.]+$/, '')
+        .replace(/[-_]/g, ' ')
+        .replace(/\b\w/g, (c) => c.toUpperCase());
+      setTitle(cleanName);
+    }
+
+    if (isImage) {
+      setSubFolderId('photos');
+      setIsRecognizing(true);
+      setRecognitionStatus('Optimizing photo preview...');
+      try {
+        const thumbDataUrl = await compressImageFileToDataUrl(file, 480, 0.75);
+        setRecognizedThumbnail(thumbDataUrl);
+        setRecognitionStatus('Photo ready for live cloud sync.');
+      } catch {
+        setRecognitionStatus('Photo selected.');
+      } finally {
+        setIsRecognizing(false);
+      }
+      return;
+    }
+
+    if (isVideo) {
+      setSubFolderId('lecture');
+      void probeFileVideoDuration(file).then((durSec) => {
+        if (durSec !== null && durSec > 0.5) {
+          setCustomSize(formatVideoDuration(durSec));
+        }
+      });
+      setRecognitionStatus('Video ready for direct HTML5 playback & live cloud sync.');
+      return;
+    }
+
+    setRecognitionStatus('PDF document ready for live cloud sync.');
+  };
+
+  const handleUrlInputChange = (url: string) => {
+    setResourceUrlInput(url);
+    const sanitized = sanitizeInputUrl(url);
+    const trimmed = sanitized || url.trim();
+    const driveId = extractGoogleDriveId(trimmed);
+    const driveThumb = getGoogleDriveThumbnail(trimmed, 'w800');
+    if (driveId && driveThumb) {
+      setRecognizedThumbnail(driveThumb);
+      setRecognitionStatus('Preview thumbnail ready.');
+      playSound('pop', soundEnabled);
+    } else if (sanitized) {
+      const resolved = resolveMediaUrl(sanitized);
+      if (resolved.providerLabel && resolved.type !== 'external') {
+        setRecognitionStatus(`Detected ${resolved.providerLabel} link.`);
+      } else if (resolved.type === 'external') {
+        setRecognitionStatus('Link ready to add.');
+      } else {
+        setRecognitionStatus('');
+      }
+    } else {
+      setRecognitionStatus('');
+    }
+
+    if (
+      subFolderId === 'lecture' &&
+      trimmed &&
+      /^https?:\/\//i.test(trimmed) &&
+      trimmed !== lastDurationProbeUrlRef.current
+    ) {
+      lastDurationProbeUrlRef.current = trimmed;
+      void detectVideoDuration(trimmed, { priority: true }).then((durSec) => {
+        if (durSec !== null && durSec > 0.5 && lastDurationProbeUrlRef.current === trimmed) {
+          setCustomSize((prev) => (prev.trim() ? prev : formatVideoDuration(durSec)));
+        }
+      });
+    }
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!title.trim()) {
+      showToast('Please enter a title', 'error');
+      return;
+    }
+
+    if (uploadMode === 'file' && !selectedFile) {
+      showToast('Please select a video, PDF, or photo file from your device', 'error');
+      return;
+    }
+
+    if (uploadMode === 'link') {
+      const sanitizedUrl = sanitizeInputUrl(resourceUrlInput);
+      if (!sanitizedUrl) {
+        showToast('Please enter a valid Quiz, Web, Video, Drive, PDF, or Image link', 'error');
+        return;
+      }
+    }
+
+    setIsSubmitting(true);
+    setUploadProgressPct(5);
+    setUploadStatusText('Preparing live cloud sync...');
+    playSound('click', soundEnabled);
+
+    try {
+      let finalDriveUrl = sanitizeInputUrl(resourceUrlInput) || resourceUrlInput.trim();
+      let finalSubFolder = subFolderId;
+      let finalSize = customSize.trim();
+      const resolvedLink = uploadMode === 'link' ? resolveMediaUrl(finalDriveUrl) : null;
+      const isLinkPhoto =
+        uploadMode === 'link' &&
+        (finalSubFolder === 'photos' || isDirectImageFileUrl(finalDriveUrl));
+      const isLinkVideo =
+        uploadMode === 'link' &&
+        !isLinkPhoto &&
+        (Boolean(extractYouTubeId(finalDriveUrl)) ||
+          isDirectVideoFileUrl(finalDriveUrl) ||
+          resolvedLink?.type === 'hls' ||
+          resolvedLink?.type === 'video' ||
+          (finalSubFolder === 'lecture' &&
+            resolvedLink?.type !== 'document' &&
+            !isWebLinkResource(finalDriveUrl)));
+      const isLinkWeb =
+        uploadMode === 'link' &&
+        !isLinkPhoto &&
+        !isLinkVideo &&
+        isWebLinkResource(finalDriveUrl);
+
+      let detectedType: 'video' | 'photo' | 'pdf' | 'link' = isLinkPhoto
+        ? 'photo'
+        : isLinkVideo
+        ? 'video'
+        : isLinkWeb || finalSubFolder === 'online_mcq'
+        ? 'link'
+        : 'pdf';
+
+      if (uploadMode === 'file' && selectedFile) {
+        const uploaded = await uploadFileToCloudFirestore(selectedFile, (pct, msg) => {
+          setUploadProgressPct(pct);
+          setUploadStatusText(msg);
+        });
+        finalDriveUrl = uploaded.cloudUrl;
+        if (!finalSize) finalSize = uploaded.sizeFormatted;
+        detectedType = uploaded.fileType;
+        if (uploaded.fileType === 'photo') {
+          finalSubFolder = 'photos';
+        } else if (uploaded.fileType === 'video') {
+          finalSubFolder = 'lecture';
+        }
+      }
+
+      const sizeString =
+        finalSize ||
+        (detectedType === 'video' && resolvedLink?.type === 'youtube' ? 'YouTube Video' : undefined);
+
+      const dup = findDuplicateMatch(
+        {
+          title: title.trim(),
+          subjectId: effectiveSubjectId,
+          categoryFolderId: courseTrackId || undefined,
+          subFolderId: finalSubFolder,
+          driveUrl: finalDriveUrl
+        },
+        studyMaterials
+      );
+      if (dup.isDuplicate) {
+        showToast(
+          `Duplicate blocked: "${dup.matchedItem?.title || title.trim()}" already exists in this folder.`,
+          'error'
+        );
+        return;
+      }
+
+      setUploadStatusText('Syncing live to all devices...');
+      await createStudyMaterial({
+        title: title.trim(),
+        subjectId: effectiveSubjectId,
+        categoryFolderId: courseTrackId || undefined,
+        subFolderId: finalSubFolder,
+        driveUrl: finalDriveUrl,
+        thumbnailUrl: recognizedThumbnail || undefined,
+        type: detectedType,
+        chapter: '',
+        size: sizeString,
+        description: ''
+      });
+
+      showToast(`Uploaded "${title}" live to all devices!`, 'success');
+      playSound('success', soundEnabled);
+      triggerHaptic('success', hapticsEnabled);
+      onClose();
+    } catch (err: any) {
+      console.error('Error saving upload:', err);
+      showToast(err?.message || 'Failed to upload. Please retry.', 'error');
+    } finally {
+      setIsSubmitting(false);
+      setUploadProgressPct(0);
+      setUploadStatusText('');
+    }
+  };
+
+  const modalContent = (
+    <div
+      data-modal="true"
+      data-modal-root="true"
+      data-glass-dialog="true"
+      onClick={(e) => {
+        if (e.target === e.currentTarget && !isSubmitting) onClose();
+      }}
+      className="fixed inset-0 z-[2147483647] flex items-center justify-center p-3 sm:p-5 select-none overflow-hidden overscroll-none"
+    >
+      <div
+        aria-hidden="true"
+        className="fixed inset-0 pointer-events-none animate-backdropFade"
+        style={{
+          backgroundColor: 'rgba(6, 13, 28, 0.72)',
+          WebkitBackdropFilter: 'blur(10px) saturate(135%)',
+          backdropFilter: 'blur(10px) saturate(135%)'
+        }}
+      />
+      <div
+        data-modal-card="true"
+        className="relative z-10 w-full max-w-2xl rounded-3xl text-slate-100 overflow-hidden flex flex-col my-auto max-h-[92dvh] border border-sky-400/45 bg-[#081226] shadow-[0_25px_70px_rgba(0,0,0,0.85),0_0_32px_rgba(14,165,233,0.22)]"
+      >
+        <div className="relative z-10 px-6 py-5 border-b border-sky-500/30 bg-[#0c1a36] flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-2xl border bg-sky-500/20 border-sky-400/40 text-sky-400 flex items-center justify-center">
+              <Sparkles className="w-5 h-5" />
+            </div>
+            <div>
+              <div className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full border bg-sky-950/70 border-sky-500/40 text-sky-300 text-[10px] font-black uppercase tracking-wider">
+                <span>{targetSubjectTitle || 'Aarambh Batch'} • Cloud Library</span>
+              </div>
+              <h2 className="text-lg sm:text-xl font-black text-white tracking-tight mt-0.5">
+                Add Study Material (PDF / Photo / Link)
+              </h2>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={onClose}
+            disabled={isSubmitting}
+            className="w-8 h-8 rounded-full bg-white/5 hover:bg-white/15 flex items-center justify-center text-slate-400 hover:text-white transition cursor-pointer"
+            title="Close"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+
+        <form onSubmit={handleSubmit} className="p-5 sm:p-6 space-y-5 overflow-y-auto relative z-10">
+          <div className="flex rounded-xl bg-slate-950/70 p-1 border border-sky-500/30">
+            <button
+              type="button"
+              onClick={() => setUploadMode('file')}
+              className={`flex-1 py-2 rounded-lg text-xs font-bold transition flex items-center justify-center gap-2 cursor-pointer ${
+                uploadMode === 'file'
+                  ? 'bg-gradient-to-r from-sky-600 to-cyan-600 text-white shadow-md'
+                  : 'text-slate-400 hover:text-white'
+              }`}
+            >
+              <FileText className="w-4 h-4" />
+              <span>Upload PDF / Photo from Device</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setUploadMode('link')}
+              className={`flex-1 py-2 rounded-lg text-xs font-bold transition flex items-center justify-center gap-2 cursor-pointer ${
+                uploadMode === 'link'
+                  ? 'bg-gradient-to-r from-sky-600 to-cyan-600 text-white shadow-md'
+                  : 'text-slate-400 hover:text-white'
+              }`}
+            >
+              <Link2 className="w-4 h-4" />
+              <span>Resource Link</span>
+            </button>
+          </div>
+
+          {uploadMode === 'file' ? (
+            <div className="space-y-3">
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="video/*,application/pdf,image/*,.mp4,.webm,.mov,.pdf,.jpg,.jpeg,.png"
+                onChange={handleFileChange}
+                className="hidden"
+              />
+              <div
+                onClick={() => !isSubmitting && fileInputRef.current?.click()}
+                className="border-2 border-dashed rounded-2xl p-5 sm:p-6 text-center cursor-pointer bg-slate-950/50 transition group border-sky-500/40 hover:border-sky-400 hover:bg-sky-950/20"
+              >
+                <div className="mx-auto w-12 h-12 rounded-2xl border flex items-center justify-center group-hover:scale-105 transition-transform mb-3 bg-sky-500/15 border-sky-500/30 text-sky-400">
+                  <UploadCloud className="w-6 h-6" />
+                </div>
+                <div className="text-sm font-bold text-white">
+                  {selectedFile ? selectedFile.name : 'Click to select Video, PDF, or Photo from Device'}
+                </div>
+                <p className="text-xs mt-1 text-sky-200/65">
+                  MP4, WebM, PDF, JPG, PNG • Uploads to App Cloud &amp; syncs live across devices
+                </p>
+                {selectedFile && (
+                  <div className="mt-2 inline-flex items-center gap-2 text-xs font-mono text-emerald-400 bg-emerald-950/40 border border-emerald-500/30 px-3 py-1 rounded-full">
+                    <CheckCircle2 className="w-3.5 h-3.5" />
+                    <span>Ready: {formatFileBytes(selectedFile.size)}</span>
+                  </div>
+                )}
+              </div>
+            </div>
+          ) : (
+            <div className="space-y-3">
+              <div className="space-y-1.5">
+                <label className="text-xs font-black text-slate-300 uppercase tracking-wider">
+                  Resource URL (Quiz, Form, Web Link, Drive, Video, PDF, or Image)
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={resourceUrlInput}
+                  onChange={(e) => handleUrlInputChange(e.target.value)}
+                  placeholder="Paste any link: Google Forms, Quizizz, Kahoot, Wordwall, Drive, YouTube, PDF, or embed code"
+                  className="w-full rounded-xl border bg-slate-950/80 px-4 py-3 text-xs sm:text-sm text-white placeholder-slate-500 focus:outline-none font-mono border-sky-500/35 focus:border-sky-400"
+                />
+              </div>
+            </div>
+          )}
+
+          {(recognizedThumbnail || isRecognizing) && (
+            <div className="rounded-2xl border p-4 space-y-3 border-sky-500/40 bg-gradient-to-br from-[#0b1b36] to-[#061124]">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-black uppercase tracking-wider text-sky-300">
+                  Cover Preview
+                </span>
+                {recognitionStatus && (
+                  <span className="text-[11px] font-mono text-slate-300">{recognitionStatus}</span>
+                )}
+              </div>
+              {recognizedThumbnail && (
+                <div className="relative aspect-video w-full rounded-xl overflow-hidden bg-slate-950 border border-white/10">
+                  <img
+                    src={recognizedThumbnail}
+                    alt="Preview"
+                    className="w-full h-full object-cover"
+                  />
+                </div>
+              )}
+            </div>
+          )}
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="space-y-1.5">
+              <label className="text-xs font-bold text-slate-300 uppercase tracking-wide">
+                Resource Title
+              </label>
+              <input
+                type="text"
+                required
+                value={title}
+                onChange={(e) => setTitle(e.target.value)}
+                placeholder="e.g. Chemical Reactions Lecture 1"
+                className="w-full rounded-xl border bg-slate-950/80 px-4 py-2.5 text-xs sm:text-sm text-white placeholder-slate-500 focus:outline-none border-sky-500/35 focus:border-sky-400"
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <label className="text-xs font-bold text-slate-300 uppercase tracking-wide">
+                Target Subfolder
+              </label>
+              <select
+                value={subFolderId}
+                onChange={(e) => setSubFolderId(e.target.value)}
+                className="w-full rounded-xl border bg-slate-950/80 px-4 py-2.5 text-xs sm:text-sm text-white focus:outline-none border-sky-500/35 focus:border-sky-400"
+              >
+                {availableSubFolders && availableSubFolders.length > 0 ? (
+                  availableSubFolders.map((sf) => (
+                    <option key={sf.id} value={sf.id}>
+                      {sf.title}
+                    </option>
+                  ))
+                ) : (
+                  <>
+                    <option value="notes">Notes</option>
+                    <option value="dpp">DPP</option>
+                    <option value="online_mcq">Online MCQ</option>
+                    <option value="lecture">Resources</option>
+                  </>
+                )}
+              </select>
+            </div>
+          </div>
+
+          {courseTrackOptions.length > 0 && (
+            <div className="space-y-1.5">
+              <label className="text-xs font-bold text-slate-300 uppercase tracking-wide">
+                Course Folder (A / B Division)
+              </label>
+              <div className="grid grid-cols-2 gap-2.5">
+                {courseTrackOptions.map((track) => {
+                  const isActive = courseTrackId === track.id;
+                  return (
+                    <button
+                      key={track.id}
+                      type="button"
+                      onClick={() => {
+                        setCourseTrackId(track.id);
+                        playSound('pop', soundEnabled);
+                      }}
+                      className={`px-3.5 py-2.5 rounded-xl border text-left transition cursor-pointer ${
+                        isActive
+                          ? 'bg-sky-500/20 border-sky-400 text-white shadow-sm'
+                          : 'bg-slate-950/70 border-sky-500/25 text-slate-300 hover:border-sky-400/60'
+                      }`}
+                    >
+                      <div className="text-xs font-extrabold">{track.title}</div>
+                      <div className="text-[10px] text-slate-400 truncate mt-0.5">{track.subtitle}</div>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          {isSubmitting && uploadStatusText && (
+            <div className="rounded-xl border p-3 space-y-2 bg-sky-950/70 border-sky-500/40">
+              <div className="flex items-center justify-between text-xs font-mono text-sky-200">
+                <span>{uploadStatusText}</span>
+                <span>{uploadProgressPct}%</span>
+              </div>
+              <div className="w-full h-2 rounded-full bg-slate-900 overflow-hidden">
+                <div
+                  className="h-full transition-all duration-200 bg-gradient-to-r from-sky-500 to-cyan-400"
+                  style={{ width: `${Math.max(5, uploadProgressPct)}%` }}
+                />
+              </div>
+            </div>
+          )}
+
+          <div className="pt-2">
+            <button
+              type="submit"
+              disabled={isSubmitting || (uploadMode === 'file' ? !selectedFile : !resourceUrlInput)}
+              className="w-full py-3.5 rounded-xl text-white font-black text-sm uppercase tracking-wider shadow-lg transition-all cursor-pointer flex items-center justify-center gap-2 active:scale-95 disabled:opacity-50 bg-gradient-to-r from-sky-500 via-cyan-500 to-emerald-500 hover:from-sky-400 hover:to-emerald-400 shadow-sky-600/30"
+            >
+              <span>
+                {isSubmitting
+                  ? uploadStatusText || 'Syncing Live to All Devices...'
+                  : 'Upload & Sync Live to All Devices'}
+              </span>
+              <FileCheck className="w-4 h-4" />
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+
+  return typeof document !== 'undefined' ? createPortal(modalContent, document.body) : modalContent;
+};

@@ -1,0 +1,20 @@
+# Wasmer Edge full-stack Node.js + Express + Vite configuration (https://anybuild.run)
+# Builds the Vite frontend (dist/) + compiled Node Express server (dist/server.mjs)
+# so Wasmer runs pure ESM JavaScript with full /api/* support (zero static-only 405 errors).
+load("//anybuild/tools:node.bzl", "node_build", "node_config", "node_serve")
+
+config = node_config(
+    schema = 1,
+    commands = {
+        "build": "npm run build",
+        "start": "node dist/server.mjs",
+    },
+    node_build_command = "npm run build",
+    node_package_manager = "npm",
+    node_server = "express",
+    node_version = "22",
+)
+
+build = node_build(config)
+
+node_serve(config, build, name = "studyalpha")
