@@ -2,6 +2,7 @@ import {
   collection,
   deleteDoc,
   doc,
+  getDoc,
   limit,
   onSnapshot,
   orderBy,
@@ -50,6 +51,26 @@ function getOrSaveFirstSeenAt(now: number): number {
     // Ignore storage errors
   }
   return Math.floor(now);
+}
+
+/**
+ * Checks Firestore `liveDevices/{deviceId}` to recognize a previously seen physical device
+ * even if local browser storage was cleared. Ignores brand-new records created in the last 15s
+ * so genuine first-time visitors still experience both welcome animations once.
+ */
+export async function checkDeviceSeenWelcomeInCloud(): Promise<boolean> {
+  if (typeof window === 'undefined') return false;
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) return false;
+  try {
+    const deviceId = sanitizeDocId(getOrCreateRecognizedDeviceId());
+    const snap = await getDoc(doc(db, 'liveDevices', deviceId));
+    if (!snap.exists()) return false;
+    const data = snap.data() as Partial<LiveDeviceRecord>;
+    const firstSeenAt = typeof data?.firstSeenAt === 'number' ? data.firstSeenAt : 0;
+    return firstSeenAt > 0 && Date.now() - firstSeenAt > 15_000;
+  } catch {
+    return false;
+  }
 }
 
 /**

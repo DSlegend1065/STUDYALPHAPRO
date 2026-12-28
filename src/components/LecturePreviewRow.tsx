@@ -12,6 +12,7 @@ interface LecturePreviewRowProps {
   batchTitle?: string | null;
   index: number;
   variant: 'varom' | 'sudharshan' | 'old' | 'amoled' | 'nexttoppers' | 'sapro-blue';
+  isDarkStorm?: boolean;
   isAdmin: boolean;
   confirmDeleteId: string | null;
   isLowEndDevice: boolean;
@@ -36,6 +37,7 @@ const LecturePreviewRowInner: React.FC<LecturePreviewRowProps> = ({
   material,
   index,
   variant,
+  isDarkStorm = false,
   isAdmin,
   confirmDeleteId,
   isLowEndDevice,
@@ -47,9 +49,10 @@ const LecturePreviewRowInner: React.FC<LecturePreviewRowProps> = ({
   const isOld = variant === 'old';
   const isSudharshan = variant === 'sudharshan';
   const isBluePortal = variant === 'sapro-blue';
+  const isBlueStorm = isBluePortal && isDarkStorm;
   const isNextToppersLight = variant === 'nexttoppers' || variant === 'amoled';
   const isPosterRow = isNextToppersLight || isBluePortal;
-  const isDark = isOld || isSudharshan;
+  const isDark = isOld || isSudharshan || isBlueStorm;
 
   const thumbSrc = (material.thumbnailUrl || '').trim();
   const [thumbFailed, setThumbFailed] = useState(false);
@@ -69,10 +72,10 @@ const LecturePreviewRowInner: React.FC<LecturePreviewRowProps> = ({
 
   return (
     <motion.div
-      initial={isLowEndDevice ? { opacity: 1 } : { opacity: 0, y: 8 }}
+      initial={isLowEndDevice ? { opacity: 1 } : { opacity: 0, y: 6 }}
       animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.16, delay: Math.min(index, 6) * 0.018, ease: [0.16, 1, 0.3, 1] }}
-      whileTap={{ scale: 0.994, transition: { duration: 0.08 } }}
+      transition={{ duration: 0.1, delay: Math.min(index, 4) * 0.01, ease: [0.2, 0.9, 0.25, 1] }}
+      whileTap={{ scale: 0.994, transition: { duration: 0.05 } }}
       role="button"
       tabIndex={0}
       aria-label={`Play lecture ${material.title}`}
@@ -87,7 +90,7 @@ const LecturePreviewRowInner: React.FC<LecturePreviewRowProps> = ({
       onMouseEnter={onWarm}
       onFocus={onWarm}
       onTouchStart={onWarm}
-      className={`group relative w-full flex items-center gap-3.5 sm:gap-4 rounded-2xl px-3.5 py-3 cursor-pointer transition-[border-color,background-color] duration-150 select-none focus-visible:outline-none ${
+      className={`group relative w-full flex items-center gap-3.5 sm:gap-4 rounded-2xl px-3.5 py-3 cursor-pointer transition-[border-color,background-color] duration-75 select-none focus-visible:outline-none ${
         isBluePortal
           ? 'sapro-web-card focus-visible:ring-2 focus-visible:ring-[#2563EB]'
           : isNextToppersLight
@@ -100,7 +103,9 @@ const LecturePreviewRowInner: React.FC<LecturePreviewRowProps> = ({
         <div
           aria-hidden="true"
           className={`relative w-[112px] sm:w-[138px] aspect-[16/9] rounded-xl overflow-hidden shrink-0 flex items-center justify-center shadow-[0_1px_4px_rgba(15,23,42,0.06)] ${
-            isBluePortal
+            isBlueStorm
+              ? 'border border-sky-400/30 bg-gradient-to-br from-[#0B1730] to-[#0E2244]'
+              : isBluePortal
               ? 'border border-[#CFE3FD] bg-gradient-to-br from-[#EFF6FF] to-[#DBEAFE]'
               : 'border border-[#E2EEE7] dark:border-white/15 bg-gradient-to-br from-[#DEF3E7] to-[#C8E9D7] dark:from-[#0B221B] dark:to-[#133A2C]'
           }`}
@@ -113,15 +118,17 @@ const LecturePreviewRowInner: React.FC<LecturePreviewRowProps> = ({
               decoding="async"
               referrerPolicy="no-referrer"
               onError={() => setThumbFailed(true)}
-              className="absolute inset-0 w-full h-full object-cover transition-transform duration-300 ease-out group-hover:scale-[1.04]"
+              className="absolute inset-0 w-full h-full object-cover transition-transform duration-100 ease-out group-hover:scale-[1.04]"
             />
           )}
           {showThumbImg && (
-            <div className="absolute inset-0 bg-black/10 group-hover:bg-black/5 transition-opacity" />
+            <div className="absolute inset-0 bg-black/10 group-hover:bg-black/5 transition-opacity duration-75" />
           )}
           <span
-            className={`relative z-10 w-7 h-7 sm:w-8 sm:h-8 rounded-full text-white flex items-center justify-center transition-transform duration-150 group-hover:scale-105 ${
-              isBluePortal
+            className={`relative z-10 w-7 h-7 sm:w-8 sm:h-8 rounded-full text-white flex items-center justify-center transition-transform duration-75 group-hover:scale-105 ${
+              isBlueStorm
+                ? 'bg-gradient-to-r from-sky-500 to-blue-600 shadow-[0_4px_14px_rgba(56,189,248,0.48)]'
+                : isBluePortal
                 ? 'bg-[#2563EB] shadow-[0_4px_12px_rgba(37,99,235,0.42)]'
                 : 'bg-[#059669] shadow-[0_4px_12px_rgba(5,150,105,0.42)]'
             }`}
@@ -129,13 +136,15 @@ const LecturePreviewRowInner: React.FC<LecturePreviewRowProps> = ({
             <Play className="w-3 h-3 sm:w-3.5 sm:h-3.5 fill-current ml-0.5" />
           </span>
 
-          {/* Crisp white duration pill with exact vertical centering */}
+          {/* Crisp duration pill */}
           {formattedDuration && (
             <span
-              className={`absolute bottom-1 right-1 sm:bottom-1.5 sm:right-1.5 z-20 inline-flex items-center justify-center rounded-full bg-white px-1.5 sm:px-2 py-[2.5px] sm:py-[3px] text-[9px] sm:text-[10px] font-extrabold leading-[1.15] tracking-[-0.01em] shadow-[0_2px_6px_rgba(15,23,42,0.2)] tabular-nums whitespace-nowrap ${
-                isBluePortal
-                  ? 'text-[#1D4ED8] border border-[#93C5FD]'
-                  : 'text-[#047857] border border-[#6EE7B7]'
+              className={`absolute bottom-1 right-1 sm:bottom-1.5 sm:right-1.5 z-20 inline-flex items-center justify-center rounded-full px-1.5 sm:px-2 py-[2.5px] sm:py-[3px] text-[9px] sm:text-[10px] font-extrabold leading-[1.15] tracking-[-0.01em] tabular-nums whitespace-nowrap ${
+                isBlueStorm
+                  ? 'bg-[#071124]/95 text-sky-300 border border-sky-400/45 shadow-[0_2px_8px_rgba(2,6,23,0.6)]'
+                  : isBluePortal
+                  ? 'bg-white text-[#1D4ED8] border border-[#93C5FD] shadow-[0_2px_6px_rgba(15,23,42,0.2)]'
+                  : 'bg-white text-[#047857] border border-[#6EE7B7] shadow-[0_2px_6px_rgba(15,23,42,0.2)]'
               }`}
             >
               {formattedDuration}
@@ -161,7 +170,9 @@ const LecturePreviewRowInner: React.FC<LecturePreviewRowProps> = ({
       <div className="flex-1 min-w-0 flex flex-col justify-center gap-1.5 sm:gap-2 pr-1">
         <h3
           className={`text-[14px] sm:text-[16px] font-bold leading-snug line-clamp-2 tracking-[-0.012em] transition-colors ${
-            isBluePortal
+            isBlueStorm
+              ? 'text-white group-hover:text-sky-300'
+              : isBluePortal
               ? 'text-[#111827] group-hover:text-[#2563EB]'
               : isNextToppersLight
               ? 'text-[#111827] dark:text-white group-hover:text-[#059669] dark:group-hover:text-emerald-300'
@@ -179,7 +190,9 @@ const LecturePreviewRowInner: React.FC<LecturePreviewRowProps> = ({
           <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 text-xs tabular-nums">
             <span
               className={`inline-flex items-center justify-center gap-1 sm:gap-1.5 rounded-full px-2.5 py-[3px] text-[11px] sm:text-[11.5px] font-bold shrink-0 leading-[1.2] ${
-                isBluePortal
+                isBlueStorm
+                  ? 'bg-[#0B152B] border border-sky-400/35 text-sky-300 shadow-[0_1px_4px_rgba(2,6,23,0.35)]'
+                  : isBluePortal
                   ? 'bg-[#EFF6FF] border border-[#93C5FD] text-[#1D4ED8] shadow-[0_1px_2px_rgba(37,99,235,0.12)]'
                   : 'bg-[#DCFCE7] dark:bg-[#064E3B] border border-[#6EE7B7] dark:border-[#34D399]/75 text-[#047857] dark:text-[#ECFDF5] shadow-[0_1px_2px_rgba(5,150,105,0.14)]'
               }`}
@@ -188,7 +201,11 @@ const LecturePreviewRowInner: React.FC<LecturePreviewRowProps> = ({
                 <>
                   <Clock
                     className={`w-3 h-3 stroke-[2.3] shrink-0 ${
-                      isBluePortal ? 'text-[#2563EB]' : 'text-[#059669] dark:text-[#6EE7B7]'
+                      isBlueStorm
+                        ? 'text-sky-300'
+                        : isBluePortal
+                        ? 'text-[#2563EB]'
+                        : 'text-[#059669] dark:text-[#6EE7B7]'
                     }`}
                   />
                   <span>{formattedDuration}</span>
@@ -197,7 +214,11 @@ const LecturePreviewRowInner: React.FC<LecturePreviewRowProps> = ({
                 <>
                   <Play
                     className={`w-2.5 h-2.5 fill-current shrink-0 ${
-                      isBluePortal ? 'text-[#2563EB]' : 'text-[#059669] dark:text-[#6EE7B7]'
+                      isBlueStorm
+                        ? 'text-sky-300'
+                        : isBluePortal
+                        ? 'text-[#2563EB]'
+                        : 'text-[#059669] dark:text-[#6EE7B7]'
                     }`}
                   />
                   <span>Video</span>
@@ -206,7 +227,13 @@ const LecturePreviewRowInner: React.FC<LecturePreviewRowProps> = ({
             </span>
 
             {formattedDate && (
-              <span className="inline-flex items-center justify-center rounded-full bg-[#F8FAFC] dark:bg-slate-800/80 border border-[#E2E8F0] dark:border-slate-700 px-2.5 py-[3px] font-medium text-[#475569] dark:text-slate-300 shrink-0 text-[11px] sm:text-[11.5px] leading-[1.2]">
+              <span
+                className={`inline-flex items-center justify-center rounded-full border px-2.5 py-[3px] font-medium shrink-0 text-[11px] sm:text-[11.5px] leading-[1.2] ${
+                  isBlueStorm
+                    ? 'bg-[#0D1830] border-sky-400/25 text-slate-300'
+                    : 'bg-[#F8FAFC] dark:bg-slate-800/80 border-[#E2E8F0] dark:border-slate-700 text-[#475569] dark:text-slate-300'
+                }`}
+              >
                 {formattedDate}
               </span>
             )}
@@ -252,7 +279,9 @@ const LecturePreviewRowInner: React.FC<LecturePreviewRowProps> = ({
               onEditThumbnail(material);
             }}
             className={`no-liquid flex items-center justify-center h-8 w-8 sm:h-9 sm:w-9 rounded-xl border transition-colors cursor-pointer shrink-0 ${
-              isBluePortal
+              isBlueStorm
+                ? 'bg-[#0B152B] border-sky-400/30 text-sky-300 hover:bg-[#102347]'
+                : isBluePortal
                 ? 'bg-[#EFF6FF] border-[#BFDBFE] text-[#2563EB] hover:bg-[#DBEAFE]'
                 : isNextToppersLight
                 ? 'bg-[#EDFBF3] dark:bg-emerald-500/15 border-[#C7EED8] dark:border-emerald-500/35 text-[#059669] dark:text-emerald-300 hover:bg-[#D5F5E3] dark:hover:bg-emerald-500/25'
@@ -274,6 +303,8 @@ const LecturePreviewRowInner: React.FC<LecturePreviewRowProps> = ({
             className={`no-liquid flex items-center justify-center h-8 w-8 sm:h-9 sm:w-9 rounded-xl border transition-colors cursor-pointer shrink-0 ${
               confirmDeleteId === material.id
                 ? 'bg-rose-600 text-white border-rose-500'
+                : isBlueStorm
+                ? 'bg-rose-500/15 border-rose-400/35 text-rose-300 hover:bg-rose-500/25'
                 : isPosterRow
                 ? 'bg-rose-50 dark:bg-rose-500/15 border-rose-200 dark:border-rose-500/30 text-rose-600 dark:text-rose-400 hover:bg-rose-100 dark:hover:bg-rose-500/25'
                 : isOld || isSudharshan
@@ -289,8 +320,10 @@ const LecturePreviewRowInner: React.FC<LecturePreviewRowProps> = ({
 
         <span
           aria-hidden="true"
-          className={`w-9 h-9 rounded-xl flex items-center justify-center transition-all ${
-            isBluePortal
+          className={`w-9 h-9 rounded-xl flex items-center justify-center transition-[transform,background-color,border-color] duration-75 ${
+            isBlueStorm
+              ? 'bg-[#0B152B] border border-sky-400/30 text-sky-300 group-hover:bg-[#102347] group-hover:border-sky-400/70 group-hover:translate-x-0.5 shadow-[0_1px_6px_rgba(2,6,23,0.45)]'
+              : isBluePortal
               ? 'bg-white border border-[#CFE3FD] text-[#2563EB] group-hover:bg-[#EFF6FF] group-hover:border-[#93C5FD] group-hover:translate-x-0.5 shadow-[0_1px_4px_rgba(37,99,235,0.10)]'
               : isNextToppersLight
               ? 'bg-white dark:bg-[#131F30] border border-[#E5ECE8] dark:border-slate-700 text-[#059669] dark:text-emerald-300 group-hover:bg-[#EAF8F0] dark:group-hover:bg-[#064E3B] group-hover:border-[#A7F3D0] dark:group-hover:border-[#34D399]/60 group-hover:translate-x-0.5'

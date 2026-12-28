@@ -46,7 +46,7 @@ import {
   unlockOnlineMcqSession
 } from '../utils/protectedAccess';
 import { playSound, triggerHaptic } from '../utils/soundAndHaptics';
-import { ProgressiveFolderImage } from '../components/ProgressiveFolderImage';
+import { DefaultFolderIcon, ProgressiveFolderImage } from '../components/ProgressiveFolderImage';
 import { MpsDpVideo } from '../components/MpsDpVideo';
 import { MPS_GLASS_SOURCES } from '../assets/mpsGlassAssets';
 import { useMotionBlur, emitCrispBlurTransition } from '../context/MotionBlurContext';
@@ -556,7 +556,7 @@ export const SubjectMaterialsPage: React.FC<SubjectMaterialsPageProps> = ({
 
   const activeTopDpUrl = useMemo(() => {
     if (isNextToppersTheme) {
-      return EXTRA_BATCH_DPS.next_toppers;
+      return '/a_polished_high_contrast_futuristic_neon_gaming.png';
     }
     if (isMpsSubject) {
       return (
@@ -578,7 +578,7 @@ export const SubjectMaterialsPage: React.FC<SubjectMaterialsPageProps> = ({
     return (
       folderDpOverrides[safeSubjectId] ||
       subject.avatarUrl ||
-      EXTRA_BATCH_DPS.aarambh
+      ''
     );
   }, [
     isNextToppersTheme,
@@ -618,7 +618,9 @@ export const SubjectMaterialsPage: React.FC<SubjectMaterialsPageProps> = ({
   return (
     <div
       key={selectedSubjectId}
-      className="relative min-h-[78vh] max-w-6xl mx-auto px-0.5 sm:px-2 select-none text-[#0F172A] dark:text-[#F2F4F8]"
+      className={`relative min-h-[78vh] max-w-6xl mx-auto px-0.5 sm:px-2 select-none ${
+        isPwBatchSubject ? 'text-slate-100' : 'text-[#0F172A] dark:text-[#F2F4F8]'
+      }`}
     >
       <div className="relative z-10 space-y-4 sm:space-y-5 pb-10">
         {/* Minimal Sticky Top Header */}
@@ -631,31 +633,44 @@ export const SubjectMaterialsPage: React.FC<SubjectMaterialsPageProps> = ({
             className="no-liquid flex items-center gap-2.5 sm:gap-3 min-w-0 cursor-pointer"
           >
             <span
-              className={`w-9 h-9 sm:w-10 sm:h-10 rounded-[12px] sm:rounded-xl overflow-hidden bg-slate-900 shrink-0 shadow-xs border ${
-                isBlueTheme ? 'border-[#CFE3FD]' : 'border-[#D4EFE0] dark:border-white/15'
+              className={`w-9 h-9 sm:w-10 sm:h-10 rounded-[12px] sm:rounded-xl overflow-hidden shrink-0 shadow-xs border flex items-center justify-center ${
+                isPwBatchSubject
+                  ? 'border-sky-400/35 bg-[#0B152B]'
+                  : isBlueTheme
+                  ? 'border-[#CFE3FD] bg-[#EFF6FF]'
+                  : 'border-[#D4EFE0] dark:border-white/15 bg-[#EFF6FF]'
               }`}
             >
               {isTopDpVideo ? (
                 <MpsDpVideo alt={topBrandPrimary} className="w-full h-full object-cover" />
-              ) : (
-                <img
+              ) : activeTopDpUrl ? (
+                <ProgressiveFolderImage
                   src={activeTopDpUrl}
                   alt={topBrandPrimary}
-                  loading="eager"
-                  onError={(e) => {
-                    const target = e.currentTarget;
-                    if (target.dataset.fallbackApplied === '1') return;
-                    target.dataset.fallbackApplied = '1';
-                    target.src = '/pwa-192x192.png';
-                  }}
+                  priority="high"
+                  wrapperClassName="w-full h-full overflow-hidden"
                   className="w-full h-full object-cover"
                 />
+              ) : (
+                <DefaultFolderIcon iconClassName="w-6 h-5" />
               )}
             </span>
-            <span className="text-[17px] sm:text-base font-extrabold text-[#0F172A] dark:text-white truncate tracking-tight">
+            <span
+              className={`text-[17px] sm:text-base font-extrabold truncate tracking-tight ${
+                isPwBatchSubject ? 'text-white' : 'text-[#0F172A] dark:text-white'
+              }`}
+            >
               {topBrandPrimary}{' '}
               {topBrandAccent && (
-                <span className={isBlueTheme ? 'text-[#2563EB]' : 'text-[#059669] dark:text-emerald-400'}>
+                <span
+                  className={
+                    isPwBatchSubject
+                      ? 'text-sky-400'
+                      : isBlueTheme
+                      ? 'text-[#2563EB]'
+                      : 'text-[#059669] dark:text-emerald-400'
+                  }
+                >
                   {topBrandAccent}
                 </span>
               )}
@@ -686,15 +701,21 @@ export const SubjectMaterialsPage: React.FC<SubjectMaterialsPageProps> = ({
             <button
               type="button"
               onClick={onResetToBatches || onBack}
-              className={`no-liquid inline-flex items-center gap-1.5 rounded-full bg-white h-9 px-3.5 sm:px-4 text-[13px] font-semibold sm:font-bold cursor-pointer transition-colors whitespace-nowrap shrink-0 ${
-                isBlueTheme
-                  ? 'hover:bg-[#EFF6FF] border border-[#BFDBFE] hover:border-[#2563EB] text-[#2563EB] sm:text-[#0F172A] shadow-[0_2px_8px_-3px_rgba(37,99,235,0.22)] sm:shadow-sm'
-                  : 'hover:bg-[#E9FBF1] dark:bg-slate-800 dark:hover:bg-emerald-500/20 border border-[#BFEAD2] hover:border-[#059669] dark:border-white/15 text-[#059669] sm:text-[#0F172A] dark:text-white shadow-[0_2px_8px_-3px_rgba(5,150,105,0.22)] sm:shadow-sm'
+              className={`no-liquid inline-flex items-center gap-1.5 rounded-full h-9 px-3.5 sm:px-4 text-[13px] font-semibold sm:font-bold cursor-pointer transition-colors whitespace-nowrap shrink-0 ${
+                isPwBatchSubject
+                  ? 'bg-[#0B152B] hover:bg-[#112244] border border-sky-400/35 hover:border-sky-400 text-sky-200 shadow-[0_4px_16px_-4px_rgba(56,189,248,0.35)]'
+                  : isBlueTheme
+                  ? 'bg-white hover:bg-[#EFF6FF] border border-[#BFDBFE] hover:border-[#2563EB] text-[#2563EB] sm:text-[#0F172A] shadow-[0_2px_8px_-3px_rgba(37,99,235,0.22)] sm:shadow-sm'
+                  : 'bg-white hover:bg-[#E9FBF1] dark:bg-slate-800 dark:hover:bg-emerald-500/20 border border-[#BFEAD2] hover:border-[#059669] dark:border-white/15 text-[#059669] sm:text-[#0F172A] dark:text-white shadow-[0_2px_8px_-3px_rgba(5,150,105,0.22)] sm:shadow-sm'
               }`}
             >
               <ArrowLeft
                 className={`w-3.5 h-3.5 shrink-0 ${
-                  isBlueTheme ? 'text-[#2563EB]' : 'text-[#059669] dark:text-emerald-400'
+                  isPwBatchSubject
+                    ? 'text-sky-300'
+                    : isBlueTheme
+                    ? 'text-[#2563EB]'
+                    : 'text-[#059669] dark:text-emerald-400'
                 }`}
               />
               <span>All Batches</span>
@@ -724,14 +745,22 @@ export const SubjectMaterialsPage: React.FC<SubjectMaterialsPageProps> = ({
             <button
               type="button"
               onClick={onBack}
-              className={`no-liquid font-semibold text-[#64748B] dark:text-slate-400 cursor-pointer transition-colors shrink-0 ${
-                isBlueTheme ? 'hover:text-[#2563EB]' : 'hover:text-[#059669] dark:hover:text-emerald-400'
+              className={`no-liquid font-semibold cursor-pointer transition-colors shrink-0 ${
+                isPwBatchSubject
+                  ? 'text-slate-300 hover:text-sky-300'
+                  : isBlueTheme
+                  ? 'text-[#64748B] dark:text-slate-400 hover:text-[#2563EB]'
+                  : 'text-[#64748B] dark:text-slate-400 hover:text-[#059669] dark:hover:text-emerald-400'
               }`}
             >
               {isMpsSubject ? 'Batches' : 'Content'}
             </button>
 
-            <ChevronRight className="w-3.5 h-3.5 shrink-0 text-[#94A3B8] dark:text-slate-500" />
+            <ChevronRight
+              className={`w-3.5 h-3.5 shrink-0 ${
+                isPwBatchSubject ? 'text-slate-500' : 'text-[#94A3B8] dark:text-slate-500'
+              }`}
+            />
 
             <button
               type="button"
@@ -741,10 +770,14 @@ export const SubjectMaterialsPage: React.FC<SubjectMaterialsPageProps> = ({
               }}
               className={`no-liquid truncate shrink-0 cursor-pointer transition-colors ${
                 selectedSubFolderId || activeCourseTrack
-                  ? `font-semibold text-[#64748B] dark:text-slate-400 ${
-                      isBlueTheme ? 'hover:text-[#2563EB]' : 'hover:text-[#059669] dark:hover:text-emerald-400'
+                  ? `font-semibold ${
+                      isPwBatchSubject
+                        ? 'text-slate-300 hover:text-sky-300'
+                        : isBlueTheme
+                        ? 'text-[#64748B] dark:text-slate-400 hover:text-[#2563EB]'
+                        : 'text-[#64748B] dark:text-slate-400 hover:text-[#059669] dark:hover:text-emerald-400'
                     }`
-                  : 'font-extrabold text-[#0F172A] dark:text-white'
+                  : `font-extrabold ${isPwBatchSubject ? 'text-white' : 'text-[#0F172A] dark:text-white'}`
               }`}
             >
               {subject.title}
@@ -752,16 +785,24 @@ export const SubjectMaterialsPage: React.FC<SubjectMaterialsPageProps> = ({
 
             {activeCourseTrack && (
               <>
-                <ChevronRight className="w-3.5 h-3.5 shrink-0 text-[#94A3B8] dark:text-slate-500" />
+                <ChevronRight
+                  className={`w-3.5 h-3.5 shrink-0 ${
+                    isPwBatchSubject ? 'text-slate-500' : 'text-[#94A3B8] dark:text-slate-500'
+                  }`}
+                />
                 <button
                   type="button"
                   onClick={() => setSelectedSubFolderId(null)}
                   className={`no-liquid truncate shrink-0 cursor-pointer transition-colors ${
                     selectedSubFolderId
-                      ? `font-semibold text-[#64748B] dark:text-slate-400 ${
-                          isBlueTheme ? 'hover:text-[#2563EB]' : 'hover:text-[#059669] dark:hover:text-emerald-400'
+                      ? `font-semibold ${
+                          isPwBatchSubject
+                            ? 'text-slate-300 hover:text-sky-300'
+                            : isBlueTheme
+                            ? 'text-[#64748B] dark:text-slate-400 hover:text-[#2563EB]'
+                            : 'text-[#64748B] dark:text-slate-400 hover:text-[#059669] dark:hover:text-emerald-400'
                         }`
-                      : 'font-extrabold text-[#0F172A] dark:text-white'
+                      : `font-extrabold ${isPwBatchSubject ? 'text-white' : 'text-[#0F172A] dark:text-white'}`
                   }`}
                 >
                   {activeCourseTrack.title}
@@ -771,10 +812,18 @@ export const SubjectMaterialsPage: React.FC<SubjectMaterialsPageProps> = ({
 
             {selectedSubFolderId && (
               <>
-                <ChevronRight className="w-3.5 h-3.5 shrink-0 text-[#94A3B8] dark:text-slate-500" />
+                <ChevronRight
+                  className={`w-3.5 h-3.5 shrink-0 ${
+                    isPwBatchSubject ? 'text-slate-500' : 'text-[#94A3B8] dark:text-slate-500'
+                  }`}
+                />
                 <span
                   className={`font-extrabold shrink-0 ${
-                    isBlueTheme ? 'text-[#1D4ED8]' : 'text-[#065F46] dark:text-emerald-300'
+                    isPwBatchSubject
+                      ? 'text-sky-300'
+                      : isBlueTheme
+                      ? 'text-[#1D4ED8]'
+                      : 'text-[#065F46] dark:text-emerald-300'
                   }`}
                 >
                   {selectedSubFolderId === 'photos'
@@ -790,9 +839,9 @@ export const SubjectMaterialsPage: React.FC<SubjectMaterialsPageProps> = ({
         {hasCourseTrackLevel && !selectedCourseTrackId ? (
           <motion.div
             key={`tracks-${safeSubjectId}`}
-            initial={{ opacity: 0, y: 6 }}
+            initial={{ opacity: 0, y: 4 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.14, ease: FAST_EASE }}
+            transition={{ duration: 0.09, ease: FAST_EASE }}
             className="sapro-crisp-blur-in sapro-hover-scope space-y-3"
           >
             {courseTrackOptions.map((track, idx) => {
@@ -805,15 +854,19 @@ export const SubjectMaterialsPage: React.FC<SubjectMaterialsPageProps> = ({
               return (
                 <motion.div
                   key={track.id}
-                  initial={{ opacity: 0, y: 6 }}
+                  initial={{ opacity: 0, y: 4 }}
                   animate={{ opacity: 1, y: 0 }}
-                  transition={{ duration: 0.12, delay: Math.min(idx, 6) * 0.025, ease: FAST_EASE }}
+                  transition={{ duration: 0.09, delay: Math.min(idx, 4) * 0.012, ease: FAST_EASE }}
                   onClick={() => handleSelectCourseTrack(track.id)}
                   className={`${cardSurfaceClass} group w-full rounded-[18px] sm:rounded-2xl px-3 py-2.5 sm:p-4 flex items-center gap-3 sm:gap-4 cursor-pointer`}
                 >
                   <div
                     className={`w-11 h-11 sm:w-14 sm:h-14 rounded-xl flex items-center justify-center shrink-0 ${
-                      isBlueTheme ? 'bg-[#EFF6FF]' : 'bg-[#EAF8F0] dark:bg-emerald-500/15'
+                      isPwBatchSubject
+                        ? 'bg-[#0B152B] border border-sky-400/20'
+                        : isBlueTheme
+                        ? 'bg-[#EFF6FF]'
+                        : 'bg-[#EAF8F0] dark:bg-emerald-500/15'
                     }`}
                   >
                     <svg viewBox="0 0 36 32" className="w-7 h-6 sm:w-9 sm:h-8 block" aria-hidden="true">
@@ -824,20 +877,30 @@ export const SubjectMaterialsPage: React.FC<SubjectMaterialsPageProps> = ({
 
                   <div className="min-w-0 flex-1 space-y-0.5">
                     <h4
-                      className={`text-[14.5px] sm:text-[16.5px] font-bold text-[#111827] dark:text-white transition-colors leading-snug line-clamp-2 sm:truncate tracking-[-0.01em] ${
-                        isBlueTheme ? 'group-hover:text-[#2563EB]' : 'group-hover:text-[#059669] dark:group-hover:text-emerald-300'
+                      className={`text-[14.5px] sm:text-[16.5px] font-bold transition-colors leading-snug line-clamp-2 sm:truncate tracking-[-0.01em] ${
+                        isPwBatchSubject
+                          ? 'text-white group-hover:text-sky-300'
+                          : isBlueTheme
+                          ? 'text-[#111827] dark:text-white group-hover:text-[#2563EB]'
+                          : 'text-[#111827] dark:text-white group-hover:text-[#059669] dark:group-hover:text-emerald-300'
                       }`}
                     >
                       {track.title}
                     </h4>
-                    <p className="text-[12px] sm:text-[12.5px] font-normal sm:font-medium text-[#6B7280] dark:text-slate-400 tabular-nums line-clamp-2 sm:truncate">
+                    <p
+                      className={`text-[12px] sm:text-[12.5px] font-normal sm:font-medium tabular-nums line-clamp-2 sm:truncate ${
+                        isPwBatchSubject ? 'text-slate-300' : 'text-[#6B7280] dark:text-slate-400'
+                      }`}
+                    >
                       {countParts.length > 0 ? countParts.join(', ') : track.subtitle}
                     </p>
                   </div>
 
                   <span
-                    className={`w-8 h-8 sm:w-9 sm:h-9 rounded-[10px] sm:rounded-xl border flex items-center justify-center shrink-0 transition-all group-hover:translate-x-0.5 ${
-                      isBlueTheme
+                    className={`w-8 h-8 sm:w-9 sm:h-9 rounded-[10px] sm:rounded-xl border flex items-center justify-center shrink-0 transition-[transform,background-color,border-color] duration-75 group-hover:translate-x-0.5 ${
+                      isPwBatchSubject
+                        ? 'bg-[#0B152B] border-sky-400/30 text-sky-300 group-hover:bg-[#102347] group-hover:border-sky-400/70 shadow-[0_1px_6px_rgba(2,6,23,0.45)]'
+                        : isBlueTheme
                         ? 'bg-white border-[#CFE3FD] text-[#2563EB] group-hover:bg-[#EFF6FF] group-hover:border-[#93C5FD] shadow-[0_1px_4px_rgba(37,99,235,0.10)]'
                         : 'bg-white dark:bg-[#131F30] border-[#D4EFE0] dark:border-slate-700 text-[#059669] dark:text-emerald-300 group-hover:bg-[#EAF8F0] dark:group-hover:bg-[#064E3B] group-hover:border-[#A7F3D0] dark:group-hover:border-[#34D399]/60 shadow-[0_1px_4px_rgba(5,150,105,0.10)]'
                     }`}
@@ -851,9 +914,9 @@ export const SubjectMaterialsPage: React.FC<SubjectMaterialsPageProps> = ({
         ) : !selectedSubFolderId ? (
           <motion.div
             key={`subfolders-${safeSubjectId}-${selectedCourseTrackId || 'direct'}`}
-            initial={{ opacity: 0, y: 6 }}
+            initial={{ opacity: 0, y: 4 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.14, ease: FAST_EASE }}
+            transition={{ duration: 0.09, ease: FAST_EASE }}
             className="sapro-crisp-blur-in sapro-hover-scope space-y-3"
           >
             {/* Single-Column Stacked Folder Rows with Warm Amber Folder Icons */}
@@ -868,15 +931,19 @@ export const SubjectMaterialsPage: React.FC<SubjectMaterialsPageProps> = ({
               return (
                 <motion.div
                   key={sf.id}
-                  initial={{ opacity: 0, y: 6 }}
+                  initial={{ opacity: 0, y: 4 }}
                   animate={{ opacity: 1, y: 0 }}
-                  transition={{ duration: 0.12, delay: Math.min(idx, 6) * 0.025, ease: FAST_EASE }}
+                  transition={{ duration: 0.09, delay: Math.min(idx, 4) * 0.012, ease: FAST_EASE }}
                   onClick={() => handleSelectSubFolder(sf.id)}
                   className={`${cardSurfaceClass} group w-full rounded-[18px] sm:rounded-2xl px-3 py-2.5 sm:p-4 flex items-center gap-3 sm:gap-4 cursor-pointer`}
                 >
                   <div
                     className={`w-11 h-11 sm:w-14 sm:h-14 rounded-xl flex items-center justify-center shrink-0 ${
-                      isBlueTheme ? 'bg-[#EFF6FF]' : 'bg-[#EAF8F0] dark:bg-emerald-500/15'
+                      isPwBatchSubject
+                        ? 'bg-[#0B152B] border border-sky-400/20'
+                        : isBlueTheme
+                        ? 'bg-[#EFF6FF]'
+                        : 'bg-[#EAF8F0] dark:bg-emerald-500/15'
                     }`}
                   >
                     <svg viewBox="0 0 36 32" className="w-7 h-6 sm:w-9 sm:h-8 block" aria-hidden="true">
@@ -887,21 +954,33 @@ export const SubjectMaterialsPage: React.FC<SubjectMaterialsPageProps> = ({
 
                   <div className="min-w-0 flex-1 space-y-0.5">
                     <h4
-                      className={`text-[14.5px] sm:text-[16.5px] font-bold text-[#111827] dark:text-white transition-colors leading-snug line-clamp-2 sm:truncate tracking-[-0.01em] ${
-                        isBlueTheme ? 'group-hover:text-[#2563EB]' : 'group-hover:text-[#059669] dark:group-hover:text-emerald-300'
+                      className={`text-[14.5px] sm:text-[16.5px] font-bold transition-colors leading-snug line-clamp-2 sm:truncate tracking-[-0.01em] ${
+                        isPwBatchSubject
+                          ? 'text-white group-hover:text-sky-300'
+                          : isBlueTheme
+                          ? 'text-[#111827] dark:text-white group-hover:text-[#2563EB]'
+                          : 'text-[#111827] dark:text-white group-hover:text-[#059669] dark:group-hover:text-emerald-300'
                       }`}
                     >
                       {sf.title}
                     </h4>
-                    <p className="text-[12px] sm:text-[12.5px] font-normal sm:font-medium text-[#6B7280] dark:text-slate-400 tabular-nums line-clamp-2 sm:truncate">
+                    <p
+                      className={`text-[12px] sm:text-[12.5px] font-normal sm:font-medium tabular-nums line-clamp-2 sm:truncate ${
+                        isPwBatchSubject ? 'text-slate-300' : 'text-[#6B7280] dark:text-slate-400'
+                      }`}
+                    >
                       {statsText}
                     </p>
                   </div>
 
                   <span
-                    className={`w-8 h-8 sm:w-9 sm:h-9 rounded-[10px] sm:rounded-xl border flex items-center justify-center shrink-0 transition-all ${
+                    className={`w-8 h-8 sm:w-9 sm:h-9 rounded-[10px] sm:rounded-xl border flex items-center justify-center shrink-0 transition-[transform,background-color,border-color] duration-75 ${
                       isLockedOnlineMcq
-                        ? 'bg-amber-50 border-amber-300 text-amber-600 dark:bg-amber-500/20 dark:text-amber-300'
+                        ? isPwBatchSubject
+                          ? 'bg-amber-500/20 border-amber-400/40 text-amber-300'
+                          : 'bg-amber-50 border-amber-300 text-amber-600 dark:bg-amber-500/20 dark:text-amber-300'
+                        : isPwBatchSubject
+                        ? 'bg-[#0B152B] border-sky-400/30 text-sky-300 group-hover:bg-[#102347] group-hover:border-sky-400/70 group-hover:translate-x-0.5 shadow-[0_1px_6px_rgba(2,6,23,0.45)]'
                         : isBlueTheme
                         ? 'bg-white border-[#CFE3FD] text-[#2563EB] group-hover:bg-[#EFF6FF] group-hover:border-[#93C5FD] group-hover:translate-x-0.5 shadow-[0_1px_4px_rgba(37,99,235,0.10)]'
                         : 'bg-white dark:bg-[#131F30] border-[#D4EFE0] dark:border-slate-700 text-[#059669] dark:text-emerald-300 group-hover:bg-[#EAF8F0] dark:group-hover:bg-[#064E3B] group-hover:border-[#A7F3D0] dark:group-hover:border-[#34D399]/60 group-hover:translate-x-0.5 shadow-[0_1px_4px_rgba(5,150,105,0.10)]'
@@ -920,28 +999,40 @@ export const SubjectMaterialsPage: React.FC<SubjectMaterialsPageProps> = ({
         ) : (
           <motion.div
             key={`materials-${safeSubjectId}-${selectedSubFolderId}`}
-            initial={{ opacity: 0, y: 8 }}
+            initial={{ opacity: 0, y: 5 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.12, ease: FAST_EASE }}
+            transition={{ duration: 0.09, ease: FAST_EASE }}
             className="sapro-crisp-blur-in space-y-3.5"
           >
             {/* Optional Search Bar when there are multiple items */}
             {activeMaterials.length > 5 || localSearch ? (
               <div className="relative w-full sm:max-w-md">
-                <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-[#6B7280] dark:text-slate-400 pointer-events-none" />
+                <Search
+                  className={`absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 pointer-events-none ${
+                    isPwBatchSubject ? 'text-sky-300/70' : 'text-[#6B7280] dark:text-slate-400'
+                  }`}
+                />
                 <input
                   type="text"
                   value={localSearch}
                   onChange={(e) => setLocalSearch(e.target.value)}
                   placeholder="Search materials..."
-                  className={`${inputSurfaceClass} w-full h-10 rounded-xl pl-10 pr-9 text-xs sm:text-sm font-medium text-[#111827] dark:text-slate-100 placeholder:text-[#9CA3AF] dark:placeholder:text-slate-500 focus:outline-none transition-all`}
+                  className={`${inputSurfaceClass} w-full h-10 rounded-xl pl-10 pr-9 text-xs sm:text-sm font-medium focus:outline-none transition-all ${
+                    isPwBatchSubject
+                      ? 'text-white placeholder:text-slate-400'
+                      : 'text-[#111827] dark:text-slate-100 placeholder:text-[#9CA3AF] dark:placeholder:text-slate-500'
+                  }`}
                 />
                 {localSearch && (
                   <button
                     type="button"
                     onClick={() => setLocalSearch('')}
                     aria-label="Clear search"
-                    className="no-liquid absolute right-3.5 top-1/2 -translate-y-1/2 text-[#6B7280] dark:text-slate-400 hover:text-[#111827] dark:hover:text-white cursor-pointer"
+                    className={`no-liquid absolute right-3.5 top-1/2 -translate-y-1/2 cursor-pointer ${
+                      isPwBatchSubject
+                        ? 'text-slate-400 hover:text-white'
+                        : 'text-[#6B7280] dark:text-slate-400 hover:text-[#111827] dark:hover:text-white'
+                    }`}
                   >
                     <X className="w-4 h-4" />
                   </button>
@@ -959,19 +1050,35 @@ export const SubjectMaterialsPage: React.FC<SubjectMaterialsPageProps> = ({
                   >
                     <div
                       className={`w-11 h-11 rounded-xl shrink-0 ${
-                        isBlueTheme ? 'bg-[#EFF6FF]' : 'bg-[#EAF8F0]'
+                        isPwBatchSubject
+                          ? 'bg-[#0B152B]'
+                          : isBlueTheme
+                          ? 'bg-[#EFF6FF]'
+                          : 'bg-[#EAF8F0]'
                       }`}
                     />
                     <div className="flex-1 space-y-2">
-                      <div className="h-4 w-2/3 rounded bg-slate-200" />
-                      <div className="h-3 w-1/3 rounded bg-slate-100" />
+                      <div
+                        className={`h-4 w-2/3 rounded ${
+                          isPwBatchSubject ? 'bg-sky-400/15' : 'bg-slate-200'
+                        }`}
+                      />
+                      <div
+                        className={`h-3 w-1/3 rounded ${
+                          isPwBatchSubject ? 'bg-sky-400/10' : 'bg-slate-100'
+                        }`}
+                      />
                     </div>
                   </div>
                 ))}
               </div>
             ) : activeMaterials.length === 0 ? (
               <div className={`${panelSurfaceClass} rounded-2xl py-12 px-6 text-center`}>
-                <p className="text-sm font-medium text-[#6B7280] dark:text-slate-400">
+                <p
+                  className={`text-sm font-medium ${
+                    isPwBatchSubject ? 'text-slate-300' : 'text-[#6B7280] dark:text-slate-400'
+                  }`}
+                >
                   {localSearch ? 'No matching items found' : 'No content available'}
                 </p>
               </div>
@@ -994,6 +1101,7 @@ export const SubjectMaterialsPage: React.FC<SubjectMaterialsPageProps> = ({
                       batchTitle={activeBatchTitle}
                       index={idx}
                       variant={isNextToppersTheme ? 'nexttoppers' : 'sapro-blue'}
+                      isDarkStorm={isPwBatchSubject}
                       isAdmin={isAdmin}
                       confirmDeleteId={confirmDeleteId}
                       isLowEndDevice={isLowEndDevice}
@@ -1013,7 +1121,13 @@ export const SubjectMaterialsPage: React.FC<SubjectMaterialsPageProps> = ({
                     onClick={() => handleOpenMaterial(mat)}
                     className={`${cardSurfaceClass} group rounded-2xl overflow-hidden cursor-pointer flex flex-col`}
                   >
-                    <div className="aspect-[4/3] w-full overflow-hidden bg-[#F1F5F9] dark:bg-slate-800 border-b border-[#E2E8F0] dark:border-slate-700/80">
+                    <div
+                      className={`aspect-[4/3] w-full overflow-hidden border-b ${
+                        isPwBatchSubject
+                          ? 'bg-[#071124] border-sky-400/20'
+                          : 'bg-[#F1F5F9] dark:bg-slate-800 border-[#E2E8F0] dark:border-slate-700/80'
+                      }`}
+                    >
                       <ProgressiveFolderImage
                         src={mat.thumbnailUrl || mat.driveUrl || mat.pdfUrl || MPS_GLASS_SOURCES.notes.fallback}
                         fallbackSrc="/liquid-glass-photos-dp.jpg"
@@ -1024,8 +1138,12 @@ export const SubjectMaterialsPage: React.FC<SubjectMaterialsPageProps> = ({
                     </div>
                     <div className="p-3 flex items-center justify-between gap-2">
                       <h3
-                        className={`text-xs sm:text-sm font-semibold text-[#0F172A] dark:text-slate-100 transition-colors line-clamp-2 min-w-0 flex-1 ${
-                          isBlueTheme ? 'group-hover:text-[#2563EB]' : 'group-hover:text-[#059669]'
+                        className={`text-xs sm:text-sm font-semibold transition-colors line-clamp-2 min-w-0 flex-1 ${
+                          isPwBatchSubject
+                            ? 'text-slate-100 group-hover:text-sky-300'
+                            : isBlueTheme
+                            ? 'text-[#0F172A] dark:text-slate-100 group-hover:text-[#2563EB]'
+                            : 'text-[#0F172A] dark:text-slate-100 group-hover:text-[#059669]'
                         }`}
                       >
                         {mat.title}
@@ -1037,6 +1155,8 @@ export const SubjectMaterialsPage: React.FC<SubjectMaterialsPageProps> = ({
                           className={`no-liquid flex items-center justify-center h-8 w-8 rounded-lg border cursor-pointer shrink-0 transition-colors ${
                             confirmDeleteId === mat.id
                               ? 'bg-rose-600 text-white border-rose-500'
+                              : isPwBatchSubject
+                              ? 'bg-rose-500/15 border-rose-400/35 text-rose-300 hover:bg-rose-500/25'
                               : 'bg-rose-50 dark:bg-rose-500/15 border-rose-200 dark:border-rose-500/30 text-rose-600 dark:text-rose-400 hover:bg-rose-100 dark:hover:bg-rose-500/25'
                           }`}
                           title="Delete"
@@ -1103,7 +1223,11 @@ export const SubjectMaterialsPage: React.FC<SubjectMaterialsPageProps> = ({
                       <div
                         className={`w-10 h-10 sm:w-11 sm:h-11 rounded-xl border flex items-center justify-center shrink-0 ${
                           isWebLinkDoc
-                            ? 'bg-teal-50 dark:bg-teal-500/15 border-teal-200 dark:border-teal-500/35 text-teal-600 dark:text-teal-400'
+                            ? isPwBatchSubject
+                              ? 'bg-teal-500/15 border-teal-400/35 text-teal-300'
+                              : 'bg-teal-50 dark:bg-teal-500/15 border-teal-200 dark:border-teal-500/35 text-teal-600 dark:text-teal-400'
+                            : isPwBatchSubject
+                            ? 'bg-[#0B152B] border-sky-400/30 text-sky-300'
                             : isBlueTheme
                             ? 'bg-[#EFF6FF] border-[#BFDBFE] text-[#2563EB]'
                             : isPdfDoc
@@ -1122,16 +1246,22 @@ export const SubjectMaterialsPage: React.FC<SubjectMaterialsPageProps> = ({
 
                       <div className="min-w-0 flex-1 space-y-0.5">
                         <h4
-                          className={`text-sm font-semibold text-[#111827] dark:text-slate-100 transition-colors line-clamp-2 leading-snug ${
-                            isBlueTheme
-                              ? 'group-hover:text-[#2563EB]'
-                              : 'group-hover:text-[#059669] dark:group-hover:text-emerald-300'
+                          className={`text-sm font-semibold transition-colors line-clamp-2 leading-snug ${
+                            isPwBatchSubject
+                              ? 'text-slate-100 group-hover:text-sky-300'
+                              : isBlueTheme
+                              ? 'text-[#111827] dark:text-slate-100 group-hover:text-[#2563EB]'
+                              : 'text-[#111827] dark:text-slate-100 group-hover:text-[#059669] dark:group-hover:text-emerald-300'
                           }`}
                         >
                           {mat.title}
                         </h4>
                         {fileFormatLabel && (
-                          <p className="text-xs font-medium text-[#6B7280] dark:text-slate-400">
+                          <p
+                            className={`text-xs font-medium ${
+                              isPwBatchSubject ? 'text-slate-400' : 'text-[#6B7280] dark:text-slate-400'
+                            }`}
+                          >
                             {fileFormatLabel}
                           </p>
                         )}
@@ -1144,7 +1274,7 @@ export const SubjectMaterialsPage: React.FC<SubjectMaterialsPageProps> = ({
                             e.stopPropagation();
                             handleOpenMaterial(mat);
                           }}
-                          className={`no-liquid inline-flex items-center justify-center h-9 px-4 rounded-full text-xs font-bold text-white cursor-pointer transition-all whitespace-nowrap ${
+                          className={`no-liquid inline-flex items-center justify-center h-9 px-4 rounded-full text-xs font-bold text-white cursor-pointer transition-colors duration-75 whitespace-nowrap ${
                             isBlueTheme
                               ? 'bg-gradient-to-r from-[#3B82F6] to-[#2563EB] hover:from-[#2563EB] hover:to-[#1D4ED8] shadow-[0_4px_12px_-4px_rgba(37,99,235,0.5)]'
                               : 'bg-gradient-to-r from-[#10B981] to-[#059669] hover:from-[#059669] hover:to-[#047857] shadow-[0_4px_12px_-4px_rgba(5,150,105,0.5)]'
@@ -1159,10 +1289,12 @@ export const SubjectMaterialsPage: React.FC<SubjectMaterialsPageProps> = ({
                             target="_blank"
                             rel="noopener noreferrer"
                             onClick={(e) => e.stopPropagation()}
-                            className={`no-liquid inline-flex items-center justify-center h-9 w-9 rounded-full text-[#4B5563] dark:text-slate-300 bg-white dark:bg-[#131A29] border cursor-pointer transition-colors shrink-0 ${
-                              isBlueTheme
-                                ? 'hover:bg-[#EFF6FF] border-[#CFE3FD] hover:border-[#60A5FA]'
-                                : 'hover:bg-[#DCFCE7] dark:hover:bg-emerald-500/15 border-[#CBE5D6] dark:border-slate-700/80 hover:border-[#34D399] dark:hover:border-emerald-500/45'
+                            className={`no-liquid inline-flex items-center justify-center h-9 w-9 rounded-full border cursor-pointer transition-colors shrink-0 ${
+                              isPwBatchSubject
+                                ? 'text-sky-200 bg-[#0B152B] hover:bg-[#102347] border-sky-400/30 hover:border-sky-400/70'
+                                : isBlueTheme
+                                ? 'text-[#4B5563] dark:text-slate-300 bg-white dark:bg-[#131A29] hover:bg-[#EFF6FF] border-[#CFE3FD] hover:border-[#60A5FA]'
+                                : 'text-[#4B5563] dark:text-slate-300 bg-white dark:bg-[#131A29] hover:bg-[#DCFCE7] dark:hover:bg-emerald-500/15 border-[#CBE5D6] dark:border-slate-700/80 hover:border-[#34D399] dark:hover:border-emerald-500/45'
                             }`}
                             title="Open in Browser"
                             aria-label={`Open ${mat.title} in new tab`}
@@ -1173,10 +1305,12 @@ export const SubjectMaterialsPage: React.FC<SubjectMaterialsPageProps> = ({
                           <button
                             type="button"
                             onClick={(e) => handleDownloadMaterial(e, mat)}
-                            className={`no-liquid inline-flex items-center justify-center h-9 w-9 rounded-full text-[#4B5563] dark:text-slate-300 bg-white dark:bg-[#131A29] border cursor-pointer transition-colors shrink-0 ${
-                              isBlueTheme
-                                ? 'hover:bg-[#EFF6FF] border-[#CFE3FD] hover:border-[#60A5FA]'
-                                : 'hover:bg-[#DCFCE7] dark:hover:bg-emerald-500/15 border-[#CBE5D6] dark:border-slate-700/80 hover:border-[#34D399] dark:hover:border-emerald-500/45'
+                            className={`no-liquid inline-flex items-center justify-center h-9 w-9 rounded-full border cursor-pointer transition-colors shrink-0 ${
+                              isPwBatchSubject
+                                ? 'text-sky-200 bg-[#0B152B] hover:bg-[#102347] border-sky-400/30 hover:border-sky-400/70'
+                                : isBlueTheme
+                                ? 'text-[#4B5563] dark:text-slate-300 bg-white dark:bg-[#131A29] hover:bg-[#EFF6FF] border-[#CFE3FD] hover:border-[#60A5FA]'
+                                : 'text-[#4B5563] dark:text-slate-300 bg-white dark:bg-[#131A29] hover:bg-[#DCFCE7] dark:hover:bg-emerald-500/15 border-[#CBE5D6] dark:border-slate-700/80 hover:border-[#34D399] dark:hover:border-emerald-500/45'
                             }`}
                             title="Download"
                             aria-label={`Download ${mat.title}`}
@@ -1192,6 +1326,8 @@ export const SubjectMaterialsPage: React.FC<SubjectMaterialsPageProps> = ({
                             className={`no-liquid flex items-center justify-center h-9 w-9 rounded-xl border cursor-pointer shrink-0 transition-colors ${
                               confirmDeleteId === mat.id
                                 ? 'bg-rose-600 text-white border-rose-500'
+                                : isPwBatchSubject
+                                ? 'bg-rose-500/15 border-rose-400/35 text-rose-300 hover:bg-rose-500/25'
                                 : 'bg-rose-50 dark:bg-rose-500/15 border-rose-200 dark:border-rose-500/30 text-rose-600 dark:text-rose-400 hover:bg-rose-100 dark:hover:bg-rose-500/25'
                             }`}
                             title="Delete"
@@ -1211,55 +1347,16 @@ export const SubjectMaterialsPage: React.FC<SubjectMaterialsPageProps> = ({
                 <button
                   type="button"
                   onClick={() => setVisibleCount((prev) => prev + 24)}
-                  className={`no-liquid inline-flex items-center justify-center gap-2 rounded-xl bg-white dark:bg-[#131A29] border h-10 px-6 text-xs font-semibold text-[#0F172A] dark:text-slate-100 cursor-pointer transition-colors shadow-sm ${
-                    isBlueTheme
-                      ? 'hover:bg-[#EFF6FF] border-[#CFE3FD] hover:border-[#60A5FA]'
-                      : 'hover:bg-[#DCFCE7] dark:hover:bg-[#059669]/15 border-[#E2E8F0] dark:border-slate-700/80 hover:border-[#34D399] dark:hover:border-[#059669]/45'
+                  className={`no-liquid inline-flex items-center justify-center gap-2 rounded-xl border h-10 px-6 text-xs font-semibold cursor-pointer transition-colors shadow-sm ${
+                    isPwBatchSubject
+                      ? 'bg-[#0B152B] hover:bg-[#102347] border-sky-400/30 hover:border-sky-400/70 text-sky-100'
+                      : isBlueTheme
+                      ? 'bg-white dark:bg-[#131A29] text-[#0F172A] dark:text-slate-100 hover:bg-[#EFF6FF] border-[#CFE3FD] hover:border-[#60A5FA]'
+                      : 'bg-white dark:bg-[#131A29] text-[#0F172A] dark:text-slate-100 hover:bg-[#DCFCE7] dark:hover:bg-[#059669]/15 border-[#E2E8F0] dark:border-slate-700/80 hover:border-[#34D399] dark:hover:border-[#059669]/45'
                   }`}
                 >
                   <span>Show More ({activeMaterials.length - visibleCount} remaining)</span>
                 </button>
-              </div>
-            )}
-
-            {/* Clean Bottom Quick-Folder Bar */}
-            {currentSubFolders.length > 1 && (
-              <div className={`${panelSurfaceClass} rounded-2xl p-2 flex items-center gap-1.5 overflow-x-auto scrollbar-none`}>
-                <button
-                  type="button"
-                  onClick={() => setSelectedSubFolderId(null)}
-                  className={`no-liquid inline-flex items-center gap-1.5 rounded-xl h-9 px-3.5 text-xs font-semibold cursor-pointer transition-colors whitespace-nowrap shrink-0 border ${
-                    isBlueTheme
-                      ? 'bg-[#EFF6FF] border-[#CFE3FD] text-[#1D4ED8] hover:bg-[#DBEAFE]'
-                      : 'bg-[#E9FBF1] border-[#C6EBD6] text-[#047857] hover:bg-[#DCFCE7]'
-                  }`}
-                >
-                  <ArrowLeft className="w-3.5 h-3.5 shrink-0" />
-                  <span>All Folders</span>
-                </button>
-
-                {currentSubFolders.map((sf) => {
-                  const isActiveSf = sf.id === selectedSubFolderId;
-                  const isLockedOnlineMcq =
-                    sf.id === 'online_mcq' && !isAdmin && !onlineMcqUnlocked;
-                  return (
-                    <button
-                      key={sf.id}
-                      type="button"
-                      onClick={() => handleSelectSubFolder(sf.id)}
-                      className={`no-liquid inline-flex items-center gap-1.5 rounded-xl h-9 px-3.5 text-xs font-semibold transition-all cursor-pointer whitespace-nowrap shrink-0 ${
-                        isActiveSf
-                          ? isBlueTheme
-                            ? 'bg-[#2563EB] text-white shadow-[0_4px_12px_-4px_rgba(37,99,235,0.55)]'
-                            : 'bg-[#059669] text-white shadow-[0_4px_12px_-4px_rgba(5,150,105,0.55)]'
-                          : 'text-[#64748B] hover:text-[#0F172A] hover:bg-slate-100'
-                      }`}
-                    >
-                      {isLockedOnlineMcq && <Lock className="w-3 h-3 shrink-0" />}
-                      <span>{sf.title}</span>
-                    </button>
-                  );
-                })}
               </div>
             )}
           </motion.div>

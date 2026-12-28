@@ -16,6 +16,7 @@ import { useStudy } from '../context/StudyContext';
 import { EXTRA_BATCH_DPS } from '../data/initialData';
 import { playSound, triggerHaptic } from '../utils/soundAndHaptics';
 import { AdminImageCropperModal, CropAspectPresetId } from './AdminImageCropperModal';
+import { DefaultFolderIcon } from './ProgressiveFolderImage';
 
 interface AdminCustomFoldersPanelProps {
   soundEnabled?: boolean;
@@ -388,7 +389,7 @@ export const AdminCustomFoldersPanel: React.FC<AdminCustomFoldersPanelProps> = (
       ? uploadedDpDataUrl
       : dpMode === 'url' && dpUrlInput.trim()
       ? dpUrlInput.trim()
-      : EXTRA_BATCH_DPS.aarambh;
+      : '';
 
   return (
     <div className="space-y-8 text-slate-900 dark:text-slate-100">
@@ -522,12 +523,16 @@ export const AdminCustomFoldersPanel: React.FC<AdminCustomFoldersPanelProps> = (
 
             <div className="flex flex-col sm:flex-row sm:items-center gap-4">
               <div className="w-20 h-20 rounded-2xl overflow-hidden border border-slate-200 dark:border-white/[0.14] bg-slate-100 dark:bg-slate-800 shrink-0 flex items-center justify-center">
-                <img
-                  src={newPreviewImage}
-                  alt="Folder DP preview"
-                  referrerPolicy="no-referrer"
-                  className="w-full h-full object-cover"
-                />
+                {newPreviewImage ? (
+                  <img
+                    src={newPreviewImage}
+                    alt="Folder DP preview"
+                    referrerPolicy="no-referrer"
+                    className="w-full h-full object-cover"
+                  />
+                ) : (
+                  <DefaultFolderIcon iconClassName="w-10 h-9" />
+                )}
               </div>
 
               <div className="flex-1 space-y-2.5 min-w-0">
@@ -802,7 +807,7 @@ export const AdminCustomFoldersPanel: React.FC<AdminCustomFoldersPanelProps> = (
         ) : (
           <div className="divide-y divide-slate-200/70 dark:divide-white/[0.08] rounded-2xl bg-white/65 dark:bg-slate-900/65 border border-slate-200/80 dark:border-white/[0.1] overflow-hidden">
             {customFolders.map((cf) => {
-              const dp = folderDpOverrides[cf.id] || cf.avatarUrl || EXTRA_BATCH_DPS.aarambh;
+              const dp = folderDpOverrides[cf.id] || cf.avatarUrl || '';
               const isBusy = busyDpFolderId === cf.id;
               const isConfirmingDelete = confirmDeleteId === cf.id;
               const isDeleting = deletingId === cf.id;
@@ -813,13 +818,17 @@ export const AdminCustomFoldersPanel: React.FC<AdminCustomFoldersPanelProps> = (
                   className="p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
                 >
                   <div className="flex items-center gap-3 min-w-0">
-                    <div className="w-12 h-12 rounded-xl overflow-hidden border border-slate-200 dark:border-white/[0.14] bg-slate-100 dark:bg-slate-800 shrink-0">
-                      <img
-                        src={dp}
-                        alt={cf.title}
-                        referrerPolicy="no-referrer"
-                        className="w-full h-full object-cover"
-                      />
+                    <div className="w-12 h-12 rounded-xl overflow-hidden border border-slate-200 dark:border-white/[0.14] bg-slate-100 dark:bg-slate-800 shrink-0 flex items-center justify-center">
+                      {dp ? (
+                        <img
+                          src={dp}
+                          alt={cf.title}
+                          referrerPolicy="no-referrer"
+                          className="w-full h-full object-cover"
+                        />
+                      ) : (
+                        <DefaultFolderIcon iconClassName="w-7 h-6" />
+                      )}
                     </div>
                     <div className="min-w-0">
                       <div className="text-sm font-bold text-slate-900 dark:text-slate-100 truncate">{cf.title}</div>
@@ -841,22 +850,24 @@ export const AdminCustomFoldersPanel: React.FC<AdminCustomFoldersPanelProps> = (
                       <span>Change DP</span>
                     </button>
 
-                    <button
-                      type="button"
-                      disabled={isBusy}
-                      onClick={() =>
-                        setCropSession({
-                          target: cf.id,
-                          imageSrc: dp,
-                          title: `Edit Photo · ${cf.title}`,
-                          defaultAspect: 'free'
-                        })
-                      }
-                      className="inline-flex items-center gap-1 h-8 px-2.5 rounded-lg bg-sky-50 hover:bg-sky-100 border border-sky-200 text-sky-700 dark:bg-sky-500/15 dark:hover:bg-sky-500/25 dark:border-sky-400/35 dark:text-sky-300 text-xs font-semibold cursor-pointer whitespace-nowrap"
-                    >
-                      <Crop className="w-3 h-3" />
-                      <span>Edit</span>
-                    </button>
+                    {dp && (
+                      <button
+                        type="button"
+                        disabled={isBusy}
+                        onClick={() =>
+                          setCropSession({
+                            target: cf.id,
+                            imageSrc: dp,
+                            title: `Edit Photo · ${cf.title}`,
+                            defaultAspect: 'free'
+                          })
+                        }
+                        className="inline-flex items-center gap-1 h-8 px-2.5 rounded-lg bg-sky-50 hover:bg-sky-100 border border-sky-200 text-sky-700 dark:bg-sky-500/15 dark:hover:bg-sky-500/25 dark:border-sky-400/35 dark:text-sky-300 text-xs font-semibold cursor-pointer whitespace-nowrap"
+                      >
+                        <Crop className="w-3 h-3" />
+                        <span>Edit</span>
+                      </button>
+                    )}
 
                     {(folderDpOverrides[cf.id] || cf.avatarUrl) && (
                       <button

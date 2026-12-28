@@ -17,6 +17,11 @@ import { TelegramModal } from './components/TelegramModal';
 import { AppLoadingScreen } from './components/AppLoadingScreen';
 import { ModeSwitchWelcomeOverlay } from './components/WelcomeBootOnboarding';
 import { AdminPinModal } from './components/AdminPinModal';
+import {
+  hasDeviceCompletedWelcomeAnimations,
+  markDeviceWelcomeAnimationsSeen
+} from './services/authAndDeviceService';
+import { checkDeviceSeenWelcomeInCloud } from './services/liveDeviceService';
 
 const AdminPortalPage = lazy(() =>
   import('./pages/AdminPortalPage').then((m) => ({ default: m.AdminPortalPage }))
@@ -107,6 +112,7 @@ export function restoreNavLevelScrollPosition(levelKey: string, fallbackTop = 0)
 const MainAppContent: React.FC = () => {
   const {
     studyMaterials,
+    customFolders,
     selectedSubjectId,
     setSelectedSubjectId,
     selectedSubFolderId,
@@ -130,7 +136,9 @@ const MainAppContent: React.FC = () => {
   } = useStudy();
 
   const [isLoading, setIsLoading] = useState<boolean>(false);
-  const [bootStage, setBootStage] = useState<'loading' | 'welcome' | 'done'>('loading');
+  const [bootStage, setBootStage] = useState<'loading' | 'welcome' | 'done'>(() =>
+    hasDeviceCompletedWelcomeAnimations() ? 'done' : 'loading'
+  );
   const [activeNavTab, setActiveNavTab] = useState<MainNavTab>(() => {
     const cached = readCachedNavTree();
     const savedTab = cached.activeNavTab as string | undefined;
@@ -176,7 +184,17 @@ const MainAppContent: React.FC = () => {
     const stopBgOptimizer = initSilentBackgroundOptimizer(uiMode);
     const stopGlassTracker = initLiquidGlassRefractionTracker();
 
+    let active = true;
+    if (!hasDeviceCompletedWelcomeAnimations()) {
+      void checkDeviceSeenWelcomeInCloud().then((seenBefore) => {
+        if (!active || !seenBefore) return;
+        markDeviceWelcomeAnimationsSeen();
+        setBootStage('done');
+      });
+    }
+
     return () => {
+      active = false;
       stopBgOptimizer();
       stopGlassTracker();
     };
@@ -250,6 +268,7 @@ const MainAppContent: React.FC = () => {
       setIsAdminPortalOpen(false);
       setIsAdminPinModalOpen(false);
       setIsTelegramModalOpen(false);
+      setBootStage('loading');
       resetModalSavedScrollPosition();
       window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
     };
@@ -282,7 +301,7 @@ const MainAppContent: React.FC = () => {
 
   const [isTelegramModalOpen, setIsTelegramModalOpen] = useState<boolean>(false);
   const [telegramLoginEpoch, setTelegramLoginEpoch] = useState<number>(0);
-  const prevTelegramZoneRef = useRef<'none' | 'dashboard' | 'next_toppers' | 'other'>('none');
+  const prevTelegramZoneRef = useRef<'none' | 'dashboard' | 'other'>('none');
 
   useEffect(() => {
     const handleUserLoggedIn = () => {
@@ -303,21 +322,19 @@ const MainAppContent: React.FC = () => {
     }
   }, [lightsOutEnabled, isAdmin, setActivePreviewMaterial]);
 
-  const currentTelegramZone: 'dashboard' | 'next_toppers' | 'other' =
+  const currentTelegramZone: 'dashboard' | 'other' =
     !(isAdminPortalOpen && isAdmin) &&
     activeNavTab === 'explore' &&
+    homeView === 'root' &&
     !selectedSubjectId &&
     !activePreviewMaterial
-      ? homeView === 'root'
-        ? 'dashboard'
-        : homeView === 'next_toppers'
-        ? 'next_toppers'
-        : 'other'
+      ? 'dashboard'
       : 'other';
 
   useEffect(() => {
     if (lightsOutEnabled && !isAdmin) {
       prevTelegramZoneRef.current = 'other';
+      setIsTelegramModalOpen(false);
       return;
     }
     if (bootStage !== 'done') {
@@ -326,10 +343,12 @@ const MainAppContent: React.FC = () => {
     const prevZone = prevTelegramZoneRef.current;
     prevTelegramZoneRef.current = currentTelegramZone;
 
-    if (
-      (currentTelegramZone === 'dashboard' || currentTelegramZone === 'next_toppers') &&
-      prevZone !== currentTelegramZone
-    ) {
+    if (currentTelegramZone !== 'dashboard') {
+      setIsTelegramModalOpen(false);
+      return;
+    }
+
+    if (prevZone !== 'dashboard') {
       const timer = window.setTimeout(() => {
         setIsTelegramModalOpen(true);
       }, 360);
@@ -429,6 +448,52 @@ const MainAppContent: React.FC = () => {
               selSubLower.startsWith('next_toppers'))
         )));
 
+  const isPwViewportActive = (() => {
+    if (isAdminPortalOpen && isAdmin) return false;
+    if (activeNavTab !== 'explore') return false;
+    if (isNextToppersViewportActive) return false;
+
+    const homeLower = (homeView || '').trim().toLowerCase();
+    if (homeLower === 'pw' || homeLower === 'project_45' || homeLower === 'udaan_10') {
+      return true;
+    }
+
+    const isPwAncestor = (startId: string): boolean => {
+      const visited = new Set<string>();
+      let cursor = startId.trim().toLowerCase();
+      while (cursor && !visited.has(cursor)) {
+        visited.add(cursor);
+        if (cursor === 'pw' || cursor === 'project_45' || cursor === 'udaan_10') {
+          return true;
+        }
+        const cf = customFolders.find((f) => f.id.toLowerCase() === cursor);
+        if (!cf) break;
+        const pLower = (cf.parentId || '').trim().toLowerCase();
+        if (pLower === 'pw' || pLower === 'project_45' || pLower === 'udaan_10') {
+          return true;
+        }
+        cursor = pLower;
+      }
+      return false;
+    };
+
+    if (homeLower && homeLower !== 'root' && isPwAncestor(homeLower)) {
+      return true;
+    }
+
+    if (selSubLower) {
+      if (
+        selSubLower.startsWith('p45_') ||
+        selSubLower.startsWith('udaan_') ||
+        isPwAncestor(selSubLower)
+      ) {
+        return true;
+      }
+    }
+
+    return false;
+  })();
+
   const isPortalSubViewActive =
     !(isAdminPortalOpen && isAdmin) &&
     activeNavTab === 'explore' &&
@@ -441,7 +506,9 @@ const MainAppContent: React.FC = () => {
       <div
         data-ui-mode="varom"
         className={`min-h-screen w-full antialiased flex flex-col relative font-sans transition-colors duration-200 varom-ui-active ${
-          isNextToppersViewportActive
+          isPwViewportActive
+            ? 'pw-storm-active bg-[#030712] text-slate-100 selection:bg-sky-500/30 selection:text-sky-100'
+            : isNextToppersViewportActive
             ? 'bg-[#E5F6ED] text-[#0F172A] selection:bg-emerald-500/20 selection:text-emerald-950'
             : 'bg-[#EAF3FD] text-[#0F172A] selection:bg-sky-500/20 selection:text-blue-950'
         }`}
@@ -450,6 +517,7 @@ const MainAppContent: React.FC = () => {
       <AmbientSmokeBackground
         subjectId={selectedSubjectId}
         isNextToppersActive={isNextToppersViewportActive}
+        isPwActive={isPwViewportActive}
       />
 
       <div id="ambient-effects-root" className="fixed inset-0 pointer-events-none z-0 overflow-hidden" />
@@ -551,7 +619,7 @@ const MainAppContent: React.FC = () => {
         </main>
 
         <Footer
-          forceDarkCanvas={false}
+          forceDarkCanvas={isPwViewportActive}
           accentTone={isNextToppersViewportActive ? 'emerald' : 'blue'}
         />
       </div>
@@ -597,7 +665,7 @@ const MainAppContent: React.FC = () => {
       />
 
       <TelegramModal
-        isOpen={isTelegramModalOpen}
+        isOpen={isTelegramModalOpen && currentTelegramZone === 'dashboard'}
         onClose={handleTelegramClose}
       />
 
@@ -619,6 +687,7 @@ const MainAppContent: React.FC = () => {
         <ModeSwitchWelcomeOverlay
           mode={bootStage === 'welcome' ? 'varom' : null}
           onDismiss={() => {
+            markDeviceWelcomeAnimationsSeen();
             setBootStage('done');
           }}
         />

@@ -1,5 +1,4 @@
-import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import {
   AnimationTier,
   DEVICE_PROFILE_EVENT,
@@ -17,8 +16,7 @@ export type CrispBlurIntensity = 'micro' | 'crisp' | 'hard' | 'home';
 const CRISP_BLUR_EVENT = 'sapro:crisp-blur-transition';
 
 /**
- * Fires a hard, crisp full-viewport optical blur transition veil from anywhere in the app
- * (top-level sections, batch/folder clicks, onboarding -> Home entry, Admin tabs).
+ * Emits a lightweight navigation transition event without blocking pointer frames.
  */
 export function emitCrispBlurTransition(intensity: CrispBlurIntensity = 'crisp'): void {
   if (typeof window === 'undefined') return;
@@ -60,58 +58,12 @@ const MotionBlurContext = createContext<MotionBlurContextType>({
   triggerSectionBlur: emitCrispBlurTransition
 });
 
-interface ActiveBlurVeil {
-  id: number;
-  intensity: CrispBlurIntensity;
-  dark: boolean;
-}
-
-function detectDarkSurfaceActive(): boolean {
-  if (typeof document === 'undefined') return false;
-  return (
-    document.documentElement.classList.contains('dark') ||
-    Boolean(document.querySelector('[data-ui-mode="old"], [data-ui-mode="sudharshan"]'))
-  );
-}
-
 export const MotionBlurProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [profile, setProfile] = useState<DeviceProfile>(() => getCachedDeviceProfile());
   const [runtime, setRuntime] = useState<RuntimeOptimizationState>(() => getRuntimeOptimizationState());
-  const [activeVeil, setActiveVeil] = useState<ActiveBlurVeil | null>(null);
-  const veilTimerRef = useRef<number | null>(null);
-  const veilSeqRef = useRef<number>(0);
 
-  const fireVeil = useCallback((intensity: CrispBlurIntensity = 'crisp') => {
-    if (typeof window === 'undefined') return;
-    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
-    if (
-      document.documentElement.classList.contains('low-end-device') ||
-      getCachedDeviceProfile().isLowEnd ||
-      getRuntimeOptimizationState().animationTier === 'calm'
-    ) {
-      return;
-    }
-
-    veilSeqRef.current += 1;
-    const nextId = veilSeqRef.current;
-    const dark = detectDarkSurfaceActive();
-    setActiveVeil({ id: nextId, intensity, dark });
-
-    if (veilTimerRef.current !== null) {
-      window.clearTimeout(veilTimerRef.current);
-    }
-    const durationMs =
-      intensity === 'home'
-        ? 500
-        : intensity === 'hard'
-        ? 380
-        : intensity === 'micro'
-        ? 250
-        : 340;
-    veilTimerRef.current = window.setTimeout(() => {
-      setActiveVeil((prev) => (prev && prev.id === nextId ? null : prev));
-      veilTimerRef.current = null;
-    }, durationMs);
+  const fireVeil = useCallback((_intensity: CrispBlurIntensity = 'crisp') => {
+    // No-op: view-level CSS animations handle crisp transitions directly on the compositor without full-tree re-renders
   }, []);
 
   useEffect(() => {
@@ -135,62 +87,37 @@ export const MotionBlurProvider: React.FC<{ children: React.ReactNode }> = ({ ch
       }
     };
 
-    const onCrispBlurEvent = (ev: Event) => {
-      const custom = ev as CustomEvent<{ intensity?: CrispBlurIntensity }>;
-      fireVeil(custom.detail?.intensity || 'crisp');
-    };
-
     window.addEventListener(DEVICE_PROFILE_EVENT, onProfileChange);
-    window.addEventListener(CRISP_BLUR_EVENT, onCrispBlurEvent);
     const unsubRuntime = subscribeRuntimeOptimization((nextState) => {
       setRuntime(nextState);
     });
 
     return () => {
       window.removeEventListener(DEVICE_PROFILE_EVENT, onProfileChange);
-      window.removeEventListener(CRISP_BLUR_EVENT, onCrispBlurEvent);
       unsubRuntime();
-      if (veilTimerRef.current !== null) {
-        window.clearTimeout(veilTimerRef.current);
-        veilTimerRef.current = null;
-      }
     };
-  }, [fireVeil]);
+  }, [profile]);
 
   const deviceTier: 'standard' | 'high' = profile.animationTier === 'full' ? 'high' : 'standard';
 
-  const veilNode =
-    activeVeil && typeof document !== 'undefined'
-      ? createPortal(
-          <div
-            key={`sapro-veil-${activeVeil.id}`}
-            aria-hidden="true"
-            className={`sapro-blur-veil sapro-blur-veil--${activeVeil.intensity} ${
-              activeVeil.dark
-                ? 'bg-[#0B0F17]/40'
-                : 'bg-[#EEF6FF]/38'
-            }`}
-          />,
-          document.body
-        )
-      : null;
+  const contextValue = useMemo<MotionBlurContextType>(
+    () => ({
+      motionBlurEnabled: true,
+      deviceTier,
+      isLowEndDevice: profile.isLowEnd || runtime.animationTier === 'calm',
+      animationTier: runtime.animationTier,
+      enableBackdropBlur: runtime.enableBackdropBlur,
+      enableAmbientOrbs: runtime.enableAmbientOrbs,
+      viewportRootMargin: runtime.viewportRootMargin,
+      notesSyncDebounceMs: runtime.notesSyncDebounceMs,
+      triggerSectionBlur: fireVeil
+    }),
+    [deviceTier, profile.isLowEnd, runtime, fireVeil]
+  );
 
   return (
-    <MotionBlurContext.Provider
-      value={{
-        motionBlurEnabled: true,
-        deviceTier,
-        isLowEndDevice: profile.isLowEnd || runtime.animationTier === 'calm',
-        animationTier: runtime.animationTier,
-        enableBackdropBlur: runtime.enableBackdropBlur,
-        enableAmbientOrbs: runtime.enableAmbientOrbs,
-        viewportRootMargin: runtime.viewportRootMargin,
-        notesSyncDebounceMs: runtime.notesSyncDebounceMs,
-        triggerSectionBlur: fireVeil
-      }}
-    >
+    <MotionBlurContext.Provider value={contextValue}>
       {children}
-      {veilNode}
     </MotionBlurContext.Provider>
   );
 };

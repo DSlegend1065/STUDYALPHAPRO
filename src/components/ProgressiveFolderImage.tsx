@@ -21,6 +21,24 @@ interface ProgressiveFolderImageProps {
   onAllFailed?: () => void;
 }
 
+export const DefaultFolderIcon: React.FC<{
+  className?: string;
+  iconClassName?: string;
+}> = ({
+  className = 'w-full h-full flex items-center justify-center bg-[#EFF6FF] dark:bg-slate-800/85',
+  iconClassName = 'w-9 h-8 sm:w-11 sm:h-9'
+}) => (
+  <div className={className} aria-hidden="true">
+    <svg viewBox="0 0 36 32" className={`${iconClassName} block drop-shadow-[0_2px_6px_rgba(232,190,66,0.28)]`}>
+      <path
+        d="M2 6C2 3.79 3.79 2 6 2H13.2C14.26 2 15.28 2.42 16.03 3.17L18.2 5.34C18.67 5.81 19.31 6.08 19.98 6.08H30C32.21 6.08 34 7.87 34 10.08V12H2V6Z"
+        fill="#E8BE42"
+      />
+      <rect x="2" y="8" width="32" height="22" rx="3.5" fill="#F5D55C" />
+    </svg>
+  </div>
+);
+
 /**
  * Ultra-Speed Zero-Delay Folder & DP Image Renderer
  * Serves IndexedDB-cached folder DPs synchronously from in-memory blob URLs on revisits,
@@ -36,19 +54,20 @@ const ProgressiveFolderImageInner: React.FC<ProgressiveFolderImageProps> = ({
   imgStyle,
   onAllFailed
 }) => {
+  const cleanInitialSrc = (src || '').trim();
   const imgRef = useRef<HTMLImageElement | null>(null);
   const loadedFromNetworkRef = useRef<boolean>(false);
-  const [activeSrc, setActiveSrc] = useState<string>(src);
+  const [activeSrc, setActiveSrc] = useState<string>(cleanInitialSrc);
   const [cachedBlobUrl, setCachedBlobUrl] = useState<string | null>(() =>
-    getCachedFolderDpUrlSync(src)
+    cleanInitialSrc ? getCachedFolderDpUrlSync(cleanInitialSrc) : null
   );
   const [blobFailed, setBlobFailed] = useState<boolean>(false);
   const [disableModernVariants, setDisableModernVariants] = useState<boolean>(false);
   const [fallbackTried, setFallbackTried] = useState<boolean>(false);
-  const [failedCompletely, setFailedCompletely] = useState<boolean>(false);
+  const [failedCompletely, setFailedCompletely] = useState<boolean>(!cleanInitialSrc);
 
   const activeBlobUrl = !blobFailed ? cachedBlobUrl : null;
-  const isWarm = Boolean(activeBlobUrl) || isImageWarmInMemory(activeSrc);
+  const isWarm = Boolean(activeBlobUrl) || (Boolean(activeSrc) && isImageWarmInMemory(activeSrc));
   const isEager = priority === 'high' || isWarm || activeSrc.startsWith('/');
 
   const handleImgRef = useCallback(
@@ -63,15 +82,16 @@ const ProgressiveFolderImageInner: React.FC<ProgressiveFolderImageProps> = ({
   );
 
   useEffect(() => {
+    const nextSrc = (src || '').trim();
     loadedFromNetworkRef.current = false;
-    setActiveSrc(src);
-    setCachedBlobUrl(getCachedFolderDpUrlSync(src));
+    setActiveSrc(nextSrc);
+    setCachedBlobUrl(nextSrc ? getCachedFolderDpUrlSync(nextSrc) : null);
     setBlobFailed(false);
     setDisableModernVariants(false);
     setFallbackTried(false);
-    setFailedCompletely(false);
-    if (isImageWarmInMemory(src)) {
-      markImageWarmInMemory(src);
+    setFailedCompletely(!nextSrc);
+    if (nextSrc && isImageWarmInMemory(nextSrc)) {
+      markImageWarmInMemory(nextSrc);
     }
   }, [src]);
 
@@ -129,15 +149,10 @@ const ProgressiveFolderImageInner: React.FC<ProgressiveFolderImageProps> = ({
     }
   };
 
-  if (failedCompletely) {
+  if (failedCompletely || !activeSrc) {
     return (
-      <div
-        className={`${wrapperClassName} flex items-center justify-center bg-gradient-to-br from-sky-100 to-cyan-100 dark:from-slate-800 dark:to-slate-900`}
-        aria-label={alt}
-      >
-        <span className="text-xs font-bold text-slate-600 dark:text-slate-300 px-2 text-center truncate">
-          {alt}
-        </span>
+      <div className={wrapperClassName} aria-label={alt}>
+        <DefaultFolderIcon />
       </div>
     );
   }

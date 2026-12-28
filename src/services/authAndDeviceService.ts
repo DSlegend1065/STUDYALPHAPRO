@@ -183,6 +183,22 @@ const LOCKED_UID_STORAGE_KEY = 'sapro_permanent_ui_uid_v10';
 const ACTIVE_UI_OVERRIDE_KEY = 'sapro_active_ui_override_v10';
 const DEFERRED_SIGNIN_KEY = 'sapro_signin_deferred_v10';
 const GLOBAL_RESTART_ACK_KEY = 'sapro_last_global_restart_ts_v6';
+const WELCOME_ANIMATIONS_SEEN_KEY = 'sapro_welcome_animations_seen_v1';
+
+export function hasDeviceCompletedWelcomeAnimations(): boolean {
+  try {
+    return localStorage.getItem(WELCOME_ANIMATIONS_SEEN_KEY) === 'true';
+  } catch {
+    return false;
+  }
+}
+
+export function markDeviceWelcomeAnimationsSeen(): void {
+  try {
+    getOrCreateRecognizedDeviceId();
+    localStorage.setItem(WELCOME_ANIMATIONS_SEEN_KEY, 'true');
+  } catch {}
+}
 
 let pendingLegacyDeviceIdsToRemove: string[] = [];
 
@@ -249,6 +265,7 @@ export function runFreshEpochResetIfNeeded(): boolean {
     localStorage.removeItem(ACTIVE_UI_OVERRIDE_KEY);
     localStorage.removeItem(DEVICE_ID_STORAGE_KEY);
     localStorage.removeItem(DEFERRED_SIGNIN_KEY);
+    localStorage.removeItem(WELCOME_ANIMATIONS_SEEN_KEY);
     clearAllLocalKeyActivations();
 
     // Clear any stale cached Udaan batch DP override so the updated official DP displays immediately
@@ -1307,6 +1324,7 @@ export function clearLocalUiAndTempStateOnRemoteReset(resetTs: number): void {
     localStorage.removeItem('sapro_device_key_verification_v1');
     localStorage.removeItem('study_alpha_exclusive_unlocked_v2');
     localStorage.removeItem('study_alpha_telegram_welcomed');
+    localStorage.removeItem(WELCOME_ANIMATIONS_SEEN_KEY);
   } catch {}
 
   try {
@@ -1333,6 +1351,7 @@ export function clearLocalStateForFullDeviceRestart(restartTs: number): void {
     localStorage.removeItem(LOCKED_UI_STORAGE_KEY);
     localStorage.removeItem(LOCKED_UID_STORAGE_KEY);
     localStorage.removeItem(DEFERRED_SIGNIN_KEY);
+    localStorage.removeItem(WELCOME_ANIMATIONS_SEEN_KEY);
     clearAllLocalKeyActivations();
   } catch {}
 

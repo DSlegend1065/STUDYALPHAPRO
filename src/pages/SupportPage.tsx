@@ -304,7 +304,7 @@ export const SupportPage: React.FC = () => {
           initial={{ opacity: 0, y: 16, scale: 0.96 }}
           animate={{ opacity: 1, y: 0, scale: 1 }}
           transition={{ ...FLUID_SPRING, delay: 0.12 }}
-          className="coloros-folder-card relative overflow-hidden rounded-[24px] bg-gradient-to-br from-[#FFF0F7] via-[#FFE2F0] to-[#FCD6E9] dark:from-[#2A1020] dark:via-[#1F0C18] dark:to-[#2D1225] border border-pink-300/90 dark:border-pink-400/45 hover:border-pink-400 dark:hover:border-pink-300/80 p-5 sm:p-6 flex flex-col justify-between gap-4 sm:col-span-2 lg:col-span-1 shadow-[0_14px_34px_-12px_rgba(244,114,182,0.48)] dark:shadow-[0_14px_34px_-10px_rgba(236,72,153,0.36)] hover:shadow-[0_18px_40px_-10px_rgba(236,72,153,0.5)] transition-[border-color,box-shadow] duration-200"
+          className="coloros-folder-card relative overflow-hidden rounded-[24px] bg-gradient-to-br from-[#FFF0F7] via-[#FFE2F0] to-[#FCD6E9] dark:from-[#2A1020] dark:via-[#1F0C18] dark:to-[#2D1225] border border-pink-300/90 dark:border-pink-400/45 hover:border-pink-400 dark:hover:border-pink-300/80 p-5 sm:p-6 flex flex-col justify-between gap-4 sm:col-span-2 lg:col-span-1 shadow-[0_14px_34px_-12px_rgba(244,114,182,0.48)] dark:shadow-[0_14px_34px_-10px_rgba(236,72,153,0.36)] transition-colors duration-75"
         >
           {/* Dreamy blush aura & cute floating hearts */}
           <div className="pointer-events-none absolute -top-10 -right-10 w-36 h-36 rounded-full bg-pink-300/35 dark:bg-pink-500/20 blur-2xl" />

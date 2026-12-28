@@ -21,7 +21,7 @@ import {
   SlidersHorizontal
 } from 'lucide-react';
 import { playSound, triggerHaptic } from '../utils/soundAndHaptics';
-import { ProgressiveFolderImage } from '../components/ProgressiveFolderImage';
+import { DefaultFolderIcon, ProgressiveFolderImage } from '../components/ProgressiveFolderImage';
 import { MpsDpVideo } from '../components/MpsDpVideo';
 import { InstagramLiveFollowersCard } from '../components/InstagramLiveFollowersCard';
 import { useMotionBlur, emitCrispBlurTransition } from '../context/MotionBlurContext';
@@ -256,62 +256,56 @@ export const HomePage: React.FC<HomePageProps> = ({
   };
 
   const getFolderPopMotion = (idx: number) => {
-    const cappedIdx = Math.min(idx, 7);
+    const cappedIdx = Math.min(idx, 5);
     if (isLowEndDevice) {
       return {
-        initial: { opacity: 0, scale: 0.86, y: 14 },
+        initial: { opacity: 0, scale: 0.94, y: 8 },
         animate: { opacity: 1, scale: 1, y: 0 },
-        transition: { duration: 0.25, ease: FAST_EASE, delay: 0.03 + cappedIdx * 0.045 }
+        transition: { duration: 0.12, ease: FAST_EASE, delay: cappedIdx * 0.014 }
       };
     }
     return {
-      initial: { opacity: 0, scale: 0.74, y: 26 },
+      initial: { opacity: 0, scale: 0.9, y: 12 },
       animate: { opacity: 1, scale: 1, y: 0 },
       transition: {
         type: 'spring' as const,
-        stiffness: 430,
-        damping: 17,
-        mass: 0.7,
-        delay: 0.04 + cappedIdx * 0.06
+        stiffness: 560,
+        damping: 30,
+        mass: 0.55,
+        delay: cappedIdx * 0.016
       }
     };
   };
 
   const getRootFolderPopMotion = (idx: number) => {
-    const cappedIdx = Math.min(idx, 7);
+    const cappedIdx = Math.min(idx, 5);
     if (!playInitialFolderPop) {
       return {
-        initial: isLowEndDevice
-          ? { opacity: 0, scale: 0.94, y: 12 }
-          : { opacity: 0, scale: 0.88, y: 16, filter: 'blur(8px)' },
-        animate: isLowEndDevice
-          ? { opacity: 1, scale: 1, y: 0 }
-          : { opacity: 1, scale: 1, y: 0, filter: 'blur(0px)' },
+        initial: { opacity: 0, scale: 0.94, y: 8 },
+        animate: { opacity: 1, scale: 1, y: 0 },
         transition: {
-          type: 'spring' as const,
-          stiffness: 380,
-          damping: 22,
-          mass: 0.72,
-          delay: 0.03 + cappedIdx * 0.045
+          duration: 0.12,
+          ease: FAST_EASE,
+          delay: cappedIdx * 0.014
         }
       };
     }
     if (isLowEndDevice) {
       return {
-        initial: { opacity: 0, scale: 0.84, y: 18 },
+        initial: { opacity: 0, scale: 0.92, y: 10 },
         animate: { opacity: 1, scale: 1, y: 0 },
-        transition: { duration: 0.34, ease: FAST_EASE, delay: 0.05 + cappedIdx * 0.065 }
+        transition: { duration: 0.14, ease: FAST_EASE, delay: cappedIdx * 0.018 }
       };
     }
     return {
-      initial: { opacity: 0, scale: 0.72, y: 30, filter: 'blur(14px)' },
-      animate: { opacity: 1, scale: 1, y: 0, filter: 'blur(0px)' },
+      initial: { opacity: 0, scale: 0.88, y: 14 },
+      animate: { opacity: 1, scale: 1, y: 0 },
       transition: {
         type: 'spring' as const,
-        stiffness: 390,
-        damping: 18,
-        mass: 0.76,
-        delay: 0.06 + cappedIdx * 0.085
+        stiffness: 540,
+        damping: 28,
+        mass: 0.58,
+        delay: cappedIdx * 0.02
       }
     };
   };
@@ -345,12 +339,12 @@ export const HomePage: React.FC<HomePageProps> = ({
         );
       })
       .map((f) => {
-        const dp = folderDpOverrides[f.id] || f.avatarUrl || EXTRA_BATCH_DPS.aarambh;
+        const dp = folderDpOverrides[f.id] || f.avatarUrl || '';
         return {
           id: f.id,
           title: f.title,
           image: dp,
-          isVideo: Boolean(dp.endsWith('.mp4') || dp.endsWith('.webm'))
+          isVideo: Boolean(dp && (dp.endsWith('.mp4') || dp.endsWith('.webm')))
         };
       });
 
@@ -502,12 +496,12 @@ export const HomePage: React.FC<HomePageProps> = ({
       default: {
         const customBatch = customFolders.find((f) => f.id === effectiveBatchView);
         if (customBatch) {
-          const dp = folderDpOverrides[customBatch.id] || customBatch.avatarUrl || EXTRA_BATCH_DPS.aarambh;
+          const dp = folderDpOverrides[customBatch.id] || customBatch.avatarUrl || '';
           return {
             id: customBatch.id,
             title: customBatch.title,
             image: dp,
-            isVideo: Boolean(dp.endsWith('.mp4') || dp.endsWith('.webm'))
+            isVideo: Boolean(dp && (dp.endsWith('.mp4') || dp.endsWith('.webm')))
           };
         }
         return null;
@@ -527,7 +521,7 @@ export const HomePage: React.FC<HomePageProps> = ({
       .map((f) => ({
         id: f.id,
         title: f.title,
-        image: folderDpOverrides[f.id] || f.avatarUrl || EXTRA_BATCH_DPS.aarambh,
+        image: folderDpOverrides[f.id] || f.avatarUrl || '',
         languageTag: 'Hinglish',
         subtitleLine1: 'Complete Batch Lectures & Notes',
         subtitleLine2: 'Full Access • Watch Anytime'
@@ -619,7 +613,7 @@ export const HomePage: React.FC<HomePageProps> = ({
         title: f.title,
         code: f.code || 'SUBJ',
         description: f.description || `${f.title} Directory`,
-        avatarUrl: folderDpOverrides[f.id] || f.avatarUrl || EXTRA_BATCH_DPS.aarambh
+        avatarUrl: folderDpOverrides[f.id] || f.avatarUrl || ''
       }));
 
     const batchPrefixMap: Record<string, string> = {
@@ -673,6 +667,27 @@ export const HomePage: React.FC<HomePageProps> = ({
     effectiveBatchView === 'next_toppers' ||
     effectiveBatchView === 'aarambh' ||
     effectiveBatchView === 'abhay_26';
+
+  const isPwStormView = useMemo(() => {
+    const viewLower = (effectiveBatchView || '').trim().toLowerCase();
+    if (!viewLower || viewLower === 'root') return false;
+    if (viewLower === 'pw' || viewLower === 'project_45' || viewLower === 'udaan_10') {
+      return true;
+    }
+    const visited = new Set<string>();
+    let cursor = viewLower;
+    while (cursor && !visited.has(cursor)) {
+      visited.add(cursor);
+      const cf = customFolders.find((f) => f.id.toLowerCase() === cursor);
+      if (!cf) break;
+      const pLower = (cf.parentId || '').trim().toLowerCase();
+      if (pLower === 'pw' || pLower === 'project_45' || pLower === 'udaan_10') {
+        return true;
+      }
+      cursor = pLower;
+    }
+    return false;
+  }, [effectiveBatchView, customFolders]);
 
   const getNextToppersFolderStats = (subjectId: string) => {
     let lectures = 0;
@@ -796,18 +811,6 @@ export const HomePage: React.FC<HomePageProps> = ({
     setSelectedSubFolderId(null);
     setCurrentView('root');
     restoreNavLevelScrollPosition('batch-root', 0);
-  };
-
-  const handleNavigateToParentBatch = (parentId: BatchViewId) => {
-    playSound('click', soundEnabled);
-    triggerHaptic('light', hapticsEnabled);
-    emitCrispBlurTransition('crisp');
-    setSearchQuery('');
-    setSelectedCategory('All (Class 10th)');
-    setSelectedSubjectId(null);
-    setSelectedSubFolderId(null);
-    setCurrentView(parentId);
-    restoreNavLevelScrollPosition(`batch-${parentId}`, 0);
   };
 
   const handleBackOneBatchLevel = () => {
@@ -952,13 +955,7 @@ export const HomePage: React.FC<HomePageProps> = ({
 
   // Renders sub-batch cards (Project 45, Custom Sub-Batches) with Next Toppers clean 16:9 poster layout in blue
   const renderScreenshotStyledBatchCards = () => (
-    <div
-      className={
-        subBatchFolders.length === 1
-          ? 'sapro-hover-scope grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-5'
-          : 'sapro-hover-scope grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-5'
-      }
-    >
+    <div className="sapro-hover-scope grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-5">
       {subBatchFolders.map((sb, idx) => {
         const isEnrolled = enrolledNtBatches.includes(sb.id);
         return (
@@ -969,25 +966,40 @@ export const HomePage: React.FC<HomePageProps> = ({
             className="sapro-web-card nt-3d-card group rounded-[20px] overflow-hidden cursor-pointer flex flex-col"
           >
             {/* Pure Unobstructed 16:9 Batch Poster */}
-            <div className="relative aspect-[16/9] w-full overflow-hidden bg-[#F1F5F9] border-b border-[#D5E6FE]">
+            <div
+              className={`relative aspect-[16/9] w-full overflow-hidden border-b ${
+                isPwStormView
+                  ? 'bg-[#071124] border-sky-400/20'
+                  : 'bg-[#EFF6FF] border-[#D5E6FE]'
+              }`}
+            >
               <ProgressiveFolderImage
                 src={sb.image}
-                fallbackSrc={EXTRA_BATCH_DPS.pw}
                 alt={sb.title}
                 priority="high"
                 wrapperClassName="absolute inset-0 w-full h-full overflow-hidden"
-                className="w-full h-full object-cover object-center transition-transform duration-500 ease-out group-hover:scale-[1.03]"
+                className="w-full h-full object-cover object-center transition-transform duration-100 ease-out group-hover:scale-[1.03]"
               />
             </div>
 
             {/* Clean Course Title & Actions */}
             <div className="p-4 sm:p-5 flex-1 flex flex-col justify-between gap-4">
               <div className="space-y-1">
-                <h3 className="text-base sm:text-[17px] font-bold tracking-tight text-[#0F172A] group-hover:text-[#2563EB] transition-colors leading-snug">
+                <h3
+                  className={`text-base sm:text-[17px] font-bold tracking-tight transition-colors leading-snug ${
+                    isPwStormView
+                      ? 'text-white group-hover:text-sky-300'
+                      : 'text-[#0F172A] group-hover:text-[#2563EB]'
+                  }`}
+                >
                   {sb.title}
                 </h3>
                 {sb.subtitleLine1 && (
-                  <p className="text-xs font-medium text-[#64748B] truncate">
+                  <p
+                    className={`text-xs font-medium truncate ${
+                      isPwStormView ? 'text-slate-300' : 'text-[#64748B]'
+                    }`}
+                  >
                     {sb.subtitleLine1}
                   </p>
                 )}
@@ -1000,7 +1012,11 @@ export const HomePage: React.FC<HomePageProps> = ({
                     e.stopPropagation();
                     handleOpenBatch(sb.id);
                   }}
-                  className="no-liquid sm:flex-1 rounded-xl h-10 px-4 text-xs sm:text-sm font-semibold text-white bg-[#2563EB] hover:bg-[#1D4ED8] active:scale-[0.98] flex items-center justify-center cursor-pointer transition-all whitespace-nowrap shadow-[0_8px_18px_-10px_rgba(37,99,235,0.55)]"
+                  className={`no-liquid sm:flex-1 rounded-xl h-10 px-4 text-xs sm:text-sm font-semibold text-white active:scale-[0.98] flex items-center justify-center cursor-pointer transition-colors duration-75 whitespace-nowrap ${
+                    isPwStormView
+                      ? 'bg-gradient-to-r from-sky-500 to-blue-600 hover:from-sky-400 hover:to-blue-500 shadow-[0_8px_22px_-8px_rgba(56,189,248,0.6)]'
+                      : 'bg-[#2563EB] hover:bg-[#1D4ED8] shadow-[0_8px_18px_-10px_rgba(37,99,235,0.55)]'
+                  }`}
                 >
                   <span>Begin Learning</span>
                 </button>
@@ -1011,9 +1027,13 @@ export const HomePage: React.FC<HomePageProps> = ({
                     e.stopPropagation();
                     toggleEnrollNtBatch(sb.id, sb.title);
                   }}
-                  className={`no-liquid sm:shrink-0 rounded-xl h-10 px-4 text-xs sm:text-sm font-semibold border active:scale-[0.98] inline-flex items-center justify-center gap-1.5 cursor-pointer transition-all whitespace-nowrap ${
+                  className={`no-liquid sm:shrink-0 rounded-xl h-10 px-4 text-xs sm:text-sm font-semibold border active:scale-[0.98] inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors duration-75 whitespace-nowrap ${
                     isEnrolled
-                      ? 'bg-[#EFF6FF] border-[#93C5FD] text-[#1D4ED8] hover:bg-[#DBEAFE]'
+                      ? isPwStormView
+                        ? 'bg-sky-500/20 border-sky-400/45 text-sky-200 hover:bg-sky-500/30'
+                        : 'bg-[#EFF6FF] border-[#93C5FD] text-[#1D4ED8] hover:bg-[#DBEAFE]'
+                      : isPwStormView
+                      ? 'bg-[#0B152B] hover:bg-[#102040] border-sky-400/25 text-slate-200'
                       : 'bg-white hover:bg-[#F8FAFC] border-[#E2E8F0] text-[#475569]'
                   }`}
                 >
@@ -1055,7 +1075,7 @@ export const HomePage: React.FC<HomePageProps> = ({
                       alt="Study Alpha Pro"
                       priority="high"
                       wrapperClassName="w-full h-full overflow-hidden rounded-[19px] bg-slate-900"
-                      className="w-full h-full object-cover rounded-[19px] transition-transform duration-300 group-hover:scale-105"
+                      className="w-full h-full object-cover rounded-[19px] transition-transform duration-100 ease-out group-hover:scale-105"
                     />
                   </div>
                 </button>
@@ -1160,32 +1180,31 @@ export const HomePage: React.FC<HomePageProps> = ({
                               batchId={batch.id}
                               motionProps={getRootFolderPopMotion(idx)}
                               onClick={() => handleOpenBatch(batch.id)}
-                              className="group aspect-square w-full rounded-[18px] p-2 sm:p-2.5 bg-white/95 border border-sky-200/85 shadow-[0_10px_26px_-14px_rgba(37,99,235,0.16)] hover:border-blue-300 transition-colors"
+                              className="group aspect-square w-full rounded-[18px] p-2 sm:p-2.5 bg-white/95 border border-sky-200/85 shadow-[0_10px_26px_-14px_rgba(37,99,235,0.16)] hover:border-blue-300 transition-colors duration-75"
                             >
-                              <div className="relative flex-1 min-h-0 w-full rounded-[13px] overflow-hidden bg-slate-100 border border-slate-200/60">
+                              <div className="relative flex-1 min-h-0 w-full rounded-[13px] overflow-hidden bg-[#EFF6FF] border border-slate-200/60">
                                 {batch.isVideo ? (
                                   <MpsDpVideo
                                     alt={batch.title}
-                                    className="w-full h-full object-cover object-center group-hover:scale-[1.04] transition-transform duration-300 ease-out"
+                                    className="w-full h-full object-cover object-center group-hover:scale-[1.04] transition-transform duration-100 ease-out"
                                   />
                                 ) : (
                                   <ProgressiveFolderImage
                                     src={batch.image}
-                                    fallbackSrc={EXTRA_BATCH_DPS.aarambh}
                                     alt={batch.title}
                                     priority="high"
                                     wrapperClassName="absolute inset-0 w-full h-full overflow-hidden"
-                                    className="w-full h-full object-cover object-center transition-transform duration-300 ease-out group-hover:scale-[1.04]"
+                                    className="w-full h-full object-cover object-center transition-transform duration-100 ease-out group-hover:scale-[1.04]"
                                   />
                                 )}
                               </div>
 
                               <div className="pt-2 px-1 flex items-center justify-between gap-2 shrink-0">
-                                <h3 className="text-[13px] sm:text-[14px] font-bold tracking-tight text-slate-900 group-hover:text-blue-600 truncate transition-colors leading-tight">
+                                <h3 className="text-[13px] sm:text-[14px] font-bold tracking-tight text-slate-900 group-hover:text-blue-600 truncate transition-colors duration-75 leading-tight">
                                   {batch.title}
                                 </h3>
                                 <span
-                                  className={`w-7 h-7 sm:w-8 sm:h-8 rounded-full border flex items-center justify-center shrink-0 transition-all ${
+                                  className={`w-7 h-7 sm:w-8 sm:h-8 rounded-full border flex items-center justify-center shrink-0 transition-colors duration-75 ${
                                     isLockedMissionJeet
                                       ? 'bg-amber-50 border-amber-200 text-amber-600'
                                       : 'bg-sky-50 border-sky-200 text-blue-600 group-hover:bg-gradient-to-r group-hover:from-sky-500 group-hover:to-blue-600 group-hover:text-white group-hover:border-blue-500'
@@ -1257,7 +1276,7 @@ export const HomePage: React.FC<HomePageProps> = ({
                       >
                         <span className="w-9 h-9 sm:w-10 sm:h-10 rounded-[12px] sm:rounded-xl overflow-hidden border border-[#D4EFE0] dark:border-white/15 bg-slate-900 shrink-0 shadow-xs">
                           <img
-                            src="/assets/aistudio/IMG-20261227-WA0005_88222f95.jpg"
+                            src="/a_polished_high_contrast_futuristic_neon_gaming.png"
                             alt="StudyAlpha Pro"
                             loading="eager"
                             onError={(e) => {
@@ -1409,20 +1428,20 @@ export const HomePage: React.FC<HomePageProps> = ({
                             className="nt-web-card nt-3d-card group rounded-[20px] overflow-hidden cursor-pointer flex flex-col"
                           >
                             {/* Pure Unobstructed 16:9 Official Batch Poster */}
-                            <div className="relative aspect-[16/9] w-full overflow-hidden bg-[#F1F5F9] dark:bg-slate-900 border-b border-[#E2E8F0] dark:border-white/10">
+                            <div className="relative aspect-[16/9] w-full overflow-hidden bg-[#EFF6FF] dark:bg-slate-900 border-b border-[#E2E8F0] dark:border-white/10">
                               <ProgressiveFolderImage
                                 src={sb.image}
-                                fallbackSrc={EXTRA_BATCH_DPS.aarambh}
+                                fallbackSrc={sb.id === 'aarambh' ? EXTRA_BATCH_DPS.aarambh : undefined}
                                 alt={sb.title}
                                 priority="high"
                                 wrapperClassName="absolute inset-0 w-full h-full overflow-hidden"
-                                className="w-full h-full object-cover object-center transition-transform duration-500 ease-out group-hover:scale-[1.03]"
+                                className="w-full h-full object-cover object-center transition-transform duration-100 ease-out group-hover:scale-[1.03]"
                               />
                             </div>
 
                             {/* Clean Course Title & Actions */}
                             <div className="p-4 sm:p-5 flex-1 flex flex-col justify-between gap-4">
-                              <h3 className="text-base sm:text-[17px] font-bold tracking-tight text-[#0F172A] dark:text-white group-hover:text-[#059669] dark:group-hover:text-emerald-300 transition-colors leading-snug">
+                              <h3 className="text-base sm:text-[17px] font-bold tracking-tight text-[#0F172A] dark:text-white group-hover:text-[#059669] dark:group-hover:text-emerald-300 transition-colors duration-75 leading-snug">
                                 {sb.title}
                               </h3>
 
@@ -1433,7 +1452,7 @@ export const HomePage: React.FC<HomePageProps> = ({
                                     e.stopPropagation();
                                     handleOpenBatch(sb.id);
                                   }}
-                                  className="no-liquid sm:flex-1 rounded-xl h-10 px-4 text-xs sm:text-sm font-semibold text-white bg-[#059669] hover:bg-[#047857] active:scale-[0.98] flex items-center justify-center cursor-pointer transition-all whitespace-nowrap shadow-[0_8px_18px_-10px_rgba(5,150,105,0.55)]"
+                                  className="no-liquid sm:flex-1 rounded-xl h-10 px-4 text-xs sm:text-sm font-semibold text-white bg-[#059669] hover:bg-[#047857] active:scale-[0.98] flex items-center justify-center cursor-pointer transition-colors duration-75 whitespace-nowrap shadow-[0_8px_18px_-10px_rgba(5,150,105,0.55)]"
                                 >
                                   <span>Begin Learning</span>
                                 </button>
@@ -1444,7 +1463,7 @@ export const HomePage: React.FC<HomePageProps> = ({
                                     e.stopPropagation();
                                     toggleEnrollNtBatch(sb.id, sb.title);
                                   }}
-                                  className={`no-liquid sm:shrink-0 rounded-xl h-10 px-4 text-xs sm:text-sm font-semibold border active:scale-[0.98] inline-flex items-center justify-center gap-1.5 cursor-pointer transition-all whitespace-nowrap ${
+                                  className={`no-liquid sm:shrink-0 rounded-xl h-10 px-4 text-xs sm:text-sm font-semibold border active:scale-[0.98] inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors duration-75 whitespace-nowrap ${
                                     isEnrolled
                                       ? 'bg-[#DCFCE7] border-[#34D399] text-[#047857] hover:bg-[#D5F2EB] dark:bg-emerald-500/15 dark:border-emerald-500/35 dark:text-emerald-300 dark:hover:bg-emerald-500/25'
                                       : 'bg-white hover:bg-[#F8FAFC] border-[#E2E8F0] text-[#475569] dark:bg-white/[0.06] dark:hover:bg-white/[0.12] dark:border-white/15 dark:text-slate-200'
@@ -1520,8 +1539,7 @@ export const HomePage: React.FC<HomePageProps> = ({
                           const stats = getNextToppersFolderStats(s.id);
                           const customOverrideDp = folderDpOverrides[s.id];
                           const officialNtDp = NEXT_TOPPERS_SUBJECT_DPS[s.id.toLowerCase()];
-                          const dpImage =
-                            customOverrideDp || officialNtDp || s.avatarUrl || EXTRA_BATCH_DPS.aarambh;
+                          const dpImage = customOverrideDp || officialNtDp || s.avatarUrl || '';
 
                           const statsSummary = `Folders: ${stats.folders}, PDFs: ${stats.docs}, Videos: ${stats.lectures}, Tests: ${stats.tests}`;
 
@@ -1533,19 +1551,18 @@ export const HomePage: React.FC<HomePageProps> = ({
                               onClick={() => handleSelectSubject(s.id)}
                               className="nt-web-card group w-full rounded-[18px] sm:rounded-2xl px-3 py-2.5 sm:p-3.5 flex items-center gap-3 sm:gap-4 cursor-pointer"
                             >
-                              <div className="relative w-[72px] h-[46px] sm:w-[114px] sm:h-auto sm:aspect-[3/2] overflow-hidden rounded-[12px] sm:rounded-xl border border-[#DCEEE4] dark:border-white/15 bg-[#0F172A] shrink-0 shadow-xs">
+                              <div className="relative w-[72px] h-[46px] sm:w-[114px] sm:h-auto sm:aspect-[3/2] overflow-hidden rounded-[12px] sm:rounded-xl border border-[#DCEEE4] dark:border-white/15 bg-[#EFF6FF] shrink-0 shadow-xs">
                                 <ProgressiveFolderImage
                                   src={dpImage}
-                                  fallbackSrc={EXTRA_BATCH_DPS.aarambh}
                                   alt={s.title}
                                   priority="high"
                                   wrapperClassName="absolute inset-0 w-full h-full overflow-hidden"
-                                  className="w-full h-full object-cover object-center transition-transform duration-200 ease-out group-hover:scale-[1.04]"
+                                  className="w-full h-full object-cover object-center transition-transform duration-100 ease-out group-hover:scale-[1.04]"
                                 />
                               </div>
 
                               <div className="min-w-0 flex-1 space-y-0.5 sm:space-y-1">
-                                <h4 className="text-[14.5px] sm:text-[16px] font-bold text-[#0F172A] dark:text-white group-hover:text-[#059669] dark:group-hover:text-emerald-300 transition-colors leading-snug line-clamp-2 sm:truncate">
+                                <h4 className="text-[14.5px] sm:text-[16px] font-bold text-[#0F172A] dark:text-white group-hover:text-[#059669] dark:group-hover:text-emerald-300 transition-colors duration-75 leading-snug line-clamp-2 sm:truncate">
                                   {s.title}
                                 </h4>
                                 <p className="text-[12px] sm:text-[12.5px] font-normal sm:font-medium text-[#64748B] dark:text-slate-400 leading-snug tabular-nums line-clamp-2 sm:truncate">
@@ -1553,7 +1570,7 @@ export const HomePage: React.FC<HomePageProps> = ({
                                 </p>
                               </div>
 
-                              <span className="w-8 h-8 sm:w-9 sm:h-9 rounded-[10px] sm:rounded-xl bg-white dark:bg-[#131F30] border border-[#D4EFE0] dark:border-slate-700 text-[#059669] sm:text-[#059669] dark:text-emerald-300 group-hover:bg-[#EAF8F0] dark:group-hover:bg-[#064E3B] group-hover:border-[#A7F3D0] dark:group-hover:border-[#34D399]/60 flex items-center justify-center shrink-0 transition-all group-hover:translate-x-0.5 shadow-[0_1px_4px_rgba(5,150,105,0.10)]">
+                              <span className="w-8 h-8 sm:w-9 sm:h-9 rounded-[10px] sm:rounded-xl bg-white dark:bg-[#131F30] border border-[#D4EFE0] dark:border-slate-700 text-[#059669] sm:text-[#059669] dark:text-emerald-300 group-hover:bg-[#EAF8F0] dark:group-hover:bg-[#064E3B] group-hover:border-[#A7F3D0] dark:group-hover:border-[#34D399]/60 flex items-center justify-center shrink-0 transition-[transform,background-color,border-color] duration-75 group-hover:translate-x-0.5 shadow-[0_1px_4px_rgba(5,150,105,0.10)]">
                                 <ChevronRight className="w-4 h-4 stroke-[2.2]" />
                               </span>
                             </motion.div>
@@ -1580,7 +1597,7 @@ export const HomePage: React.FC<HomePageProps> = ({
                     >
                       <span className="w-9 h-9 sm:w-10 sm:h-10 rounded-[12px] sm:rounded-xl overflow-hidden border border-[#D4EFE0] dark:border-white/15 bg-slate-900 shrink-0 shadow-xs">
                         <img
-                          src="/assets/aistudio/IMG-20261227-WA0005_88222f95.jpg"
+                          src="/a_polished_high_contrast_futuristic_neon_gaming.png"
                           alt="StudyAlpha Pro"
                           loading="eager"
                           onError={(e) => {
@@ -1651,180 +1668,189 @@ export const HomePage: React.FC<HomePageProps> = ({
             <motion.div
               key={`batch-view-${effectiveBatchView}`}
               {...gpuViewMotion}
-              className="sapro-crisp-blur-in relative min-h-[78vh] max-w-6xl mx-auto px-0.5 sm:px-2 text-[#0F172A] dark:text-slate-100"
+              className={`sapro-crisp-blur-in relative min-h-[78vh] max-w-6xl mx-auto px-0.5 sm:px-2 ${
+                isPwStormView ? 'text-slate-100' : 'text-[#0F172A] dark:text-slate-100'
+              }`}
             >
               <div className="relative z-10 space-y-4 sm:space-y-5 pb-10">
-                {/* Sticky Blue Portal Header Bar matching Next Toppers Top Bar Arrangement */}
+                {/* Sticky Portal Header Bar */}
                 <div className="sticky top-0 sm:top-[max(0.5rem,env(safe-area-inset-top))] z-40 sapro-web-bar -mx-3 sm:mx-0 rounded-none sm:rounded-2xl border-x-0 border-t-0 sm:border px-4 sm:px-5 py-2.5 flex flex-nowrap items-center justify-between gap-2 sm:gap-3">
                   <button
                     type="button"
                     onClick={handleResetToAllBatches}
                     className="no-liquid flex items-center gap-2.5 sm:gap-3 min-w-0 cursor-pointer"
                   >
-                    <span className="w-9 h-9 sm:w-10 sm:h-10 rounded-[12px] sm:rounded-xl overflow-hidden border border-[#CFE3FD] bg-slate-900 shrink-0 shadow-xs">
+                    <span
+                      className={`w-9 h-9 sm:w-10 sm:h-10 rounded-[12px] sm:rounded-xl overflow-hidden border shrink-0 shadow-xs flex items-center justify-center ${
+                        isPwStormView
+                          ? 'border-sky-400/35 bg-[#0B152B]'
+                          : 'border-[#CFE3FD] bg-[#EFF6FF]'
+                      }`}
+                    >
                       {activeParentBatchMeta?.isVideo ? (
                         <MpsDpVideo
                           alt={activeParentBatchMeta.title}
                           className="w-full h-full object-cover"
                         />
-                      ) : (
-                        <img
-                          src={activeParentBatchMeta?.image || EXTRA_BATCH_DPS.pw}
-                          alt={activeParentBatchMeta?.title || 'Batch'}
-                          loading="eager"
-                          onError={(e) => {
-                            const target = e.currentTarget;
-                            if (target.dataset.fallbackApplied === '1') return;
-                            target.dataset.fallbackApplied = '1';
-                            target.src = '/pwa-192x192.png';
-                          }}
+                      ) : activeParentBatchMeta?.image ? (
+                        <ProgressiveFolderImage
+                          src={activeParentBatchMeta.image}
+                          alt={activeParentBatchMeta.title || 'Batch'}
+                          priority="high"
+                          wrapperClassName="w-full h-full overflow-hidden"
                           className="w-full h-full object-cover"
                         />
+                      ) : (
+                        <DefaultFolderIcon iconClassName="w-6 h-5" />
                       )}
                     </span>
-                    <span className="text-[17px] sm:text-base font-extrabold text-[#0F172A] dark:text-white truncate tracking-tight">
+                    <span
+                      className={`text-[17px] sm:text-base font-extrabold truncate tracking-tight ${
+                        isPwStormView ? 'text-white' : 'text-[#0F172A] dark:text-white'
+                      }`}
+                    >
                       {activeParentBatchMeta?.title || 'Batch'}
                     </span>
                   </button>
 
                   <button
                     type="button"
-                    onClick={handleResetToAllBatches}
-                    className="no-liquid inline-flex items-center gap-1.5 rounded-full bg-white hover:bg-[#EFF6FF] border border-[#BFDBFE] hover:border-[#2563EB] h-9 px-3.5 sm:px-4 text-[13px] font-semibold sm:font-bold text-[#2563EB] sm:text-[#0F172A] cursor-pointer transition-colors whitespace-nowrap shrink-0 shadow-[0_2px_8px_-3px_rgba(37,99,235,0.22)] sm:shadow-sm"
+                    onClick={handleBackOneBatchLevel}
+                    className={`no-liquid inline-flex items-center gap-1.5 rounded-full border h-9 px-3.5 sm:px-4 text-[13px] font-semibold sm:font-bold cursor-pointer transition-colors whitespace-nowrap shrink-0 ${
+                      isPwStormView
+                        ? 'bg-[#0B152B] hover:bg-[#112244] border-sky-400/35 hover:border-sky-400 text-sky-200 shadow-[0_4px_16px_-4px_rgba(56,189,248,0.35)]'
+                        : 'bg-white hover:bg-[#EFF6FF] border-[#BFDBFE] hover:border-[#2563EB] text-[#2563EB] sm:text-[#0F172A] shadow-[0_2px_8px_-3px_rgba(37,99,235,0.22)] sm:shadow-sm'
+                    }`}
                   >
-                    <ArrowLeft className="w-3.5 h-3.5 text-[#2563EB] shrink-0" />
-                    <span>All Batches</span>
+                    <ArrowLeft
+                      className={`w-3.5 h-3.5 shrink-0 ${
+                        isPwStormView ? 'text-sky-300' : 'text-[#2563EB]'
+                      }`}
+                    />
+                    <span>{parentBreadcrumbInfo ? 'Back' : 'All Batches'}</span>
                   </button>
                 </div>
 
-                {/* Crisp Batch Breadcrumb + Title + Search + Category Header Panel */}
-                <div className="sapro-web-panel rounded-[20px] sm:rounded-[22px] p-4 sm:p-6 space-y-3.5 sm:space-y-4">
-                  <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
-                    <div className="flex items-center gap-2.5 min-w-0 overflow-x-auto scrollbar-none">
-                      <button
-                        type="button"
-                        onClick={handleBackOneBatchLevel}
-                        className="no-liquid inline-flex items-center justify-center gap-1.5 rounded-full bg-gradient-to-r from-[#3B82F6] to-[#2563EB] hover:from-[#2563EB] hover:to-[#1D4ED8] text-white h-9 px-4 text-xs sm:text-sm font-bold active:scale-[0.98] transition-all cursor-pointer shrink-0 whitespace-nowrap shadow-[0_4px_14px_-4px_rgba(37,99,235,0.6)]"
-                      >
-                        <ArrowLeft className="w-4 h-4 stroke-[2.5]" />
-                        <span>Back</span>
-                      </button>
+                {/* Compact Search & Category Filter Bar (only shown when subjects or categories are present) */}
+                {(() => {
+                  const showBatchSearch =
+                    (subBatchFolders.length === 0 || effectiveBatchView === 'science_and_fun') &&
+                    batchSubjectList.length > 0;
+                  const showBatchCategories =
+                    effectiveBatchView === 'udaan_10' || effectiveBatchView === 'project_45';
+                  if (!showBatchSearch && !showBatchCategories) return null;
 
-                      <nav
-                        aria-label="Batch breadcrumb"
-                        className="flex items-center gap-1.5 text-xs sm:text-[13.5px] min-w-0 whitespace-nowrap"
-                      >
-                        <button
-                          type="button"
-                          onClick={handleResetToAllBatches}
-                          className="no-liquid font-semibold text-[#64748B] hover:text-[#2563EB] cursor-pointer transition-colors shrink-0"
-                        >
-                          Batches
-                        </button>
-                        {parentBreadcrumbInfo && (
-                          <>
-                            <ChevronRight className="w-3.5 h-3.5 shrink-0 text-[#94A3B8]" />
-                            <button
-                              type="button"
-                              onClick={() => handleNavigateToParentBatch(parentBreadcrumbInfo.parentId)}
-                              className="no-liquid font-semibold text-[#64748B] hover:text-[#2563EB] cursor-pointer transition-colors truncate shrink-0"
-                            >
-                              {parentBreadcrumbInfo.parentTitle}
-                            </button>
-                          </>
-                        )}
-                        <ChevronRight className="w-3.5 h-3.5 shrink-0 text-[#94A3B8]" />
-                        <span className="font-extrabold text-[#1D4ED8] truncate">
-                          {activeParentBatchMeta?.title || 'Batch'}
-                        </span>
-                      </nav>
-                    </div>
-
-                    {(subBatchFolders.length === 0 || effectiveBatchView === 'science_and_fun') &&
-                      batchSubjectList.length > 0 && (
-                        <div className="relative w-full md:w-72 shrink-0">
-                          <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-[#64748B] pointer-events-none" />
+                  return (
+                    <div className="sapro-web-panel rounded-[20px] sm:rounded-[22px] p-3.5 sm:p-4 space-y-3">
+                      {showBatchSearch && (
+                        <div className="relative w-full md:w-80">
+                          <Search
+                            className={`absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 pointer-events-none ${
+                              isPwStormView ? 'text-sky-300/70' : 'text-[#64748B]'
+                            }`}
+                          />
                           <input
                             type="text"
                             value={searchQuery}
                             onChange={(e) => setSearchQuery(e.target.value)}
                             placeholder="Search subjects..."
-                            className="sapro-web-input w-full h-10 rounded-xl pl-10 pr-9 text-xs sm:text-sm font-medium text-[#0F172A] placeholder:text-[#94A3B8] focus:outline-none transition-all"
+                            className={`sapro-web-input w-full h-10 rounded-xl pl-10 pr-9 text-xs sm:text-sm font-medium focus:outline-none transition-all ${
+                              isPwStormView
+                                ? 'text-white placeholder:text-slate-400'
+                                : 'text-[#0F172A] placeholder:text-[#94A3B8]'
+                            }`}
                           />
                           {searchQuery && (
                             <button
                               type="button"
                               onClick={() => setSearchQuery('')}
                               aria-label="Clear search"
-                              className="no-liquid absolute right-3 top-1/2 -translate-y-1/2 text-[#64748B] hover:text-[#0F172A] cursor-pointer"
+                              className={`no-liquid absolute right-3 top-1/2 -translate-y-1/2 cursor-pointer ${
+                                isPwStormView
+                                  ? 'text-slate-400 hover:text-white'
+                                  : 'text-[#64748B] hover:text-[#0F172A]'
+                              }`}
                             >
                               <X className="w-4 h-4" />
                             </button>
                           )}
                         </div>
                       )}
-                  </div>
 
-                  <div className="flex flex-wrap items-baseline justify-between gap-2">
-                    <h1 className="text-[20px] sm:text-[26px] font-extrabold text-[#0F172A] dark:text-white tracking-tight leading-snug text-balance">
-                      {activeParentBatchMeta?.title || 'Batch'}
-                    </h1>
-                    <span className="text-xs font-semibold text-[#64748B] tabular-nums">
-                      {subBatchFolders.length > 0 && effectiveBatchView !== 'science_and_fun'
-                        ? `${subBatchFolders.length} Courses`
-                        : `${filteredSubjects.length} Subjects`}
-                    </span>
-                  </div>
-
-                  {(effectiveBatchView === 'udaan_10' ||
-                    effectiveBatchView === 'project_45') && (
-                    <div className="flex items-center gap-1.5 p-1 rounded-xl bg-[#F4F6F9] border border-[#E2E8F0] overflow-x-auto scrollbar-none">
-                      {CATEGORY_TABS.map((cat) => {
-                        const isActive = selectedCategory === cat;
-                        return (
-                          <button
-                            key={cat}
-                            type="button"
-                            onClick={() => {
-                              if (selectedCategory !== cat) {
-                                emitCrispBlurTransition('micro');
-                              }
-                              setSelectedCategory(cat);
-                              playSound('click', soundEnabled);
-                              triggerHaptic('light', hapticsEnabled);
-                            }}
-                            className={`no-liquid inline-flex items-center justify-center rounded-lg h-9 px-3.5 sm:px-4 text-xs sm:text-sm font-semibold transition-all cursor-pointer whitespace-nowrap shrink-0 ${
-                              isActive
-                                ? 'bg-[#2563EB] text-white shadow-[0_6px_16px_-6px_rgba(37,99,235,0.55)]'
-                                : 'text-[#64748B] hover:text-[#0F172A] hover:bg-white'
-                            }`}
-                          >
-                            {cat}
-                          </button>
-                        );
-                      })}
+                      {showBatchCategories && (
+                        <div
+                          className={`flex items-center gap-1.5 p-1 rounded-xl border overflow-x-auto scrollbar-none ${
+                            isPwStormView
+                              ? 'bg-[#071124]/90 border-sky-400/25'
+                              : 'bg-[#F4F6F9] border-[#E2E8F0]'
+                          }`}
+                        >
+                          {CATEGORY_TABS.map((cat) => {
+                            const isActive = selectedCategory === cat;
+                            return (
+                              <button
+                                key={cat}
+                                type="button"
+                                onClick={() => {
+                                  if (selectedCategory !== cat) {
+                                    emitCrispBlurTransition('micro');
+                                  }
+                                  setSelectedCategory(cat);
+                                  playSound('click', soundEnabled);
+                                  triggerHaptic('light', hapticsEnabled);
+                                }}
+                                className={`no-liquid inline-flex items-center justify-center rounded-lg h-9 px-3.5 sm:px-4 text-xs sm:text-sm font-semibold transition-all cursor-pointer whitespace-nowrap shrink-0 ${
+                                  isActive
+                                    ? isPwStormView
+                                      ? 'bg-gradient-to-r from-sky-500 to-blue-600 text-white shadow-[0_6px_18px_-6px_rgba(56,189,248,0.65)]'
+                                      : 'bg-[#2563EB] text-white shadow-[0_6px_16px_-6px_rgba(37,99,235,0.55)]'
+                                    : isPwStormView
+                                    ? 'text-slate-300 hover:text-white hover:bg-[#102040]'
+                                    : 'text-[#64748B] hover:text-[#0F172A] hover:bg-white'
+                                }`}
+                              >
+                                {cat}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      )}
                     </div>
-                  )}
-                </div>
+                  );
+                })()}
 
                 {/* Clean 16:9 Sub-Batch Poster Cards (Project 45, Custom Sub-Batches) */}
                 {subBatchFolders.length > 0 && renderScreenshotStyledBatchCards()}
 
-                {/* Subject Directory — Single-Column Full-Width Rows Matching Next Toppers DP & Row Geometry */}
+                {/* Subject Directory — Single-Column Full-Width Rows */}
                 {(subBatchFolders.length === 0 || effectiveBatchView === 'science_and_fun') && (
                   <>
                     {batchSubjectList.length === 0 ? (
                       <div className="sapro-web-panel rounded-2xl p-8 sm:p-10 text-center space-y-2.5">
-                        <div className="w-11 h-11 rounded-xl flex items-center justify-center mx-auto border bg-[#EFF6FF] border-[#BFDBFE] text-[#2563EB]">
+                        <div
+                          className={`w-11 h-11 rounded-xl flex items-center justify-center mx-auto border ${
+                            isPwStormView
+                              ? 'bg-[#0B152B] border-sky-400/35 text-sky-300'
+                              : 'bg-[#EFF6FF] border-[#BFDBFE] text-[#2563EB]'
+                          }`}
+                        >
                           <Folder className="w-5 h-5" />
                         </div>
-                        <h3 className="text-base font-bold text-[#0F172A] dark:text-white">
+                        <h3
+                          className={`text-base font-bold ${
+                            isPwStormView ? 'text-white' : 'text-[#0F172A] dark:text-white'
+                          }`}
+                        >
                           No Content Added Yet
                         </h3>
                       </div>
                     ) : filteredSubjects.length === 0 ? (
                       <div className="sapro-web-panel rounded-2xl p-8 text-center">
-                        <p className="text-sm font-medium text-[#64748B]">
+                        <p
+                          className={`text-sm font-medium ${
+                            isPwStormView ? 'text-slate-300' : 'text-[#64748B]'
+                          }`}
+                        >
                           No subjects matched your search
                         </p>
                       </div>
@@ -1835,13 +1861,16 @@ export const HomePage: React.FC<HomePageProps> = ({
                       >
                         {filteredSubjects.map((s, idx) => {
                           const stats = getNextToppersFolderStats(s.id);
+                          const customOverrideDp = folderDpOverrides[s.id];
+                          const rawCandidateDp = customOverrideDp || s.avatarUrl || '';
+                          const dpImage =
+                            rawCandidateDp === EXTRA_BATCH_DPS.aarambh &&
+                            !s.id.toLowerCase().includes('aarambh')
+                              ? ''
+                              : rawCandidateDp;
                           const isVideoUrl = Boolean(
-                            s.avatarUrl?.endsWith('.mp4') ||
-                              s.avatarUrl?.endsWith('.webm')
+                            dpImage && (dpImage.endsWith('.mp4') || dpImage.endsWith('.webm'))
                           );
-                          const dpImage = isVideoUrl
-                            ? EXTRA_BATCH_DPS.mps_works
-                            : s.avatarUrl || activeParentBatchMeta?.image || EXTRA_BATCH_DPS.mps_works;
 
                           const statsSummary = `Folders: ${stats.folders}, PDFs: ${stats.docs}, Videos: ${stats.lectures}, Tests: ${stats.tests}`;
 
@@ -1853,34 +1882,55 @@ export const HomePage: React.FC<HomePageProps> = ({
                               onClick={() => handleSelectSubject(s.id)}
                               className="sapro-web-card group w-full rounded-[18px] sm:rounded-2xl px-3 py-2.5 sm:p-3.5 flex items-center gap-3 sm:gap-4 cursor-pointer"
                             >
-                              <div className="relative w-[72px] h-[46px] sm:w-[114px] sm:h-auto sm:aspect-[3/2] overflow-hidden rounded-[12px] sm:rounded-xl border border-[#CFE3FD] bg-[#0F172A] shrink-0 shadow-xs">
+                              <div
+                                className={`relative w-[72px] h-[46px] sm:w-[114px] sm:h-auto sm:aspect-[3/2] overflow-hidden rounded-[12px] sm:rounded-xl border shrink-0 shadow-xs ${
+                                  isPwStormView
+                                    ? 'border-sky-400/25 bg-[#071124]'
+                                    : 'border-[#CFE3FD] bg-[#EFF6FF]'
+                                }`}
+                              >
                                 {isVideoUrl ? (
                                   <MpsDpVideo
                                     alt={s.title}
-                                    className="w-full h-full object-cover object-center transition-transform duration-200 ease-out group-hover:scale-[1.04]"
+                                    className="w-full h-full object-cover object-center transition-transform duration-100 ease-out group-hover:scale-[1.04]"
                                   />
                                 ) : (
                                   <ProgressiveFolderImage
                                     src={dpImage}
-                                    fallbackSrc={activeParentBatchMeta?.image || EXTRA_BATCH_DPS.pw}
                                     alt={s.title}
                                     priority="high"
                                     wrapperClassName="absolute inset-0 w-full h-full overflow-hidden"
-                                    className="w-full h-full object-cover object-center transition-transform duration-200 ease-out group-hover:scale-[1.04]"
+                                    className="w-full h-full object-cover object-center transition-transform duration-100 ease-out group-hover:scale-[1.04]"
                                   />
                                 )}
                               </div>
 
                               <div className="min-w-0 flex-1 space-y-0.5 sm:space-y-1">
-                                <h4 className="text-[14.5px] sm:text-[16px] font-bold text-[#0F172A] dark:text-white group-hover:text-[#2563EB] transition-colors leading-snug line-clamp-2 sm:truncate">
+                                <h4
+                                  className={`text-[14.5px] sm:text-[16px] font-bold transition-colors duration-75 leading-snug line-clamp-2 sm:truncate ${
+                                    isPwStormView
+                                      ? 'text-white group-hover:text-sky-300'
+                                      : 'text-[#0F172A] dark:text-white group-hover:text-[#2563EB]'
+                                  }`}
+                                >
                                   {s.title}
                                 </h4>
-                                <p className="text-[12px] sm:text-[12.5px] font-normal sm:font-medium text-[#64748B] leading-snug tabular-nums line-clamp-2 sm:truncate">
+                                <p
+                                  className={`text-[12px] sm:text-[12.5px] font-normal sm:font-medium leading-snug tabular-nums line-clamp-2 sm:truncate ${
+                                    isPwStormView ? 'text-slate-300' : 'text-[#64748B]'
+                                  }`}
+                                >
                                   {statsSummary}
                                 </p>
                               </div>
 
-                              <span className="w-8 h-8 sm:w-9 sm:h-9 rounded-[10px] sm:rounded-xl bg-white border border-[#CFE3FD] text-[#2563EB] group-hover:bg-[#EFF6FF] group-hover:border-[#93C5FD] flex items-center justify-center shrink-0 transition-all group-hover:translate-x-0.5 shadow-[0_1px_4px_rgba(37,99,235,0.10)]">
+                              <span
+                                className={`w-8 h-8 sm:w-9 sm:h-9 rounded-[10px] sm:rounded-xl border flex items-center justify-center shrink-0 transition-[transform,background-color,border-color] duration-75 group-hover:translate-x-0.5 ${
+                                  isPwStormView
+                                    ? 'bg-[#0B152B] border-sky-400/30 text-sky-300 group-hover:bg-[#102347] group-hover:border-sky-400/70'
+                                    : 'bg-white border-[#CFE3FD] text-[#2563EB] group-hover:bg-[#EFF6FF] group-hover:border-[#93C5FD] shadow-[0_1px_4px_rgba(37,99,235,0.10)]'
+                                }`}
+                              >
                                 <ChevronRight className="w-4 h-4 stroke-[2.2]" />
                               </span>
                             </motion.div>
@@ -1890,50 +1940,6 @@ export const HomePage: React.FC<HomePageProps> = ({
                     )}
                   </>
                 )}
-
-                {/* Clean Bottom Quick-Switch Bar matching Top/Bottom Arrangement */}
-                <div className="sapro-web-panel rounded-2xl p-2 flex items-center gap-1.5 overflow-x-auto scrollbar-none">
-                  <button
-                    type="button"
-                    onClick={handleResetToAllBatches}
-                    className="no-liquid inline-flex items-center gap-1.5 rounded-xl h-9 px-3.5 text-xs font-semibold cursor-pointer transition-colors whitespace-nowrap shrink-0 border bg-[#EFF6FF] border-[#CFE3FD] text-[#1D4ED8] hover:bg-[#DBEAFE]"
-                  >
-                    <ArrowLeft className="w-3.5 h-3.5 shrink-0" />
-                    <span>All Batches</span>
-                  </button>
-
-                  {parentBreadcrumbInfo && (
-                    <button
-                      type="button"
-                      onClick={() => handleNavigateToParentBatch(parentBreadcrumbInfo.parentId)}
-                      className="no-liquid inline-flex items-center gap-1.5 rounded-xl h-9 px-3.5 text-xs font-semibold text-[#64748B] hover:text-[#0F172A] hover:bg-slate-100 cursor-pointer transition-colors whitespace-nowrap shrink-0"
-                    >
-                      <span>{parentBreadcrumbInfo.parentTitle}</span>
-                    </button>
-                  )}
-
-                  {subBatchFolders.length > 0 && effectiveBatchView !== 'science_and_fun'
-                    ? subBatchFolders.map((sb) => (
-                        <button
-                          key={sb.id}
-                          type="button"
-                          onClick={() => handleOpenBatch(sb.id)}
-                          className="no-liquid inline-flex items-center gap-1.5 rounded-xl h-9 px-3.5 text-xs font-semibold text-[#64748B] hover:text-[#2563EB] hover:bg-[#EFF6FF] cursor-pointer transition-colors whitespace-nowrap shrink-0"
-                        >
-                          <span>{sb.title}</span>
-                        </button>
-                      ))
-                    : filteredSubjects.slice(0, 12).map((s) => (
-                        <button
-                          key={s.id}
-                          type="button"
-                          onClick={() => handleSelectSubject(s.id)}
-                          className="no-liquid inline-flex items-center gap-1.5 rounded-xl h-9 px-3.5 text-xs font-semibold text-[#64748B] hover:text-[#2563EB] hover:bg-[#EFF6FF] cursor-pointer transition-colors whitespace-nowrap shrink-0"
-                        >
-                          <span>{s.title}</span>
-                        </button>
-                      ))}
-                </div>
               </div>
             </motion.div>
           )}

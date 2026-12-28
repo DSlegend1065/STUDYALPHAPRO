@@ -620,8 +620,8 @@ html[data-ui-mode="old"] .premium-keycode-btn-secondary:hover,
     position: relative;
     isolation: isolate;
     transition:
-      translate 0.14s cubic-bezier(0.16, 1, 0.3, 1),
-      scale 0.14s cubic-bezier(0.16, 1, 0.3, 1);
+      translate 75ms cubic-bezier(0.2, 0.9, 0.25, 1),
+      scale 75ms cubic-bezier(0.2, 0.9, 0.25, 1);
   }
 
   .varom-ui-active .coloros-folder-card::before,
@@ -818,11 +818,11 @@ html[data-ui-mode="old"] ::-webkit-scrollbar-thumb:hover {
       inset 0 1px 0 rgba(255, 255, 255, 0.7),
       0 4px 12px -4px rgba(15, 23, 42, 0.10);
     transition:
-      transform 0.18s cubic-bezier(0.22, 1, 0.36, 1),
-      background-color 0.14s ease,
-      border-color 0.14s ease,
-      color 0.14s ease,
-      opacity 0.14s ease;
+      transform 80ms cubic-bezier(0.2, 0.9, 0.25, 1),
+      background-color 65ms ease-out,
+      border-color 65ms ease-out,
+      color 65ms ease-out,
+      opacity 65ms ease-out;
     -webkit-tap-highlight-color: transparent;
   }
 
@@ -837,11 +837,11 @@ html[data-ui-mode="old"] ::-webkit-scrollbar-thumb:hover {
       inset 0 1px 0 rgba(255, 255, 255, 0.09),
       0 4px 12px -4px rgba(0, 0, 0, 0.55);
     transition:
-      transform 0.18s cubic-bezier(0.22, 1, 0.36, 1),
-      background-color 0.14s ease,
-      border-color 0.14s ease,
-      color 0.14s ease,
-      opacity 0.14s ease;
+      transform 80ms cubic-bezier(0.2, 0.9, 0.25, 1),
+      background-color 65ms ease-out,
+      border-color 65ms ease-out,
+      color 65ms ease-out,
+      opacity 65ms ease-out;
     -webkit-tap-highlight-color: transparent;
   }
 
@@ -906,9 +906,8 @@ html[data-ui-mode="old"] ::-webkit-scrollbar-thumb:hover {
     backface-visibility: hidden;
     box-shadow: var(--cos-shadow);
     transition:
-      transform 0.095s cubic-bezier(0.2, 0, 0, 1),
-      border-color 0.095s ease,
-      box-shadow 0.095s ease;
+      transform 75ms cubic-bezier(0.2, 0.9, 0.25, 1),
+      border-color 65ms ease-out;
   }
 
   .sudharshan-ui-active .coloros17-note-card,
@@ -919,30 +918,29 @@ html[data-ui-mode="old"] ::-webkit-scrollbar-thumb:hover {
     backface-visibility: hidden;
     box-shadow: 0 6px 18px -6px rgba(0, 0, 0, 0.55);
     transition:
-      transform 0.095s cubic-bezier(0.2, 0, 0, 1),
-      border-color 0.095s ease,
-      box-shadow 0.095s ease;
+      transform 75ms cubic-bezier(0.2, 0.9, 0.25, 1),
+      border-color 65ms ease-out;
   }
 
   .varom-ui-active .nav-segment-btn,
   .old-ui-active .nav-segment-btn,
   .sudharshan-ui-active .nav-segment-btn {
     border-radius: 9999px;
-    transition: color 0.1s ease;
+    transition: color 70ms ease-out;
   }
 }
 
 .varom-ui-active .interactive-card,
 .old-ui-active .interactive-card,
 .sudharshan-ui-active .interactive-card {
-  transition: transform 0.095s cubic-bezier(0.2, 0, 0, 1), opacity 0.12s ease;
+  transition: transform 75ms cubic-bezier(0.2, 0.9, 0.25, 1), opacity 75ms ease-out;
 }
 
 .varom-ui-active .interactive-btn,
 .old-ui-active .interactive-btn,
 .sudharshan-ui-active .interactive-btn {
   border-radius: 9999px;
-  transition: transform 0.1s cubic-bezier(0.2, 0, 0, 1), opacity 0.1s ease;
+  transition: transform 75ms cubic-bezier(0.2, 0.9, 0.25, 1), opacity 75ms ease-out;
 }
 
 /* =====================================================================
@@ -953,14 +951,14 @@ html[data-ui-mode="old"] ::-webkit-scrollbar-thumb:hover {
   .coloros17-note-card:active,
   .varom-os-note-card:active {
     translate: 0 -1px;
-    scale: 0.982;
-    transition-duration: 0.08s;
+    scale: 0.985;
+    transition-duration: 45ms;
   }
 
   .liquid-btn:not(:disabled):active,
   .interactive-btn:not(:disabled):active {
-    scale: 0.968;
-    transition-duration: 0.08s;
+    scale: 0.972;
+    transition-duration: 45ms;
   }
 }
 
@@ -1757,11 +1755,9 @@ body.modal-open #root {
   .old-ui-card-sheen,
   .sapro-fast-pop-card {
     transition:
-      translate 0.2s cubic-bezier(0.16, 1, 0.3, 1),
-      scale 0.2s cubic-bezier(0.16, 1, 0.3, 1),
-      border-color 0.2s ease,
-      box-shadow 0.2s ease,
-      background-color 0.2s ease;
+      translate 75ms cubic-bezier(0.2, 0.9, 0.25, 1),
+      scale 75ms cubic-bezier(0.2, 0.9, 0.25, 1),
+      border-color 65ms ease-out;
   }
 
   @media (any-hover: hover) {
@@ -1777,8 +1773,8 @@ body.modal-open #root {
   .old-ui-card-sheen:active,
   .sapro-fast-pop-card:active {
     translate: 0 0;
-    scale: 0.984;
-    transition-duration: 0.08s;
+    scale: 0.986;
+    transition-duration: 45ms;
   }
 }
 
@@ -1830,9 +1826,9 @@ body.modal-open #root {
     inset 0 1px 0 rgba(255, 255, 255, 0.96),
     0 10px 24px -12px rgba(15, 23, 42, 0.14);
   transition:
-    translate 0.18s cubic-bezier(0.16, 1, 0.3, 1),
-    scale 0.18s cubic-bezier(0.16, 1, 0.3, 1),
-    border-color 0.18s ease;
+    translate 75ms cubic-bezier(0.2, 0.9, 0.25, 1),
+    scale 75ms cubic-bezier(0.2, 0.9, 0.25, 1),
+    border-color 65ms ease-out;
 }
 
 .solid-liquid-glass-card::before {
@@ -1959,9 +1955,8 @@ html[data-ui-mode="sudharshan"] .solid-liquid-glass-dock,
   border: 1px solid #d6efe1;
   box-shadow: 0 3px 12px -5px rgba(5, 150, 105, 0.11);
   transition:
-    transform 0.14s cubic-bezier(0.16, 1, 0.3, 1),
-    border-color 0.14s ease,
-    box-shadow 0.14s ease;
+    transform 75ms cubic-bezier(0.2, 0.9, 0.25, 1),
+    border-color 65ms ease-out;
 }
 
 @media (any-hover: hover) {
@@ -2006,9 +2001,7 @@ html[data-ui-mode="sudharshan"] .solid-liquid-glass-dock,
   background: #ffffff;
   border: 1px solid #d5e6fe;
   box-shadow: 0 3px 12px -5px rgba(37, 99, 235, 0.11);
-  transition:
-    border-color 0.14s ease,
-    box-shadow 0.14s ease;
+  transition: border-color 65ms ease-out;
 }
 
 @media (any-hover: hover) {
@@ -2053,7 +2046,7 @@ html[data-ui-mode="sudharshan"] .solid-liquid-glass-dock,
 /* Slow, Gentle Falling Green Leaves & Pink Petals (GPU transform-only, zero blur) */
 .nt-falling-leaf {
   position: absolute;
-  top: -28px;
+  top: -32px;
   pointer-events: none;
   will-change: transform;
   animation-name: nt-leaf-fall;
@@ -2077,6 +2070,147 @@ html[data-ui-mode="sudharshan"] .solid-liquid-glass-dock,
   100% {
     transform: translate3d(0, 112vh, 0) rotate(calc(var(--nt-rot, 0deg) + 360deg));
   }
+}
+
+/* PW Dark Electric Storm Environment & Blue Lightning Thunder (Pure GPU opacity/transform) */
+@keyframes pwThunderSkyFlashA {
+  0%, 100% { opacity: 0; }
+  8% { opacity: 0.72; }
+  10.5% { opacity: 0.14; }
+  13% { opacity: 0.88; }
+  20% { opacity: 0; }
+  57% { opacity: 0; }
+  59% { opacity: 0.55; }
+  63% { opacity: 0; }
+}
+
+@keyframes pwThunderSkyFlashB {
+  0%, 100% { opacity: 0; }
+  32% { opacity: 0; }
+  34.5% { opacity: 0.82; }
+  36.5% { opacity: 0.12; }
+  38.5% { opacity: 0.95; }
+  45% { opacity: 0; }
+  84% { opacity: 0; }
+  86% { opacity: 0.48; }
+  90% { opacity: 0; }
+}
+
+@keyframes pwLightningStrikeA {
+  0%, 100% { opacity: 0; }
+  7.5% { opacity: 0; }
+  8.2% { opacity: 0.96; }
+  10.2% { opacity: 0.15; }
+  12.4% { opacity: 1; }
+  16.5% { opacity: 0; }
+}
+
+@keyframes pwLightningStrikeB {
+  0%, 100% { opacity: 0; }
+  33.5% { opacity: 0; }
+  34.5% { opacity: 0.92; }
+  36.2% { opacity: 0.12; }
+  38.2% { opacity: 1; }
+  42.5% { opacity: 0; }
+}
+
+@keyframes pwLightningStrikeC {
+  0%, 100% { opacity: 0; }
+  58% { opacity: 0; }
+  59.2% { opacity: 0.88; }
+  60.6% { opacity: 0.18; }
+  62% { opacity: 0.96; }
+  65.5% { opacity: 0; }
+}
+
+@keyframes pwStormCloudDrift {
+  0%, 100% { transform: translate3d(-2%, 0, 0) scale(1); }
+  50% { transform: translate3d(2.5%, 1.5%, 0) scale(1.04); }
+}
+
+.pw-thunder-flash-a {
+  animation: pwThunderSkyFlashA 6.4s linear infinite;
+  will-change: opacity;
+}
+
+.pw-thunder-flash-b {
+  animation: pwThunderSkyFlashB 8.2s linear infinite;
+  will-change: opacity;
+}
+
+.pw-lightning-bolt-a {
+  animation: pwLightningStrikeA 6.4s linear infinite;
+  will-change: opacity;
+}
+
+.pw-lightning-bolt-b {
+  animation: pwLightningStrikeB 8.2s linear infinite;
+  will-change: opacity;
+}
+
+.pw-lightning-bolt-c {
+  animation: pwLightningStrikeC 7.4s linear infinite;
+  will-change: opacity;
+}
+
+.pw-storm-clouds {
+  animation: pwStormCloudDrift 24s ease-in-out infinite;
+  will-change: transform;
+}
+
+.gemini-dust-paused .pw-thunder-flash-a,
+.gemini-dust-paused .pw-thunder-flash-b,
+.gemini-dust-paused .pw-lightning-bolt-a,
+.gemini-dust-paused .pw-lightning-bolt-b,
+.gemini-dust-paused .pw-lightning-bolt-c,
+.gemini-dust-paused .pw-storm-clouds {
+  animation-play-state: paused;
+}
+
+.pw-storm-active .sapro-web-bar {
+  background: rgba(8, 14, 28, 0.88);
+  border-color: rgba(56, 189, 248, 0.28);
+  box-shadow: 0 6px 24px -8px rgba(2, 132, 199, 0.35);
+}
+
+.pw-storm-active .sapro-web-panel {
+  background: rgba(9, 16, 32, 0.84);
+  border-color: rgba(56, 189, 248, 0.24);
+  box-shadow: 0 10px 28px -10px rgba(0, 0, 0, 0.68);
+}
+
+.pw-storm-active .sapro-web-card {
+  background: linear-gradient(155deg, rgba(13, 22, 42, 0.92) 0%, rgba(8, 14, 28, 0.9) 100%);
+  border-color: rgba(56, 189, 248, 0.24);
+  box-shadow:
+    inset 0 1px 0 rgba(125, 211, 252, 0.1),
+    0 10px 28px -10px rgba(0, 0, 0, 0.72);
+}
+
+@media (any-hover: hover) {
+  .pw-storm-active .sapro-web-card:hover {
+    border-color: rgba(56, 189, 248, 0.68);
+    box-shadow:
+      0 0 0 2px rgba(56, 189, 248, 0.3),
+      0 0 20px 6px rgba(37, 99, 235, 0.36),
+      0 14px 28px -10px rgba(2, 132, 199, 0.4) !important;
+  }
+}
+
+.pw-storm-active .sapro-web-input {
+  background: rgba(8, 14, 28, 0.92);
+  border-color: rgba(56, 189, 248, 0.32);
+  color: #f8fafc;
+}
+
+.pw-storm-active .sapro-web-input::placeholder {
+  color: #94a3b8;
+}
+
+.pw-storm-active .sapro-web-input:focus {
+  background: rgba(11, 19, 38, 0.98);
+  border-color: #38bdf8;
+  box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.24);
 }
 
 .gemini-dust-paused .nt-falling-leaf {
@@ -2208,7 +2342,7 @@ html[data-ui-mode="sudharshan"] .solid-liquid-glass-dock,
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.98),
     0 14px 28px -18px rgba(15, 23, 42, 0.16);
-  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+  transition: transform 80ms cubic-bezier(0.2, 0.9, 0.25, 1);
 }
 
 .liquid-touch-batch-card[data-batch-tone="pw"] {
@@ -2556,10 +2690,9 @@ html[data-3d-effects="on"] .ui-choice-3d-card {
   box-shadow: 0 4px 12px -4px rgba(15, 23, 42, 0.06);
   overflow: hidden;
   transition:
-    translate 0.18s cubic-bezier(0.16, 1, 0.3, 1),
-    scale 0.18s cubic-bezier(0.16, 1, 0.3, 1),
-    border-color 0.18s ease,
-    box-shadow 0.18s ease;
+    translate 75ms cubic-bezier(0.2, 0.9, 0.25, 1),
+    scale 75ms cubic-bezier(0.2, 0.9, 0.25, 1),
+    border-color 65ms ease-out;
 }
 
 @media (min-width: 640px) {
@@ -2601,12 +2734,10 @@ html[data-3d-effects="on"] .ui-choice-3d-card {
 @keyframes saproCrispBlurFocusIn {
   0% {
     opacity: 0;
-    filter: blur(8px);
-    transform: translate3d(0, 10px, 0) scale3d(0.98, 0.98, 1);
+    transform: translate3d(0, 6px, 0) scale3d(0.99, 0.99, 1);
   }
   100% {
     opacity: 1;
-    filter: blur(0px);
     transform: translate3d(0, 0, 0) scale3d(1, 1, 1);
   }
 }
@@ -2614,12 +2745,10 @@ html[data-3d-effects="on"] .ui-choice-3d-card {
 @keyframes saproHomeEnterBlurFocus {
   0% {
     opacity: 0;
-    filter: blur(14px);
-    transform: translate3d(0, 16px, 0) scale3d(0.96, 0.96, 1);
+    transform: translate3d(0, 8px, 0) scale3d(0.985, 0.985, 1);
   }
   100% {
     opacity: 1;
-    filter: blur(0px);
     transform: translate3d(0, 0, 0) scale3d(1, 1, 1);
   }
 }
@@ -2640,11 +2769,11 @@ html[data-3d-effects="on"] .ui-choice-3d-card {
 }
 
 .sapro-crisp-blur-in {
-  animation: saproCrispBlurFocusIn 180ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
+  animation: saproCrispBlurFocusIn 115ms cubic-bezier(0.2, 0.9, 0.25, 1) backwards;
 }
 
 .sapro-home-enter-blur {
-  animation: saproHomeEnterBlurFocus 220ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
+  animation: saproHomeEnterBlurFocus 130ms cubic-bezier(0.2, 0.9, 0.25, 1) backwards;
 }
 
 .sapro-blur-veil {
@@ -2667,7 +2796,7 @@ html[data-3d-effects="on"] .ui-choice-3d-card {
 @keyframes saproSubtabCrispBlurIn {
   0% {
     opacity: 0;
-    transform: translate3d(0, 6px, 0) scale3d(0.99, 0.99, 1);
+    transform: translate3d(0, 4px, 0) scale3d(0.995, 0.995, 1);
   }
   100% {
     opacity: 1;
@@ -2678,7 +2807,7 @@ html[data-3d-effects="on"] .ui-choice-3d-card {
 @keyframes saproModalCrispBlurIn {
   0% {
     opacity: 0;
-    transform: translate3d(0, 10px, 0) scale3d(0.968, 0.968, 1);
+    transform: translate3d(0, 8px, 0) scale3d(0.975, 0.975, 1);
   }
   100% {
     opacity: 1;
@@ -2687,16 +2816,22 @@ html[data-3d-effects="on"] .ui-choice-3d-card {
 }
 
 .sapro-subtab-blur-in {
-  animation: saproSubtabCrispBlurIn 160ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
+  animation: saproSubtabCrispBlurIn 100ms cubic-bezier(0.2, 0.9, 0.25, 1) backwards;
 }
 
 .sapro-modal-blur-enter {
-  animation: saproModalCrispBlurIn 190ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
+  animation: saproModalCrispBlurIn 130ms cubic-bezier(0.2, 0.9, 0.25, 1) backwards;
 }
 
 .sapro-modal-backdrop-blur {
   -webkit-backdrop-filter: blur(10px) saturate(125%);
   backdrop-filter: blur(10px) saturate(125%);
+}
+
+.sapro-telegram-backdrop-blur,
+.low-end-device .sapro-telegram-backdrop-blur {
+  -webkit-backdrop-filter: blur(14px) saturate(135%) !important;
+  backdrop-filter: blur(14px) saturate(135%) !important;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -2730,20 +2865,20 @@ html[data-3d-effects="on"] .ui-choice-3d-card {
 /* Ultra-fluid spring cubic-bezier — compositor-only properties for locked 60-120fps */
 .transition-buttery-fast {
   transition-property: transform, opacity, background-color, border-color, color;
-  transition-duration: 130ms;
-  transition-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+  transition-duration: 75ms;
+  transition-timing-function: cubic-bezier(0.2, 0.9, 0.25, 1);
 }
 
 .transition-buttery-smooth {
   transition-property: transform, opacity, background-color, border-color, color;
-  transition-duration: 190ms;
-  transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  transition-duration: 110ms;
+  transition-timing-function: cubic-bezier(0.2, 0.9, 0.25, 1);
 }
 
 /* Silky interactive click press state */
 .buttery-click-press:active {
-  transform: translate3d(0, 1px, 0) scale3d(0.982, 0.982, 1) !important;
-  transition-duration: 75ms !important;
+  transform: translate3d(0, 1px, 0) scale3d(0.985, 0.985, 1) !important;
+  transition-duration: 45ms !important;
 }
 
 /* Hardware accelerated smooth scrolling across all containers */
@@ -2754,7 +2889,8 @@ html[data-3d-effects="on"] .ui-choice-3d-card {
 }
 
 /* =====================================================================
-   ALIVE CARD & FOLDER HOVER POP-UP + SIBLING SIDE BLUR (ZERO LIGHTING GLOW)
+   SUBTLE CARD & FOLDER HOVER POP-UP + BLURRED OUTLINE HALO
+   Instantaneous compositor pop-up (75ms) with zero per-frame shadow lag
    ===================================================================== */
 #coloros-spring-viewport {
   overflow-x: clip;
@@ -2767,35 +2903,37 @@ html[data-3d-effects="on"] .ui-choice-3d-card {
 @media (any-hover: hover) {
   .sapro-hover-scope > * {
     position: relative;
-    transition-property: translate, scale, filter, opacity, box-shadow, border-color, background-color !important;
-    transition-duration: 0.2s !important;
-    transition-timing-function: cubic-bezier(0.16, 1, 0.3, 1) !important;
-    will-change: translate, scale, filter;
+    transition-property: translate, scale, border-color !important;
+    transition-duration: 75ms, 75ms, 60ms !important;
+    transition-timing-function: cubic-bezier(0.2, 0.9, 0.25, 1) !important;
+    will-change: translate, scale;
   }
 
   .sapro-hover-scope > *:hover {
-    translate: 0 -10px !important;
-    scale: 1.045 !important;
-    z-index: 40 !important;
-    filter: none !important;
-    opacity: 1 !important;
-    box-shadow: 0 24px 44px -12px rgba(15, 23, 42, 0.28) !important;
+    translate: 0 -3px !important;
+    scale: 1.016 !important;
+    z-index: 30 !important;
+    box-shadow:
+      0 0 0 2px rgba(59, 130, 246, 0.26),
+      0 0 18px 5px rgba(59, 130, 246, 0.28),
+      0 12px 24px -10px rgba(15, 23, 42, 0.2) !important;
   }
 
-  .sapro-hover-scope:has(> *:hover) > *:not(:hover) {
-    filter: blur(2.6px) saturate(0.92) !important;
-    opacity: 0.72 !important;
-    scale: 0.972 !important;
-    translate: 0 0 !important;
+  .sapro-hover-scope > .nt-web-card:hover {
+    box-shadow:
+      0 0 0 2px rgba(16, 185, 129, 0.28),
+      0 0 18px 5px rgba(16, 185, 129, 0.28),
+      0 12px 24px -10px rgba(5, 150, 105, 0.2) !important;
+  }
+
+  .sapro-hover-scope > *:active {
+    transition-duration: 45ms !important;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .sapro-hover-scope > *:hover,
-  .sapro-hover-scope:has(> *:hover) > *:not(:hover) {
+  .sapro-hover-scope > *:hover {
     translate: none !important;
     scale: 1 !important;
-    filter: none !important;
-    opacity: 1 !important;
   }
 }

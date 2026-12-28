@@ -2423,7 +2423,12 @@ export const LecturePlayerModal: React.FC<LecturePlayerModalProps> = ({
         }
         hls.destroy();
         if (hlsPlayerRef.current === hls) hlsPlayerRef.current = null;
-        if (engineMode === 'auto' && /^https?:\/\//i.test(effectiveMaterialUrl)) {
+        if (
+          engineMode === 'auto' &&
+          inspectedUrlMeta?.detectedKind === 'html' &&
+          !inspectedUrlMeta?.mediaUrl &&
+          /^https?:\/\//i.test(effectiveMaterialUrl)
+        ) {
           setExternalIframeFallback(true);
           setDirectVideoSrc('');
           setIsBuffering(false);
@@ -6755,12 +6760,25 @@ export const LecturePlayerModal: React.FC<LecturePlayerModalProps> = ({
                         setIsBuffering(true);
                         return;
                       }
-                      // External non-Drive link failed in <video> & proxy -> seamlessly switch to universal sandboxed iframe player
+                      // Soft range-retry cleanly before leaving native <video> player
+                      if (stallRecoveryCountRef.current < 2) {
+                        stallRecoveryCountRef.current += 1;
+                        setIsBuffering(true);
+                        window.setTimeout(() => {
+                          setStreamReloadNonce((n) => n + 1);
+                        }, 700);
+                        return;
+                      }
+                      // External non-Drive HTML webpage -> switch to sandboxed iframe (never dump raw .mp4/.m3u8 into Chrome's default iframe box)
                       if (
                         !isDriveVideo &&
                         !isCloudUrl &&
                         engineMode === 'auto' &&
-                        (media.type === 'external' || isDashMedia || isHlsMedia) &&
+                        inspectedUrlMeta?.detectedKind === 'html' &&
+                        !inspectedUrlMeta?.mediaUrl &&
+                        !isDirectVideoFileUrl(effectiveMaterialUrl) &&
+                        !isHlsMedia &&
+                        !isDashMedia &&
                         /^https?:\/\//i.test(effectiveMaterialUrl) &&
                         !externalIframeFallback
                       ) {
@@ -6768,15 +6786,6 @@ export const LecturePlayerModal: React.FC<LecturePlayerModalProps> = ({
                         setDirectVideoSrc('');
                         setIsBuffering(false);
                         setVideoError(false);
-                        return;
-                      }
-                      // Soft range-retry up to 3 times cleanly before falling back
-                      if (stallRecoveryCountRef.current < 3) {
-                        stallRecoveryCountRef.current += 1;
-                        setIsBuffering(true);
-                        window.setTimeout(() => {
-                          setStreamReloadNonce((n) => n + 1);
-                        }, 700);
                         return;
                       }
                       if (isDriveVideo && extractedDriveFileId) {
@@ -7573,22 +7582,27 @@ export const LecturePlayerModal: React.FC<LecturePlayerModalProps> = ({
                           Embedded playback blocked
                         </h3>
                         <p className="text-xs text-white/75 leading-relaxed">
-                          This external website blocks playing inside another site&apos;s video player. Open it directly in a new tab to watch, or try embedding anyway.
+                          This video stream could not be loaded inside the player. Tap Try Embed or retry playback.
                         </p>
                       </div>
                       <div className="flex flex-wrap items-center justify-center gap-2 pt-0.5">
-                        {openDirectLinkUrl && (
-                          <a
-                            href={openDirectLinkUrl}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            data-hud-control="true"
-                            className="no-liquid px-4 py-2 rounded-full bg-sky-500 hover:bg-sky-400 text-slate-950 text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer transition"
-                          >
-                            <ExternalLink className="w-3.5 h-3.5" />
-                            <span>Open in Tab</span>
-                          </a>
-                        )}
+                        <button
+                          type="button"
+                          data-hud-control="true"
+                          onClick={() => {
+                            setExternalIframeFallback(false);
+                            setForceExternalEmbed(false);
+                            setEngineMode('auto');
+                            setVideoError(false);
+                            stallRecoveryCountRef.current = 0;
+                            setIsBuffering(true);
+                            setStreamReloadNonce((n) => n + 1);
+                          }}
+                          className="no-liquid px-4 py-2 rounded-full bg-sky-500 hover:bg-sky-400 text-slate-950 text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer transition"
+                        >
+                          <RefreshCw className="w-3.5 h-3.5" />
+                          <span>Retry</span>
+                        </button>
                         <button
                           type="button"
                           data-hud-control="true"
@@ -7640,19 +7654,6 @@ export const LecturePlayerModal: React.FC<LecturePlayerModalProps> = ({
                       >
                         <RefreshCw className="w-4 h-4" />
                       </button>
-                      {openDirectLinkUrl && (
-                        <a
-                          href={openDirectLinkUrl}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          aria-label="Open link in new tab"
-                          title="Open Link"
-                          className="no-liquid px-3 py-1.5 bg-black/65 hover:bg-black/85 rounded-full border border-white/15 text-white/95 hover:text-sky-300 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer transition"
-                        >
-                          <ExternalLink className="w-3.5 h-3.5" />
-                          <span>Open Link</span>
-                        </a>
-                      )}
                     </div>
                   </div>
                 )
@@ -7712,18 +7713,6 @@ export const LecturePlayerModal: React.FC<LecturePlayerModalProps> = ({
                           <Globe className="w-3.5 h-3.5" />
                           <span>Try Iframe</span>
                         </button>
-                      )}
-                      {openDirectLinkUrl && (
-                        <a
-                          href={openDirectLinkUrl}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          data-hud-control="true"
-                          className="no-liquid h-9 px-3.5 rounded-full bg-sky-500 hover:bg-sky-400 text-slate-950 text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer transition"
-                        >
-                          <ExternalLink className="w-3.5 h-3.5" />
-                          <span>Open Link</span>
-                        </a>
                       )}
                     </div>
                   </div>

@@ -125,7 +125,7 @@ export const NextToppersBatchCourseTabs: React.FC<NextToppersBatchCourseTabsProp
 
   const heroImage = isAbhay
     ? EXTRA_BATCH_DPS.abhay_26
-    : batchImage || EXTRA_BATCH_DPS.aarambh;
+    : batchImage || (batchId === 'aarambh' ? EXTRA_BATCH_DPS.aarambh : '');
 
   const descriptionLines = isAbhay ? ABHAY_DESCRIPTION_LINES : AARAMBH_DESCRIPTION_LINES;
 
@@ -169,7 +169,7 @@ export const NextToppersBatchCourseTabs: React.FC<NextToppersBatchCourseTabsProp
               {isActive && (
                 <motion.span
                   layoutId="nt-active-tab-box"
-                  transition={{ type: 'spring', stiffness: 460, damping: 34 }}
+                  transition={{ type: 'spring', stiffness: 620, damping: 38 }}
                   aria-hidden="true"
                   className="absolute inset-0 rounded-[14px] sm:rounded-xl bg-white dark:bg-[#064E3B] border border-[#CDEBD9] sm:border-[#DCEEE4] dark:border-[#34D399]/70 shadow-[0_2px_8px_-2px_rgba(5,150,105,0.22)]"
                 />
@@ -194,9 +194,9 @@ export const NextToppersBatchCourseTabs: React.FC<NextToppersBatchCourseTabsProp
       {activeTab === 'content' && (
         <motion.div
           key="nt-tab-content"
-          initial={{ opacity: 0, y: 10, scale: 0.992 }}
-          animate={{ opacity: 1, y: 0, scale: 1 }}
-          transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
+          initial={{ opacity: 0, y: 5 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.1, ease: [0.2, 0.9, 0.25, 1] }}
           className="space-y-3.5"
         >
           {contentSlot}
@@ -207,9 +207,9 @@ export const NextToppersBatchCourseTabs: React.FC<NextToppersBatchCourseTabsProp
       {activeTab === 'overview' && (
         <motion.div
           key="nt-tab-overview"
-          initial={{ opacity: 0, y: 10, scale: 0.992 }}
-          animate={{ opacity: 1, y: 0, scale: 1 }}
-          transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
+          initial={{ opacity: 0, y: 5 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.1, ease: [0.2, 0.9, 0.25, 1] }}
           className="nt-web-panel rounded-2xl overflow-hidden"
         >
           <div className="p-5 sm:p-7 flex flex-col md:flex-row md:items-center gap-5 md:gap-8">
@@ -242,7 +242,7 @@ export const NextToppersBatchCourseTabs: React.FC<NextToppersBatchCourseTabsProp
               <div className="relative aspect-[16/9] w-full rounded-xl overflow-hidden border border-[#DCEEE4] dark:border-white/10 bg-[#EFF6F1] dark:bg-slate-900 shadow-sm">
                 <ProgressiveFolderImage
                   src={heroImage}
-                  fallbackSrc={EXTRA_BATCH_DPS.aarambh}
+                  fallbackSrc={batchId === 'aarambh' ? EXTRA_BATCH_DPS.aarambh : undefined}
                   alt={courseDisplayTitle}
                   priority="high"
                   wrapperClassName="absolute inset-0 w-full h-full overflow-hidden"
@@ -269,9 +269,9 @@ export const NextToppersBatchCourseTabs: React.FC<NextToppersBatchCourseTabsProp
       {activeTab === 'timetable' && (
         <motion.div
           key="nt-tab-timetable"
-          initial={{ opacity: 0, y: 10, scale: 0.992 }}
-          animate={{ opacity: 1, y: 0, scale: 1 }}
-          transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
+          initial={{ opacity: 0, y: 5 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.1, ease: [0.2, 0.9, 0.25, 1] }}
         >
           {isAbhay ? (
             <div className="space-y-3">
@@ -336,9 +336,9 @@ export const NextToppersBatchCourseTabs: React.FC<NextToppersBatchCourseTabsProp
       {activeTab === 'live' && (
         <motion.div
           key="nt-tab-live"
-          initial={{ opacity: 0, y: 10, scale: 0.992 }}
-          animate={{ opacity: 1, y: 0, scale: 1 }}
-          transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
+          initial={{ opacity: 0, y: 5 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.1, ease: [0.2, 0.9, 0.25, 1] }}
           className="sapro-hover-scope space-y-3"
         >
           {hasLiveSessions ? (
@@ -381,7 +381,7 @@ export const NextToppersBatchCourseTabs: React.FC<NextToppersBatchCourseTabsProp
                   </div>
                 </div>
 
-                <span className="w-9 h-9 rounded-xl bg-white dark:bg-[#131F30] border border-[#E5ECE8] dark:border-slate-700 text-[#059669] dark:text-emerald-300 group-hover:bg-[#EAF8F0] dark:group-hover:bg-[#064E3B] group-hover:border-[#A7F3D0] flex items-center justify-center shrink-0 transition-all group-hover:translate-x-0.5">
+                <span className="w-9 h-9 rounded-xl bg-white dark:bg-[#131F30] border border-[#E5ECE8] dark:border-slate-700 text-[#059669] dark:text-emerald-300 group-hover:bg-[#EAF8F0] dark:group-hover:bg-[#064E3B] group-hover:border-[#A7F3D0] flex items-center justify-center shrink-0 transition-[transform,background-color,border-color] duration-75 group-hover:translate-x-0.5">
                   <ChevronRight className="w-4 h-4 stroke-[2.2]" />
                 </span>
               </button>
