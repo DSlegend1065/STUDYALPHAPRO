@@ -14,6 +14,12 @@ export interface ServerSiteStatePayload {
     updatedAt: string;
     updatedBy: string;
     updatedAtMs: number;
+    countdownEndsAtMs?: number;
+    countdownDurationSec?: number;
+    maintenanceTitle?: string;
+    maintenanceMessage?: string;
+    supportEmail?: string;
+    autoOpenOnZero?: boolean;
   };
   streamWorkerConfig?: {
     workerBaseUrl: string;

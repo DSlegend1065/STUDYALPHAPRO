@@ -134,7 +134,9 @@ import {
 } from '../services/pwKeyCodeConfigService';
 import {
   LightsOutConfig,
+  SaveLightsOutOptions,
   getCachedLightsOutConfig,
+  isLightsOutCurrentlyBlocking,
   subscribeToLightsOutConfig,
   saveLightsOutState
 } from '../services/lightsOutConfigService';
@@ -278,7 +280,10 @@ interface StudyContextType {
   setPwKeyCodeRequired: (required: boolean) => Promise<{ ok: boolean; syncedCloud: boolean; requiresAdminGoogleAuth?: boolean; error?: string }>;
   lightsOutEnabled: boolean;
   lightsOutConfig: LightsOutConfig;
-  setLightsOutEnabled: (enabled: boolean) => Promise<{ ok: boolean; syncedCloud: boolean; requiresAdminGoogleAuth?: boolean; error?: string }>;
+  setLightsOutEnabled: (
+    enabled: boolean,
+    options?: SaveLightsOutOptions
+  ) => Promise<{ ok: boolean; syncedCloud: boolean; requiresAdminGoogleAuth?: boolean; error?: string }>;
   userEntryRestartEnabled: boolean;
   userEntryRestartConfig: UserEntryRestartConfig;
   setUserEntryRestartEnabled: (enabled: boolean) => Promise<{ ok: boolean; syncedCloud: boolean; requiresAdminGoogleAuth?: boolean; error?: string }>;
@@ -1124,12 +1129,40 @@ export const StudyProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     return () => unsub();
   }, []);
 
+  const [autoReopenTick, setAutoReopenTick] = useState(0);
+
   useEffect(() => {
     const unsub = subscribeToLightsOutConfig((nextConfig) => {
       setLightsOutConfig(nextConfig);
     });
     return () => unsub();
   }, []);
+
+  useEffect(() => {
+    if (
+      !lightsOutConfig.enabled ||
+      !lightsOutConfig.autoOpenOnZero ||
+      !lightsOutConfig.countdownEndsAtMs ||
+      lightsOutConfig.countdownEndsAtMs <= 0
+    ) {
+      return;
+    }
+    const remainingMs = lightsOutConfig.countdownEndsAtMs - Date.now();
+    if (remainingMs <= 0) {
+      setAutoReopenTick((n) => n + 1);
+      return;
+    }
+    // Schedule up to 24d max setTimeout cap safely
+    const delayMs = Math.min(remainingMs + 50, 2_000_000_000);
+    const timer = window.setTimeout(() => {
+      setAutoReopenTick((n) => n + 1);
+    }, delayMs);
+    return () => window.clearTimeout(timer);
+  }, [
+    lightsOutConfig.enabled,
+    lightsOutConfig.autoOpenOnZero,
+    lightsOutConfig.countdownEndsAtMs
+  ]);
 
   useEffect(() => {
     const unsub = subscribeToDriveTokenState(({ token, user }) => {
@@ -1202,6 +1235,34 @@ export const StudyProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   });
 
   const [isFolderLoading, setIsFolderLoading] = useState<boolean>(false);
+  const folderOpenTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof document === 'undefined') return;
+    const onGlobalCardClick = (ev: MouseEvent) => {
+      const target = ev.target as HTMLElement | null;
+      if (!target) return;
+      if (target.closest('[data-modal="true"], [data-meme-widget="true"]')) return;
+      const cardEl = target.closest(
+        '[data-cursor-target="card"], .nt-web-card, .sapro-web-card, .liquid-touch-batch-card'
+      ) as HTMLElement | null;
+      if (!cardEl) return;
+      cardEl.classList.remove('sapro-card-click-pop');
+      void cardEl.offsetWidth;
+      cardEl.classList.add('sapro-card-click-pop');
+      window.setTimeout(() => {
+        cardEl.classList.remove('sapro-card-click-pop');
+      }, 210);
+    };
+    window.addEventListener('click', onGlobalCardClick, { capture: true, passive: true });
+    return () => {
+      window.removeEventListener('click', onGlobalCardClick, { capture: true });
+      if (folderOpenTimerRef.current !== null) {
+        window.clearTimeout(folderOpenTimerRef.current);
+        folderOpenTimerRef.current = null;
+      }
+    };
+  }, []);
 
   const openFolderWithLoading = useCallback((onLoadAction: () => void) => {
     try {
@@ -1209,7 +1270,22 @@ export const StudyProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       triggerHaptic('light', hapticsEnabled);
       emitCrispBlurTransition('hard');
     } catch {}
-    onLoadAction();
+    if (folderOpenTimerRef.current !== null) {
+      window.clearTimeout(folderOpenTimerRef.current);
+      folderOpenTimerRef.current = null;
+    }
+    if (
+      typeof window !== 'undefined' &&
+      window.matchMedia &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    ) {
+      onLoadAction();
+      return;
+    }
+    folderOpenTimerRef.current = window.setTimeout(() => {
+      folderOpenTimerRef.current = null;
+      onLoadAction();
+    }, 115);
   }, [soundEnabled, hapticsEnabled]);
 
   const [authUser, setAuthUser] = useState<User | null>(null);
@@ -4148,7 +4224,8 @@ export const StudyProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
   const setLightsOutEnabled = useCallback(
     async (
-      enabled: boolean
+      enabled: boolean,
+      options?: SaveLightsOutOptions
     ): Promise<{ ok: boolean; syncedCloud: boolean; requiresAdminGoogleAuth?: boolean; error?: string }> => {
       if (!isAdmin) {
         return {
@@ -4158,7 +4235,7 @@ export const StudyProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         };
       }
       const updater = authUser?.displayName || authUser?.email || 'Admin';
-      const result = await saveLightsOutState(enabled, updater);
+      const result = await saveLightsOutState(enabled, updater, options);
       if (result.ok) {
         setLightsOutConfig(result.config);
       }
@@ -4330,7 +4407,22 @@ export const StudyProvider: React.FC<{ children: React.ReactNode }> = ({ childre
               enabled: Boolean(srvLo.enabled),
               updatedAt: srvLo.updatedAt || prev.updatedAt,
               updatedBy: srvLo.updatedBy || prev.updatedBy,
-              updatedAtMs: srvLo.updatedAtMs
+              updatedAtMs: srvLo.updatedAtMs,
+              countdownEndsAtMs:
+                typeof srvLo.countdownEndsAtMs === 'number'
+                  ? srvLo.countdownEndsAtMs
+                  : prev.countdownEndsAtMs,
+              countdownDurationSec:
+                typeof srvLo.countdownDurationSec === 'number'
+                  ? srvLo.countdownDurationSec
+                  : prev.countdownDurationSec,
+              maintenanceTitle: srvLo.maintenanceTitle || prev.maintenanceTitle,
+              maintenanceMessage: srvLo.maintenanceMessage || prev.maintenanceMessage,
+              supportEmail: srvLo.supportEmail || prev.supportEmail,
+              autoOpenOnZero:
+                typeof srvLo.autoOpenOnZero === 'boolean'
+                  ? srvLo.autoOpenOnZero
+                  : prev.autoOpenOnZero
             };
             try {
               localStorage.setItem('sapro_lights_out_config_v1', JSON.stringify(next));
@@ -4834,7 +4926,7 @@ export const StudyProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       pwKeyCodeRequired: false,
       pwKeyCodeConfig,
       setPwKeyCodeRequired,
-      lightsOutEnabled: lightsOutConfig.enabled,
+      lightsOutEnabled: isLightsOutCurrentlyBlocking(lightsOutConfig),
       lightsOutConfig,
       setLightsOutEnabled,
       userEntryRestartEnabled: userEntryRestartConfig.enabled,
@@ -4927,6 +5019,7 @@ export const StudyProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       pwKeyCodeConfig,
       setPwKeyCodeRequired,
       lightsOutConfig,
+      autoReopenTick,
       setLightsOutEnabled,
       userEntryRestartConfig,
       setUserEntryRestartEnabled,

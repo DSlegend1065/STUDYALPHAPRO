@@ -224,11 +224,21 @@ service cloud.firestore {
 
     function isValidLightsOutConfig(data) {
       return data.keys().hasAll(['enabled', 'updatedAt', 'updatedBy']) &&
-        data.keys().hasOnly(['enabled', 'updatedAt', 'updatedBy', 'updatedAtMs']) &&
+        data.keys().hasOnly([
+          'enabled', 'updatedAt', 'updatedBy', 'updatedAtMs',
+          'countdownEndsAtMs', 'countdownDurationSec',
+          'maintenanceTitle', 'maintenanceMessage', 'supportEmail', 'autoOpenOnZero'
+        ]) &&
         data.enabled is bool &&
         data.updatedAt is string && data.updatedAt.size() > 0 && data.updatedAt.size() <= 64 &&
         data.updatedBy is string && data.updatedBy.size() > 0 && data.updatedBy.size() <= 120 &&
-        (!('updatedAtMs' in data) || data.updatedAtMs is number);
+        (!('updatedAtMs' in data) || (data.updatedAtMs is number && data.updatedAtMs >= 0)) &&
+        (!('countdownEndsAtMs' in data) || (data.countdownEndsAtMs is number && data.countdownEndsAtMs >= 0)) &&
+        (!('countdownDurationSec' in data) || (data.countdownDurationSec is number && data.countdownDurationSec >= 0 && data.countdownDurationSec <= 31536000)) &&
+        (!('maintenanceTitle' in data) || (data.maintenanceTitle is string && data.maintenanceTitle.size() <= 140)) &&
+        (!('maintenanceMessage' in data) || (data.maintenanceMessage is string && data.maintenanceMessage.size() <= 600)) &&
+        (!('supportEmail' in data) || (data.supportEmail is string && data.supportEmail.size() <= 180)) &&
+        (!('autoOpenOnZero' in data) || data.autoOpenOnZero is bool);
     }
 
     function isValidUserEntryRestartConfig(data) {

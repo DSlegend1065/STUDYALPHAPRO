@@ -50,6 +50,12 @@ export interface PersistedSiteState {
     updatedAt: string;
     updatedBy: string;
     updatedAtMs: number;
+    countdownEndsAtMs?: number;
+    countdownDurationSec?: number;
+    maintenanceTitle?: string;
+    maintenanceMessage?: string;
+    supportEmail?: string;
+    autoOpenOnZero?: boolean;
   };
   streamWorkerConfig: {
     workerBaseUrl: string;
@@ -99,7 +105,13 @@ function createInitialSiteState(): PersistedSiteState {
       enabled: false,
       updatedAt: '',
       updatedBy: 'Default',
-      updatedAtMs: 0
+      updatedAtMs: 0,
+      countdownEndsAtMs: 0,
+      countdownDurationSec: 3600,
+      maintenanceTitle: "We'll Be Right Back!",
+      maintenanceMessage: 'The website is currently under maintenance. Please check back again until the countdown gets to zero.',
+      supportEmail: 'support@studyalphapro.in',
+      autoOpenOnZero: false
     },
     streamWorkerConfig: {
       workerBaseUrl: '',
@@ -516,19 +528,46 @@ export function registerSiteStateRoutes(
     });
   });
 
-  // Toggle "Turn Off Website" (Lights Out) live without requiring Google Sign-In
+  // Toggle "Turn Off Website" (Lights Out) & custom maintenance timer live without requiring Google Sign-In
   app.post('/api/site-state/lights-out', express.json({ limit: '16kb' }), requireAdminAuth, (req, res) => {
     const enabled = Boolean(req.body?.enabled);
     const updatedBy =
       typeof req.body?.updatedBy === 'string' && req.body.updatedBy.trim()
         ? req.body.updatedBy.trim().slice(0, 120)
         : 'Admin';
+    const rawEndsAt = Number(req.body?.countdownEndsAtMs);
+    const countdownEndsAtMs =
+      Number.isFinite(rawEndsAt) && rawEndsAt >= 0 ? Math.floor(rawEndsAt) : 0;
+    const rawDurationSec = Number(req.body?.countdownDurationSec);
+    const countdownDurationSec =
+      Number.isFinite(rawDurationSec) && rawDurationSec >= 0
+        ? Math.min(31536000, Math.floor(rawDurationSec))
+        : 0;
+    const maintenanceTitle =
+      typeof req.body?.maintenanceTitle === 'string' && req.body.maintenanceTitle.trim()
+        ? req.body.maintenanceTitle.trim().slice(0, 140)
+        : "We'll Be Right Back!";
+    const maintenanceMessage =
+      typeof req.body?.maintenanceMessage === 'string' && req.body.maintenanceMessage.trim()
+        ? req.body.maintenanceMessage.trim().slice(0, 600)
+        : 'The website is currently under maintenance. Please check back again until the countdown gets to zero.';
+    const supportEmail =
+      typeof req.body?.supportEmail === 'string' && req.body.supportEmail.trim()
+        ? req.body.supportEmail.trim().slice(0, 180)
+        : 'support@studyalphapro.in';
+    const autoOpenOnZero = Boolean(req.body?.autoOpenOnZero);
     const nowMs = Date.now();
     state.lightsOutConfig = {
       enabled,
       updatedAt: new Date(nowMs).toISOString(),
       updatedBy,
-      updatedAtMs: nowMs
+      updatedAtMs: nowMs,
+      countdownEndsAtMs,
+      countdownDurationSec,
+      maintenanceTitle,
+      maintenanceMessage,
+      supportEmail,
+      autoOpenOnZero
     };
     state.revision += 1;
     persistStateNow();

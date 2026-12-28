@@ -1247,7 +1247,7 @@ export const HomePage: React.FC<HomePageProps> = ({
             <motion.div
               key={`nt-portal-view-${effectiveBatchView}`}
               {...gpuViewMotion}
-              className="sapro-crisp-blur-in relative min-h-[78vh] max-w-6xl mx-auto px-0.5 sm:px-2 text-[#0F172A] dark:text-slate-100"
+              className="sapro-crisp-blur-in relative min-h-[78vh] max-w-6xl mx-auto px-0 sm:px-2 text-[#0F172A] dark:text-slate-100"
             >
               <div className="relative z-10 space-y-4 sm:space-y-5 pb-10">
               {effectiveBatchView === 'next_toppers' ? (() => {
@@ -1267,14 +1267,14 @@ export const HomePage: React.FC<HomePageProps> = ({
                 return (
                 <>
                   {/* Sticky Next Toppers Portal Header Bar */}
-                  <div className="sticky top-0 sm:top-[max(0.5rem,env(safe-area-inset-top))] z-40 nt-web-bar -mx-3 sm:mx-0 rounded-none sm:rounded-2xl border-x-0 border-t-0 sm:border px-4 sm:px-5 py-2.5 flex flex-nowrap items-center justify-between gap-2 sm:gap-3">
+                  <div className="sticky top-0 sm:top-3 z-40 nt-web-bar -mx-3 sm:mx-0 rounded-none sm:rounded-2xl border-x-0 border-t-0 sm:border px-4 sm:px-5 pt-[max(0.65rem,env(safe-area-inset-top))] sm:pt-2.5 pb-2.5 flex flex-nowrap items-center justify-between gap-2 sm:gap-3">
                     <div className="flex items-center gap-2.5 sm:gap-3 min-w-0 flex-1">
                       <button
                         type="button"
                         onClick={handleResetToAllBatches}
                         className="no-liquid flex items-center gap-2.5 min-w-0 cursor-pointer"
                       >
-                        <span className="w-9 h-9 sm:w-10 sm:h-10 rounded-[12px] sm:rounded-xl overflow-hidden border border-[#D4EFE0] dark:border-white/15 bg-slate-900 shrink-0 shadow-xs">
+                        <span className="w-9 h-9 sm:w-10 sm:h-10 rounded-[12px] sm:rounded-xl overflow-hidden border border-slate-200/80 dark:border-white/15 bg-slate-900 shrink-0 shadow-xs">
                           <img
                             src="/a_polished_high_contrast_futuristic_neon_gaming.png"
                             alt="StudyAlpha Pro"
@@ -1297,7 +1297,7 @@ export const HomePage: React.FC<HomePageProps> = ({
                     <button
                       type="button"
                       onClick={handleBackOneBatchLevel}
-                      className="no-liquid inline-flex items-center gap-1.5 rounded-full bg-white hover:bg-[#E9FBF1] dark:bg-slate-800 dark:hover:bg-emerald-500/20 border border-[#BFEAD2] hover:border-[#059669] dark:border-white/15 h-9 px-3.5 sm:px-4 text-[13px] font-semibold sm:font-bold text-[#059669] sm:text-[#0F172A] dark:text-white cursor-pointer transition-colors whitespace-nowrap shrink-0 shadow-[0_2px_8px_-3px_rgba(5,150,105,0.22)] sm:shadow-sm"
+                      className="no-liquid inline-flex items-center gap-1.5 rounded-full bg-white/80 hover:bg-white dark:bg-slate-800 dark:hover:bg-emerald-500/20 border border-slate-200/85 hover:border-emerald-300 dark:border-white/15 h-9 px-3.5 sm:px-4 text-[13px] font-semibold sm:font-bold text-slate-700 hover:text-emerald-700 dark:text-white cursor-pointer transition-colors whitespace-nowrap shrink-0 shadow-xs"
                     >
                       <ArrowLeft className="w-3.5 h-3.5 text-[#059669] dark:text-emerald-400 shrink-0" />
                       <span>All Batches</span>
@@ -1339,7 +1339,7 @@ export const HomePage: React.FC<HomePageProps> = ({
                     </div>
 
                     {/* Clean Segmented Switcher */}
-                    <div className="grid grid-cols-2 sm:inline-flex items-center gap-1.5 p-1 rounded-xl bg-[#F4F6F9] dark:bg-slate-900/90 border border-[#E2E8F0] dark:border-white/10 w-full sm:w-auto">
+                    <div className="grid grid-cols-2 sm:inline-flex items-center gap-1.5 p-1 rounded-xl bg-slate-200/55 dark:bg-slate-900/90 border border-slate-200/80 dark:border-white/10 w-full sm:w-auto">
                       <button
                         type="button"
                         onClick={() => {
@@ -1465,8 +1465,8 @@ export const HomePage: React.FC<HomePageProps> = ({
                                   }}
                                   className={`no-liquid sm:shrink-0 rounded-xl h-10 px-4 text-xs sm:text-sm font-semibold border active:scale-[0.98] inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors duration-75 whitespace-nowrap ${
                                     isEnrolled
-                                      ? 'bg-[#DCFCE7] border-[#34D399] text-[#047857] hover:bg-[#D5F2EB] dark:bg-emerald-500/15 dark:border-emerald-500/35 dark:text-emerald-300 dark:hover:bg-emerald-500/25'
-                                      : 'bg-white hover:bg-[#F8FAFC] border-[#E2E8F0] text-[#475569] dark:bg-white/[0.06] dark:hover:bg-white/[0.12] dark:border-white/15 dark:text-slate-200'
+                                      ? 'bg-emerald-50/85 border-emerald-200 text-emerald-700 hover:bg-emerald-100/80 dark:bg-emerald-500/15 dark:border-emerald-500/35 dark:text-emerald-300 dark:hover:bg-emerald-500/25'
+                                      : 'bg-white/75 hover:bg-white border-slate-200/85 text-slate-700 dark:bg-white/[0.06] dark:hover:bg-white/[0.12] dark:border-white/15 dark:text-slate-200'
                                   }`}
                                 >
                                   {isEnrolled ? (
@@ -1551,7 +1551,7 @@ export const HomePage: React.FC<HomePageProps> = ({
                               onClick={() => handleSelectSubject(s.id)}
                               className="nt-web-card group w-full rounded-[18px] sm:rounded-2xl px-3 py-2.5 sm:p-3.5 flex items-center gap-3 sm:gap-4 cursor-pointer"
                             >
-                              <div className="relative w-[72px] h-[46px] sm:w-[114px] sm:h-auto sm:aspect-[3/2] overflow-hidden rounded-[12px] sm:rounded-xl border border-[#DCEEE4] dark:border-white/15 bg-[#EFF6FF] shrink-0 shadow-xs">
+                              <div className="relative w-[72px] h-[46px] sm:w-[114px] sm:h-auto sm:aspect-[3/2] overflow-hidden rounded-[12px] sm:rounded-xl border border-slate-200/75 dark:border-white/15 bg-slate-100/80 shrink-0 shadow-xs">
                                 <ProgressiveFolderImage
                                   src={dpImage}
                                   alt={s.title}
@@ -1570,7 +1570,7 @@ export const HomePage: React.FC<HomePageProps> = ({
                                 </p>
                               </div>
 
-                              <span className="w-8 h-8 sm:w-9 sm:h-9 rounded-[10px] sm:rounded-xl bg-white dark:bg-[#131F30] border border-[#D4EFE0] dark:border-slate-700 text-[#059669] sm:text-[#059669] dark:text-emerald-300 group-hover:bg-[#EAF8F0] dark:group-hover:bg-[#064E3B] group-hover:border-[#A7F3D0] dark:group-hover:border-[#34D399]/60 flex items-center justify-center shrink-0 transition-[transform,background-color,border-color] duration-75 group-hover:translate-x-0.5 shadow-[0_1px_4px_rgba(5,150,105,0.10)]">
+                              <span className="w-8 h-8 sm:w-9 sm:h-9 rounded-[10px] sm:rounded-xl bg-white/80 dark:bg-[#131F30] border border-slate-200/80 dark:border-slate-700 text-slate-600 group-hover:text-[#059669] dark:text-emerald-300 group-hover:bg-white dark:group-hover:bg-[#064E3B] group-hover:border-emerald-200 dark:group-hover:border-[#34D399]/60 flex items-center justify-center shrink-0 transition-[transform,background-color,border-color,color] duration-75 group-hover:translate-x-0.5 shadow-2xs">
                                 <ChevronRight className="w-4 h-4 stroke-[2.2]" />
                               </span>
                             </motion.div>
@@ -1589,13 +1589,13 @@ export const HomePage: React.FC<HomePageProps> = ({
                 return (
                 <>
                   {/* Minimal Sticky Top Header */}
-                  <div className="sticky top-0 sm:top-[max(0.5rem,env(safe-area-inset-top))] z-40 nt-web-bar -mx-3 sm:mx-0 rounded-none sm:rounded-2xl border-x-0 border-t-0 sm:border px-4 sm:px-5 py-2.5 flex flex-nowrap items-center justify-between gap-2 sm:gap-3">
+                  <div className="sticky top-0 sm:top-3 z-40 nt-web-bar -mx-3 sm:mx-0 rounded-none sm:rounded-2xl border-x-0 border-t-0 sm:border px-4 sm:px-5 pt-[max(0.65rem,env(safe-area-inset-top))] sm:pt-2.5 pb-2.5 flex flex-nowrap items-center justify-between gap-2 sm:gap-3">
                     <button
                       type="button"
                       onClick={handleResetToAllBatches}
                       className="no-liquid flex items-center gap-2.5 sm:gap-3 min-w-0 cursor-pointer"
                     >
-                      <span className="w-9 h-9 sm:w-10 sm:h-10 rounded-[12px] sm:rounded-xl overflow-hidden border border-[#D4EFE0] dark:border-white/15 bg-slate-900 shrink-0 shadow-xs">
+                      <span className="w-9 h-9 sm:w-10 sm:h-10 rounded-[12px] sm:rounded-xl overflow-hidden border border-slate-200/80 dark:border-white/15 bg-slate-900 shrink-0 shadow-xs">
                         <img
                           src="/a_polished_high_contrast_futuristic_neon_gaming.png"
                           alt="StudyAlpha Pro"
@@ -1617,16 +1617,16 @@ export const HomePage: React.FC<HomePageProps> = ({
                     <button
                       type="button"
                       onClick={handleBackOneBatchLevel}
-                      className="no-liquid inline-flex items-center gap-1.5 rounded-full bg-white hover:bg-[#E9FBF1] dark:bg-slate-800 dark:hover:bg-emerald-500/20 border border-[#BFEAD2] hover:border-[#059669] dark:border-white/15 h-9 px-3.5 sm:px-4 text-[13px] font-semibold sm:font-bold text-[#059669] sm:text-[#0F172A] dark:text-white cursor-pointer transition-colors whitespace-nowrap shrink-0 shadow-[0_2px_8px_-3px_rgba(5,150,105,0.22)] sm:shadow-sm"
+                      className="no-liquid inline-flex items-center gap-1.5 rounded-full bg-white/80 hover:bg-white dark:bg-slate-800 dark:hover:bg-emerald-500/20 border border-slate-200/85 hover:border-emerald-300 dark:border-white/15 h-9 px-3.5 sm:px-4 text-[13px] font-semibold sm:font-bold text-slate-700 hover:text-emerald-700 dark:text-white cursor-pointer transition-colors whitespace-nowrap shrink-0 shadow-xs"
                     >
                       <ArrowLeft className="w-3.5 h-3.5 text-[#059669] dark:text-emerald-400 shrink-0" />
                       <span>All Batches</span>
                     </button>
                   </div>
 
-                  {/* Crisp White Course Header Box Card */}
-                  <div className="nt-web-panel rounded-[22px] sm:rounded-2xl px-4 py-4 sm:px-6 sm:py-5 space-y-2.5 sm:space-y-1.5">
-                    <div className="inline-flex items-center gap-1.5 rounded-full sm:rounded-none bg-[#EEFBF3] sm:bg-transparent border border-[#C6EBD6] sm:border-0 px-3 py-1 sm:px-0 sm:py-0 text-[12px] sm:text-[13px] font-medium sm:font-semibold text-[#475569] sm:text-[#64748B] dark:text-slate-400">
+                  {/* Crisp Translucent Course Header Box Card */}
+                  <div className="nt-web-panel rounded-[22px] sm:rounded-2xl px-4 py-4 sm:px-6 sm:py-5 space-y-2 sm:space-y-1.5">
+                    <div className="inline-flex items-center gap-1.5 text-[12px] sm:text-[13px] font-medium text-slate-500 dark:text-slate-400">
                       <button
                         type="button"
                         onClick={handleBackOneBatchLevel}
@@ -1634,8 +1634,8 @@ export const HomePage: React.FC<HomePageProps> = ({
                       >
                         View Course
                       </button>
-                      <ChevronRight className="w-3.5 h-3.5 opacity-60 shrink-0" />
-                      <span className="font-semibold sm:font-bold text-[#059669] sm:text-[#0F172A] dark:text-slate-200">Details</span>
+                      <ChevronRight className="w-3.5 h-3.5 opacity-55 shrink-0" />
+                      <span className="font-semibold text-slate-900 dark:text-slate-200">Details</span>
                     </div>
                     <h1 className="text-[21px] sm:text-[26px] font-extrabold text-[#0F172A] dark:text-white tracking-[-0.02em] sm:tracking-tight leading-[1.22] sm:leading-snug text-balance">
                       {courseFullTitle}
@@ -1668,13 +1668,13 @@ export const HomePage: React.FC<HomePageProps> = ({
             <motion.div
               key={`batch-view-${effectiveBatchView}`}
               {...gpuViewMotion}
-              className={`sapro-crisp-blur-in relative min-h-[78vh] max-w-6xl mx-auto px-0.5 sm:px-2 ${
+              className={`sapro-crisp-blur-in relative min-h-[78vh] max-w-6xl mx-auto px-0 sm:px-2 ${
                 isPwStormView ? 'text-slate-100' : 'text-[#0F172A] dark:text-slate-100'
               }`}
             >
               <div className="relative z-10 space-y-4 sm:space-y-5 pb-10">
                 {/* Sticky Portal Header Bar */}
-                <div className="sticky top-0 sm:top-[max(0.5rem,env(safe-area-inset-top))] z-40 sapro-web-bar -mx-3 sm:mx-0 rounded-none sm:rounded-2xl border-x-0 border-t-0 sm:border px-4 sm:px-5 py-2.5 flex flex-nowrap items-center justify-between gap-2 sm:gap-3">
+                <div className="sticky top-0 sm:top-3 z-40 sapro-web-bar -mx-3 sm:mx-0 rounded-none sm:rounded-2xl border-x-0 border-t-0 sm:border px-4 sm:px-5 pt-[max(0.65rem,env(safe-area-inset-top))] sm:pt-2.5 pb-2.5 flex flex-nowrap items-center justify-between gap-2 sm:gap-3">
                   <button
                     type="button"
                     onClick={handleResetToAllBatches}

@@ -7,7 +7,27 @@ export interface LightsOutConfig {
   updatedAt: string;
   updatedBy: string;
   updatedAtMs: number;
+  countdownEndsAtMs?: number;
+  countdownDurationSec?: number;
+  maintenanceTitle?: string;
+  maintenanceMessage?: string;
+  supportEmail?: string;
+  autoOpenOnZero?: boolean;
 }
+
+export interface SaveLightsOutOptions {
+  countdownEndsAtMs?: number;
+  countdownDurationSec?: number;
+  maintenanceTitle?: string;
+  maintenanceMessage?: string;
+  supportEmail?: string;
+  autoOpenOnZero?: boolean;
+}
+
+export const DEFAULT_MAINTENANCE_TITLE = "We'll Be Right Back!";
+export const DEFAULT_MAINTENANCE_MESSAGE =
+  'The website is currently under maintenance. Please check back again until the countdown gets to zero.';
+export const DEFAULT_SUPPORT_EMAIL = 'support@studyalphapro.in';
 
 export const LIGHTS_OUT_STORAGE_KEY = 'sapro_lights_out_config_v1';
 const LIGHTS_OUT_DOC_ID = 'lightsOutConfig';
@@ -17,8 +37,30 @@ const DEFAULT_CONFIG: LightsOutConfig = {
   enabled: false,
   updatedAt: '',
   updatedBy: 'Default',
-  updatedAtMs: 0
+  updatedAtMs: 0,
+  countdownEndsAtMs: 0,
+  countdownDurationSec: 3600,
+  maintenanceTitle: DEFAULT_MAINTENANCE_TITLE,
+  maintenanceMessage: DEFAULT_MAINTENANCE_MESSAGE,
+  supportEmail: DEFAULT_SUPPORT_EMAIL,
+  autoOpenOnZero: false
 };
+
+export function isLightsOutCurrentlyBlocking(
+  config: LightsOutConfig,
+  nowMs: number = Date.now()
+): boolean {
+  if (!config.enabled) return false;
+  if (
+    config.autoOpenOnZero &&
+    typeof config.countdownEndsAtMs === 'number' &&
+    config.countdownEndsAtMs > 0 &&
+    nowMs >= config.countdownEndsAtMs
+  ) {
+    return false;
+  }
+  return true;
+}
 
 function sanitizeConfig(raw: unknown): LightsOutConfig | null {
   if (!raw || typeof raw !== 'object') return null;
@@ -37,12 +79,43 @@ function sanitizeConfig(raw: unknown): LightsOutConfig | null {
     typeof obj.updatedAtMs === 'number' && Number.isFinite(obj.updatedAtMs) && obj.updatedAtMs >= 0
       ? obj.updatedAtMs
       : 0;
+  const countdownEndsAtMs =
+    typeof obj.countdownEndsAtMs === 'number' &&
+    Number.isFinite(obj.countdownEndsAtMs) &&
+    obj.countdownEndsAtMs >= 0
+      ? Math.floor(obj.countdownEndsAtMs)
+      : 0;
+  const countdownDurationSec =
+    typeof obj.countdownDurationSec === 'number' &&
+    Number.isFinite(obj.countdownDurationSec) &&
+    obj.countdownDurationSec >= 0
+      ? Math.min(31536000, Math.floor(obj.countdownDurationSec))
+      : DEFAULT_CONFIG.countdownDurationSec;
+  const maintenanceTitle =
+    typeof obj.maintenanceTitle === 'string' && obj.maintenanceTitle.trim().length > 0
+      ? obj.maintenanceTitle.trim().slice(0, 140)
+      : DEFAULT_MAINTENANCE_TITLE;
+  const maintenanceMessage =
+    typeof obj.maintenanceMessage === 'string' && obj.maintenanceMessage.trim().length > 0
+      ? obj.maintenanceMessage.trim().slice(0, 600)
+      : DEFAULT_MAINTENANCE_MESSAGE;
+  const supportEmail =
+    typeof obj.supportEmail === 'string' && obj.supportEmail.trim().length > 0
+      ? obj.supportEmail.trim().slice(0, 180)
+      : DEFAULT_SUPPORT_EMAIL;
+  const autoOpenOnZero = Boolean(obj.autoOpenOnZero);
 
   return {
     enabled: obj.enabled,
     updatedAt,
     updatedBy,
-    updatedAtMs
+    updatedAtMs,
+    countdownEndsAtMs,
+    countdownDurationSec,
+    maintenanceTitle,
+    maintenanceMessage,
+    supportEmail,
+    autoOpenOnZero
   };
 }
 
@@ -152,12 +225,13 @@ export function subscribeToLightsOutConfig(
 }
 
 /**
- * Persists the live Lights Out maintenance shutdown state to the Cloud Server (Admin Bearer auth)
- * and Firestore (when signed in via Google), plus localStorage fallback — zero permission errors.
+ * Persists the live Lights Out maintenance shutdown state + custom countdown timer
+ * to the Cloud Server (Admin Bearer auth) and Firestore, plus localStorage fallback.
  */
 export async function saveLightsOutState(
   enabled: boolean,
-  updatedBy: string = 'Admin'
+  updatedBy: string = 'Admin',
+  options?: SaveLightsOutOptions
 ): Promise<{
   ok: boolean;
   syncedCloud: boolean;
@@ -165,21 +239,63 @@ export async function saveLightsOutState(
   config: LightsOutConfig;
   error?: string;
 }> {
+  const prev = getCachedLightsOutConfig();
   const nowMs = Date.now();
   const cleanUpdater = (updatedBy || 'Admin').trim().slice(0, 120) || 'Admin';
+
+  const durationSec =
+    typeof options?.countdownDurationSec === 'number' &&
+    Number.isFinite(options.countdownDurationSec) &&
+    options.countdownDurationSec >= 0
+      ? Math.min(31536000, Math.floor(options.countdownDurationSec))
+      : prev.countdownDurationSec ?? 3600;
+
+  let endsAtMs = 0;
+  if (enabled) {
+    if (
+      typeof options?.countdownEndsAtMs === 'number' &&
+      Number.isFinite(options.countdownEndsAtMs) &&
+      options.countdownEndsAtMs >= 0
+    ) {
+      endsAtMs = Math.floor(options.countdownEndsAtMs);
+    } else if (durationSec > 0) {
+      endsAtMs = nowMs + durationSec * 1000;
+    }
+  }
+
+  const maintenanceTitle =
+    (options?.maintenanceTitle ?? prev.maintenanceTitle ?? DEFAULT_MAINTENANCE_TITLE)
+      .trim()
+      .slice(0, 140) || DEFAULT_MAINTENANCE_TITLE;
+  const maintenanceMessage =
+    (options?.maintenanceMessage ?? prev.maintenanceMessage ?? DEFAULT_MAINTENANCE_MESSAGE)
+      .trim()
+      .slice(0, 600) || DEFAULT_MAINTENANCE_MESSAGE;
+  const supportEmail =
+    (options?.supportEmail ?? prev.supportEmail ?? DEFAULT_SUPPORT_EMAIL)
+      .trim()
+      .slice(0, 180) || DEFAULT_SUPPORT_EMAIL;
+  const autoOpenOnZero =
+    typeof options?.autoOpenOnZero === 'boolean'
+      ? options.autoOpenOnZero
+      : Boolean(prev.autoOpenOnZero);
+
   const payload: LightsOutConfig = {
     enabled: Boolean(enabled),
     updatedAt: new Date(nowMs).toISOString(),
     updatedBy: cleanUpdater,
-    updatedAtMs: nowMs
+    updatedAtMs: nowMs,
+    countdownEndsAtMs: endsAtMs,
+    countdownDurationSec: durationSec,
+    maintenanceTitle,
+    maintenanceMessage,
+    supportEmail,
+    autoOpenOnZero
   };
 
   cacheLightsOutConfigLocally(payload);
 
-  void syncAdminSiteStateRequest('/api/site-state/lights-out', {
-    enabled: payload.enabled,
-    updatedBy: cleanUpdater
-  }).catch(() => {});
+  void syncAdminSiteStateRequest('/api/site-state/lights-out', payload).catch(() => {});
 
   let firestoreSynced = false;
   let firestoreError: string | undefined;

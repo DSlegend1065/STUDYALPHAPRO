@@ -153,6 +153,7 @@ const MainAppContent: React.FC = () => {
   });
   const [isAdminPortalOpen, setIsAdminPortalOpen] = useState<boolean>(false);
   const [isAdminPinModalOpen, setIsAdminPinModalOpen] = useState<boolean>(false);
+  const [lightsOutPinSource, setLightsOutPinSource] = useState<'button' | 'dial'>('button');
   const [preservePlayerFullscreen, setPreservePlayerFullscreen] = useState<boolean>(false);
   const [homeEnterPulse, setHomeEnterPulse] = useState<number>(0);
   const prevModeSwitchRef = useRef<typeof modeSwitchTransition>(modeSwitchTransition);
@@ -392,15 +393,34 @@ const MainAppContent: React.FC = () => {
         data-ui-mode="varom"
         className="min-h-screen w-full bg-[#05060A] varom-ui-active"
       >
-        <LightsOutOverlay onOpenAdminPin={() => setIsAdminPinModalOpen(true)} />
+        <LightsOutOverlay
+          onOpenAdminPin={(source = 'button') => {
+            setLightsOutPinSource(source);
+            setIsAdminPinModalOpen(true);
+          }}
+        />
         <AdminPinModal
           isOpen={isAdminPinModalOpen}
+          title={lightsOutPinSource === 'dial' ? 'Enter Passcode' : 'Admin Keycode'}
+          subtitle={
+            lightsOutPinSource === 'dial'
+              ? 'Enter admin passcode to open the website'
+              : 'Enter admin password to open portal'
+          }
+          unlockLabel={lightsOutPinSource === 'dial' ? 'Open Website' : 'Unlock'}
+          soundEnabled={soundEnabled}
+          showToast={showToast}
           onClose={() => setIsAdminPinModalOpen(false)}
           onSuccess={() => {
             setIsAdmin(true);
-            setIsAdminPortalOpen(true);
+            setIsAdminPortalOpen(lightsOutPinSource !== 'dial');
             setIsAdminPinModalOpen(false);
             setIsLoading(false);
+            if (lightsOutPinSource === 'dial') {
+              markDeviceWelcomeAnimationsSeen();
+              setBootStage('done');
+              setHomeEnterPulse((n) => n + 1);
+            }
           }}
         />
         <AppToastStack
@@ -509,7 +529,7 @@ const MainAppContent: React.FC = () => {
           isPwViewportActive
             ? 'pw-storm-active bg-[#030712] text-slate-100 selection:bg-sky-500/30 selection:text-sky-100'
             : isNextToppersViewportActive
-            ? 'bg-[#E5F6ED] text-[#0F172A] selection:bg-emerald-500/20 selection:text-emerald-950'
+            ? 'bg-[#F5F8F7] text-[#0F172A] selection:bg-emerald-500/15 selection:text-emerald-950'
             : 'bg-[#EAF3FD] text-[#0F172A] selection:bg-sky-500/20 selection:text-blue-950'
         }`}
       >

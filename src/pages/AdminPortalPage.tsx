@@ -9,8 +9,6 @@ import {
   Power,
   PowerOff,
   Loader2,
-  ShieldAlert,
-  Globe,
   FolderKanban,
   MonitorSmartphone
 } from 'lucide-react';
@@ -21,6 +19,7 @@ import { AdminStreamingSettingsPanel } from '../components/AdminStreamingSetting
 import { AdminAiNotepadUploader, AiNotepadTargetOption, AiNotepadSubFolderOption } from '../components/AdminAiNotepadUploader';
 import { AdminCustomFoldersPanel } from '../components/AdminCustomFoldersPanel';
 import { AdminLiveSessionsPanel } from '../components/AdminLiveSessionsPanel';
+import { AdminWebsiteShutdownPanel } from '../components/AdminWebsiteShutdownPanel';
 import { useStudy } from '../context/StudyContext';
 import { playSound, triggerHaptic } from '../utils/soundAndHaptics';
 
@@ -45,7 +44,6 @@ export const AdminPortalPage: React.FC<AdminPortalPageProps> = ({
     customFolders,
     createStudyMaterial,
     lightsOutEnabled,
-    lightsOutConfig,
     setLightsOutEnabled,
     soundEnabled: ctxSoundEnabled,
     hapticsEnabled: ctxHapticsEnabled,
@@ -56,7 +54,7 @@ export const AdminPortalPage: React.FC<AdminPortalPageProps> = ({
   const hapticsEnabled = propHapticsEnabled ?? ctxHapticsEnabled;
   const showToast = propShowToast ?? ctxShowToast;
 
-  const [activeTab, setActiveTab] = useState<'upload' | 'live' | 'notepad' | 'folders' | 'streaming' | 'password' | 'chats'>('upload');
+  const [activeTab, setActiveTab] = useState<'upload' | 'live' | 'notepad' | 'folders' | 'shutdown' | 'streaming' | 'password' | 'chats'>('upload');
   const [isTogglingLightsOut, setIsTogglingLightsOut] = useState(false);
 
   const handleToggleWebsiteShutdown = async () => {
@@ -89,8 +87,9 @@ export const AdminPortalPage: React.FC<AdminPortalPageProps> = ({
     { id: 'live', label: 'Live Devices', icon: MonitorSmartphone },
     { id: 'notepad', label: 'AI Uploader', icon: Database },
     { id: 'folders', label: 'Custom Folders', icon: FolderKanban },
+    { id: 'shutdown', label: 'Website Shutdown', icon: PowerOff },
     { id: 'streaming', label: 'Cloud Server & Streaming', icon: Settings },
-    { id: 'password', label: 'Admin Security & Shutdown', icon: Lock },
+    { id: 'password', label: 'Admin Security', icon: Lock },
     { id: 'chats', label: 'AI Yuki Chats', icon: MessageSquare }
   ];
 
@@ -197,14 +196,26 @@ export const AdminPortalPage: React.FC<AdminPortalPageProps> = ({
                 Website is currently TURNED OFF for all visitors. Only verified Admins can bypass using the Admin Code.
               </span>
             </div>
-            <button
-              type="button"
-              disabled={isTogglingLightsOut}
-              onClick={handleToggleWebsiteShutdown}
-              className="px-4 py-1.5 rounded-xl bg-white dark:bg-slate-950 text-rose-700 dark:text-rose-200 hover:bg-rose-50 dark:hover:bg-slate-900 font-extrabold text-xs whitespace-nowrap cursor-pointer disabled:opacity-60"
-            >
-              {isTogglingLightsOut ? 'Updating...' : 'Turn Website Back ON'}
-            </button>
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => {
+                  playSound('click', soundEnabled);
+                  setActiveTab('shutdown');
+                }}
+                className="px-3.5 py-1.5 rounded-xl bg-white/15 hover:bg-white/25 text-white font-bold text-xs whitespace-nowrap cursor-pointer transition-colors"
+              >
+                Timer &amp; Settings
+              </button>
+              <button
+                type="button"
+                disabled={isTogglingLightsOut}
+                onClick={handleToggleWebsiteShutdown}
+                className="px-4 py-1.5 rounded-xl bg-white dark:bg-slate-950 text-rose-700 dark:text-rose-200 hover:bg-rose-50 dark:hover:bg-slate-900 font-extrabold text-xs whitespace-nowrap cursor-pointer disabled:opacity-60"
+              >
+                {isTogglingLightsOut ? 'Updating...' : 'Turn Website Back ON'}
+              </button>
+            </div>
           </div>
         )}
 
@@ -265,87 +276,15 @@ export const AdminPortalPage: React.FC<AdminPortalPageProps> = ({
               showToast={showToast}
             />
           )}
-          {activeTab === 'streaming' && <AdminStreamingSettingsPanel />}
-          {activeTab === 'password' && (
-            <div className="space-y-6">
-              {/* Turn Off The Website (Temporary Maintenance Shutdown) Control */}
-              <div className="max-w-3xl mx-auto rounded-[26px] liquid-acrylic-card p-5 sm:p-7 space-y-4">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                  <div className="flex items-start gap-3">
-                    <div
-                      className={`w-11 h-11 rounded-2xl border flex items-center justify-center shrink-0 ${
-                        lightsOutEnabled
-                          ? 'bg-rose-500/15 border-rose-500/35 text-rose-600 dark:text-rose-400'
-                          : 'bg-emerald-500/15 border-emerald-500/35 text-emerald-600 dark:text-emerald-400'
-                      }`}
-                    >
-                      {lightsOutEnabled ? (
-                        <PowerOff className="w-5 h-5" />
-                      ) : (
-                        <Globe className="w-5 h-5" />
-                      )}
-                    </div>
-                    <div>
-                      <div className="flex flex-wrap items-center gap-2">
-                        <h2 className="text-base sm:text-lg font-extrabold text-[#14171F] dark:text-[#F2F4F8]">
-                          Turn Off The Website
-                        </h2>
-                        <span
-                          className={`text-[11px] font-extrabold uppercase tracking-wider px-2.5 py-0.5 rounded-md border ${
-                            lightsOutEnabled
-                              ? 'bg-rose-500/12 text-rose-700 dark:text-rose-300 border-rose-500/30'
-                              : 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 border-emerald-500/30'
-                          }`}
-                        >
-                          {lightsOutEnabled ? 'Website Turned OFF' : 'Website LIVE'}
-                        </span>
-                      </div>
-                      <p className="text-xs text-[#5A6275] dark:text-[#9AA3B8] font-medium mt-1 leading-relaxed">
-                        Temporarily shuts down the website for maintenance purposes. All public visitors see the shutdown notice, while Admins can still unlock and manage everything using the Admin Code.
-                      </p>
-                      {lightsOutConfig.updatedAt && (
-                        <p className="text-[11px] text-[#64748b] dark:text-slate-400 font-medium mt-1.5">
-                          Last updated: {new Date(lightsOutConfig.updatedAt).toLocaleString()}
-                          {lightsOutConfig.updatedBy ? ` · By ${lightsOutConfig.updatedBy}` : ''}
-                        </p>
-                      )}
-                    </div>
-                  </div>
-
-                  <button
-                    type="button"
-                    disabled={isTogglingLightsOut}
-                    onClick={handleToggleWebsiteShutdown}
-                    className={`no-liquid inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl text-xs sm:text-sm font-extrabold whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-60 transition-all shadow-md ${
-                      lightsOutEnabled
-                        ? 'bg-emerald-600 hover:bg-emerald-500 text-white'
-                        : 'bg-rose-600 hover:bg-rose-500 text-white'
-                    }`}
-                  >
-                    {isTogglingLightsOut ? (
-                      <Loader2 className="w-4 h-4 animate-spin" />
-                    ) : lightsOutEnabled ? (
-                      <Power className="w-4 h-4" />
-                    ) : (
-                      <PowerOff className="w-4 h-4" />
-                    )}
-                    <span>{lightsOutEnabled ? 'Turn Website ON' : 'Turn Off Website'}</span>
-                  </button>
-                </div>
-
-                {lightsOutEnabled && (
-                  <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 dark:bg-rose-500/15 px-4 py-2.5 text-xs font-semibold text-rose-800 dark:text-rose-200 flex items-center gap-2">
-                    <ShieldAlert className="w-4 h-4 shrink-0 text-rose-600 dark:text-rose-400" />
-                    <span>
-                      Maintenance shutdown is active across all visitors. Only the Admin Code bypasses the lock screen.
-                    </span>
-                  </div>
-                )}
-              </div>
-
-              <AdminPasswordPanel />
-            </div>
+          {activeTab === 'shutdown' && (
+            <AdminWebsiteShutdownPanel
+              soundEnabled={soundEnabled}
+              hapticsEnabled={hapticsEnabled}
+              showToast={showToast}
+            />
           )}
+          {activeTab === 'streaming' && <AdminStreamingSettingsPanel />}
+          {activeTab === 'password' && <AdminPasswordPanel />}
           {activeTab === 'chats' && (
             <AdminYukiChatsPanel soundEnabled={soundEnabled} hapticsEnabled={hapticsEnabled} showToast={showToast} />
           )}

@@ -68,6 +68,28 @@ const AARAMBH_BATCH_SUBJECT_IDS = new Set([
 
 const FAST_EASE = [0.16, 1, 0.3, 1] as const;
 
+const getCardPopMotion = (idx: number, isLowEnd: boolean) => {
+  const cappedIdx = Math.min(idx, 5);
+  if (isLowEnd) {
+    return {
+      initial: { opacity: 0, scale: 0.94, y: 8 },
+      animate: { opacity: 1, scale: 1, y: 0 },
+      transition: { duration: 0.12, ease: FAST_EASE, delay: cappedIdx * 0.014 }
+    };
+  }
+  return {
+    initial: { opacity: 0, scale: 0.91, y: 11 },
+    animate: { opacity: 1, scale: 1, y: 0 },
+    transition: {
+      type: 'spring' as const,
+      stiffness: 560,
+      damping: 29,
+      mass: 0.55,
+      delay: cappedIdx * 0.016
+    }
+  };
+};
+
 interface SubjectMaterialsPageProps {
   onBack: () => void;
   onResetToBatches?: () => void;
@@ -618,14 +640,14 @@ export const SubjectMaterialsPage: React.FC<SubjectMaterialsPageProps> = ({
   return (
     <div
       key={selectedSubjectId}
-      className={`relative min-h-[78vh] max-w-6xl mx-auto px-0.5 sm:px-2 select-none ${
+      className={`relative min-h-[78vh] max-w-6xl mx-auto px-0 sm:px-2 select-none ${
         isPwBatchSubject ? 'text-slate-100' : 'text-[#0F172A] dark:text-[#F2F4F8]'
       }`}
     >
       <div className="relative z-10 space-y-4 sm:space-y-5 pb-10">
         {/* Minimal Sticky Top Header */}
         <div
-          className={`sticky top-0 sm:top-[max(0.5rem,env(safe-area-inset-top))] z-40 ${barSurfaceClass} -mx-3 sm:mx-0 rounded-none sm:rounded-2xl border-x-0 border-t-0 sm:border px-4 sm:px-5 py-2.5 flex flex-nowrap items-center justify-between gap-2 sm:gap-3`}
+          className={`sticky top-0 sm:top-3 z-40 ${barSurfaceClass} -mx-3 sm:mx-0 rounded-none sm:rounded-2xl border-x-0 border-t-0 sm:border px-4 sm:px-5 pt-[max(0.65rem,env(safe-area-inset-top))] sm:pt-2.5 pb-2.5 flex flex-nowrap items-center justify-between gap-2 sm:gap-3`}
         >
           <button
             type="button"
@@ -638,7 +660,7 @@ export const SubjectMaterialsPage: React.FC<SubjectMaterialsPageProps> = ({
                   ? 'border-sky-400/35 bg-[#0B152B]'
                   : isBlueTheme
                   ? 'border-[#CFE3FD] bg-[#EFF6FF]'
-                  : 'border-[#D4EFE0] dark:border-white/15 bg-[#EFF6FF]'
+                  : 'border-slate-200/80 dark:border-white/15 bg-slate-100/80'
               }`}
             >
               {isTopDpVideo ? (
@@ -706,7 +728,7 @@ export const SubjectMaterialsPage: React.FC<SubjectMaterialsPageProps> = ({
                   ? 'bg-[#0B152B] hover:bg-[#112244] border border-sky-400/35 hover:border-sky-400 text-sky-200 shadow-[0_4px_16px_-4px_rgba(56,189,248,0.35)]'
                   : isBlueTheme
                   ? 'bg-white hover:bg-[#EFF6FF] border border-[#BFDBFE] hover:border-[#2563EB] text-[#2563EB] sm:text-[#0F172A] shadow-[0_2px_8px_-3px_rgba(37,99,235,0.22)] sm:shadow-sm'
-                  : 'bg-white hover:bg-[#E9FBF1] dark:bg-slate-800 dark:hover:bg-emerald-500/20 border border-[#BFEAD2] hover:border-[#059669] dark:border-white/15 text-[#059669] sm:text-[#0F172A] dark:text-white shadow-[0_2px_8px_-3px_rgba(5,150,105,0.22)] sm:shadow-sm'
+                  : 'bg-white/80 hover:bg-white dark:bg-slate-800 dark:hover:bg-emerald-500/20 border border-slate-200/85 hover:border-emerald-300 dark:border-white/15 text-slate-700 hover:text-emerald-700 dark:text-white shadow-xs'
               }`}
             >
               <ArrowLeft
@@ -854,9 +876,8 @@ export const SubjectMaterialsPage: React.FC<SubjectMaterialsPageProps> = ({
               return (
                 <motion.div
                   key={track.id}
-                  initial={{ opacity: 0, y: 4 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ duration: 0.09, delay: Math.min(idx, 4) * 0.012, ease: FAST_EASE }}
+                  {...getCardPopMotion(idx, isLowEndDevice)}
+                  data-cursor-target="card"
                   onClick={() => handleSelectCourseTrack(track.id)}
                   className={`${cardSurfaceClass} group w-full rounded-[18px] sm:rounded-2xl px-3 py-2.5 sm:p-4 flex items-center gap-3 sm:gap-4 cursor-pointer`}
                 >
@@ -902,7 +923,7 @@ export const SubjectMaterialsPage: React.FC<SubjectMaterialsPageProps> = ({
                         ? 'bg-[#0B152B] border-sky-400/30 text-sky-300 group-hover:bg-[#102347] group-hover:border-sky-400/70 shadow-[0_1px_6px_rgba(2,6,23,0.45)]'
                         : isBlueTheme
                         ? 'bg-white border-[#CFE3FD] text-[#2563EB] group-hover:bg-[#EFF6FF] group-hover:border-[#93C5FD] shadow-[0_1px_4px_rgba(37,99,235,0.10)]'
-                        : 'bg-white dark:bg-[#131F30] border-[#D4EFE0] dark:border-slate-700 text-[#059669] dark:text-emerald-300 group-hover:bg-[#EAF8F0] dark:group-hover:bg-[#064E3B] group-hover:border-[#A7F3D0] dark:group-hover:border-[#34D399]/60 shadow-[0_1px_4px_rgba(5,150,105,0.10)]'
+                        : 'bg-white/80 dark:bg-[#131F30] border-slate-200/80 dark:border-slate-700 text-slate-600 group-hover:text-[#059669] dark:text-emerald-300 group-hover:bg-white dark:group-hover:bg-[#064E3B] group-hover:border-emerald-200 dark:group-hover:border-[#34D399]/60 shadow-2xs'
                     }`}
                   >
                     <ChevronRight className="w-4 h-4 stroke-[2.2]" />
@@ -931,9 +952,8 @@ export const SubjectMaterialsPage: React.FC<SubjectMaterialsPageProps> = ({
               return (
                 <motion.div
                   key={sf.id}
-                  initial={{ opacity: 0, y: 4 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ duration: 0.09, delay: Math.min(idx, 4) * 0.012, ease: FAST_EASE }}
+                  {...getCardPopMotion(idx, isLowEndDevice)}
+                  data-cursor-target="card"
                   onClick={() => handleSelectSubFolder(sf.id)}
                   className={`${cardSurfaceClass} group w-full rounded-[18px] sm:rounded-2xl px-3 py-2.5 sm:p-4 flex items-center gap-3 sm:gap-4 cursor-pointer`}
                 >
@@ -943,7 +963,7 @@ export const SubjectMaterialsPage: React.FC<SubjectMaterialsPageProps> = ({
                         ? 'bg-[#0B152B] border border-sky-400/20'
                         : isBlueTheme
                         ? 'bg-[#EFF6FF]'
-                        : 'bg-[#EAF8F0] dark:bg-emerald-500/15'
+                        : 'bg-slate-100/85 dark:bg-emerald-500/15'
                     }`}
                   >
                     <svg viewBox="0 0 36 32" className="w-7 h-6 sm:w-9 sm:h-8 block" aria-hidden="true">
@@ -983,7 +1003,7 @@ export const SubjectMaterialsPage: React.FC<SubjectMaterialsPageProps> = ({
                         ? 'bg-[#0B152B] border-sky-400/30 text-sky-300 group-hover:bg-[#102347] group-hover:border-sky-400/70 group-hover:translate-x-0.5 shadow-[0_1px_6px_rgba(2,6,23,0.45)]'
                         : isBlueTheme
                         ? 'bg-white border-[#CFE3FD] text-[#2563EB] group-hover:bg-[#EFF6FF] group-hover:border-[#93C5FD] group-hover:translate-x-0.5 shadow-[0_1px_4px_rgba(37,99,235,0.10)]'
-                        : 'bg-white dark:bg-[#131F30] border-[#D4EFE0] dark:border-slate-700 text-[#059669] dark:text-emerald-300 group-hover:bg-[#EAF8F0] dark:group-hover:bg-[#064E3B] group-hover:border-[#A7F3D0] dark:group-hover:border-[#34D399]/60 group-hover:translate-x-0.5 shadow-[0_1px_4px_rgba(5,150,105,0.10)]'
+                        : 'bg-white/80 dark:bg-[#131F30] border-slate-200/80 dark:border-slate-700 text-slate-600 group-hover:text-[#059669] dark:text-emerald-300 group-hover:bg-white dark:group-hover:bg-[#064E3B] group-hover:border-emerald-200 dark:group-hover:border-[#34D399]/60 group-hover:translate-x-0.5 shadow-2xs'
                     }`}
                   >
                     {isLockedOnlineMcq ? (
@@ -1116,8 +1136,10 @@ export const SubjectMaterialsPage: React.FC<SubjectMaterialsPageProps> = ({
             ) : isPhotosFolder ? (
               <div className="sapro-hover-scope grid grid-cols-1 xs:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3.5">
                 {visibleMaterials.map((mat, idx) => (
-                  <div
+                  <motion.div
                     key={mat.id}
+                    {...getCardPopMotion(idx, isLowEndDevice)}
+                    data-cursor-target="card"
                     onClick={() => handleOpenMaterial(mat)}
                     className={`${cardSurfaceClass} group rounded-2xl overflow-hidden cursor-pointer flex flex-col`}
                   >
@@ -1165,13 +1187,13 @@ export const SubjectMaterialsPage: React.FC<SubjectMaterialsPageProps> = ({
                         </button>
                       )}
                     </div>
-                  </div>
+                  </motion.div>
                 ))}
               </div>
             ) : (
               /* Clean Unified File List Format (Notes / Q&A / Sample Papers / DPP / Online MCQ) */
               <div className="sapro-hover-scope space-y-2.5">
-                {visibleMaterials.map((mat) => {
+                {visibleMaterials.map((mat, idx) => {
                   const matRawUrl = (mat.driveUrl || mat.pdfUrl || '').trim();
                   const resolvedMatMedia = matRawUrl ? resolveMediaUrl(matRawUrl) : null;
                   const isProtonDoc =
@@ -1205,8 +1227,10 @@ export const SubjectMaterialsPage: React.FC<SubjectMaterialsPageProps> = ({
                       : '';
 
                   return (
-                    <div
+                    <motion.div
                       key={mat.id}
+                      {...getCardPopMotion(idx, isLowEndDevice)}
+                      data-cursor-target="card"
                       onClick={() => handleOpenMaterial(mat)}
                       onMouseEnter={() => {
                         if (isProtonDoc) return;
@@ -1231,8 +1255,8 @@ export const SubjectMaterialsPage: React.FC<SubjectMaterialsPageProps> = ({
                             : isBlueTheme
                             ? 'bg-[#EFF6FF] border-[#BFDBFE] text-[#2563EB]'
                             : isPdfDoc
-                            ? 'bg-[#E9FBF1] dark:bg-emerald-500/15 border-[#9CE3C1] dark:border-emerald-500/35 text-[#059669] dark:text-emerald-400'
-                            : 'bg-[#EFF6FF] dark:bg-blue-500/15 border-[#BFDBFE] dark:border-blue-500/35 text-[#2563EB] dark:text-blue-400'
+                            ? 'bg-slate-100/90 dark:bg-emerald-500/15 border-slate-200/85 dark:border-emerald-500/35 text-[#059669] dark:text-emerald-400'
+                            : 'bg-slate-100/90 dark:bg-blue-500/15 border-slate-200/85 dark:border-blue-500/35 text-[#2563EB] dark:text-blue-400'
                         }`}
                       >
                         {isWebLinkDoc ? (
@@ -1294,7 +1318,7 @@ export const SubjectMaterialsPage: React.FC<SubjectMaterialsPageProps> = ({
                                 ? 'text-sky-200 bg-[#0B152B] hover:bg-[#102347] border-sky-400/30 hover:border-sky-400/70'
                                 : isBlueTheme
                                 ? 'text-[#4B5563] dark:text-slate-300 bg-white dark:bg-[#131A29] hover:bg-[#EFF6FF] border-[#CFE3FD] hover:border-[#60A5FA]'
-                                : 'text-[#4B5563] dark:text-slate-300 bg-white dark:bg-[#131A29] hover:bg-[#DCFCE7] dark:hover:bg-emerald-500/15 border-[#CBE5D6] dark:border-slate-700/80 hover:border-[#34D399] dark:hover:border-emerald-500/45'
+                                : 'text-[#4B5563] dark:text-slate-300 bg-white/80 dark:bg-[#131A29] hover:bg-white dark:hover:bg-emerald-500/15 border-slate-200/85 dark:border-slate-700/80 hover:border-emerald-300 dark:hover:border-emerald-500/45'
                             }`}
                             title="Open in Browser"
                             aria-label={`Open ${mat.title} in new tab`}
@@ -1310,7 +1334,7 @@ export const SubjectMaterialsPage: React.FC<SubjectMaterialsPageProps> = ({
                                 ? 'text-sky-200 bg-[#0B152B] hover:bg-[#102347] border-sky-400/30 hover:border-sky-400/70'
                                 : isBlueTheme
                                 ? 'text-[#4B5563] dark:text-slate-300 bg-white dark:bg-[#131A29] hover:bg-[#EFF6FF] border-[#CFE3FD] hover:border-[#60A5FA]'
-                                : 'text-[#4B5563] dark:text-slate-300 bg-white dark:bg-[#131A29] hover:bg-[#DCFCE7] dark:hover:bg-emerald-500/15 border-[#CBE5D6] dark:border-slate-700/80 hover:border-[#34D399] dark:hover:border-emerald-500/45'
+                                : 'text-[#4B5563] dark:text-slate-300 bg-white/80 dark:bg-[#131A29] hover:bg-white dark:hover:bg-emerald-500/15 border-slate-200/85 dark:border-slate-700/80 hover:border-emerald-300 dark:hover:border-emerald-500/45'
                             }`}
                             title="Download"
                             aria-label={`Download ${mat.title}`}
@@ -1336,7 +1360,7 @@ export const SubjectMaterialsPage: React.FC<SubjectMaterialsPageProps> = ({
                           </button>
                         )}
                       </div>
-                    </div>
+                    </motion.div>
                   );
                 })}
               </div>
@@ -1352,7 +1376,7 @@ export const SubjectMaterialsPage: React.FC<SubjectMaterialsPageProps> = ({
                       ? 'bg-[#0B152B] hover:bg-[#102347] border-sky-400/30 hover:border-sky-400/70 text-sky-100'
                       : isBlueTheme
                       ? 'bg-white dark:bg-[#131A29] text-[#0F172A] dark:text-slate-100 hover:bg-[#EFF6FF] border-[#CFE3FD] hover:border-[#60A5FA]'
-                      : 'bg-white dark:bg-[#131A29] text-[#0F172A] dark:text-slate-100 hover:bg-[#DCFCE7] dark:hover:bg-[#059669]/15 border-[#E2E8F0] dark:border-slate-700/80 hover:border-[#34D399] dark:hover:border-[#059669]/45'
+                      : 'bg-white/80 dark:bg-[#131A29] text-[#0F172A] dark:text-slate-100 hover:bg-white border-slate-200/85 dark:border-slate-700/80 hover:border-emerald-300 dark:hover:border-[#059669]/45'
                   }`}
                 >
                   <span>Show More ({activeMaterials.length - visibleCount} remaining)</span>

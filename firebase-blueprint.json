@@ -468,6 +468,27 @@
       },
       "required": ["workerBaseUrl"]
     },
+    "LightsOutConfig": {
+      "title": "LightsOutConfig",
+      "description": "Live website shutdown & maintenance countdown configuration controlled from the Admin Portal.",
+      "type": "object",
+      "properties": {
+        "enabled": {
+          "type": "boolean",
+          "description": "When true, public visitors see the maintenance countdown screen while Admins can bypass via Admin Code."
+        },
+        "updatedAt": { "type": "string", "maxLength": 64 },
+        "updatedBy": { "type": "string", "maxLength": 120 },
+        "updatedAtMs": { "type": "integer" },
+        "countdownEndsAtMs": { "type": "integer" },
+        "countdownDurationSec": { "type": "integer" },
+        "maintenanceTitle": { "type": "string", "maxLength": 140 },
+        "maintenanceMessage": { "type": "string", "maxLength": 600 },
+        "supportEmail": { "type": "string", "maxLength": 180 },
+        "autoOpenOnZero": { "type": "boolean" }
+      },
+      "required": ["enabled", "updatedAt", "updatedBy"]
+    },
     "SaProKeyCodeConfig": {
       "title": "SaProKeyCodeConfig",
       "description": "Live toggle controlled from Admin Portal to turn the SA-PRO access keycode requirement ON or OFF across all devices (does not affect Exclusive Content codes).",
@@ -730,7 +751,7 @@
     },
     "/liveMaterialsConfig/{docId}": {
       "schema": { "$ref": "#/entities/StreamingEngineConfig" },
-      "description": "Runtime configuration documents including Cloudflare Worker streaming engine settings, live SA-PRO keycode requirement toggle (saProKeyCodeConfig), global device restart signals, and hashed custom Admin Portal password config (adminPasswordConfig)."
+      "description": "Runtime configuration documents including Cloudflare Worker streaming engine settings, live SA-PRO keycode requirement toggle (saProKeyCodeConfig), website maintenance shutdown & custom countdown timer (lightsOutConfig), global device restart signals, and hashed custom Admin Portal password config (adminPasswordConfig)."
     },
     "/live_classes/{classId}": {
       "schema": { "$ref": "#/entities/LiveClassSession" },

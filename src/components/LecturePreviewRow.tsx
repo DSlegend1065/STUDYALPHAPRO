@@ -72,10 +72,20 @@ const LecturePreviewRowInner: React.FC<LecturePreviewRowProps> = ({
 
   return (
     <motion.div
-      initial={isLowEndDevice ? { opacity: 1 } : { opacity: 0, y: 6 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.1, delay: Math.min(index, 4) * 0.01, ease: [0.2, 0.9, 0.25, 1] }}
-      whileTap={{ scale: 0.994, transition: { duration: 0.05 } }}
+      initial={isLowEndDevice ? { opacity: 0, scale: 0.95 } : { opacity: 0, scale: 0.92, y: 10 }}
+      animate={{ opacity: 1, scale: 1, y: 0 }}
+      transition={
+        isLowEndDevice
+          ? { duration: 0.12, delay: Math.min(index, 5) * 0.012, ease: [0.2, 0.9, 0.25, 1] }
+          : {
+              type: 'spring',
+              stiffness: 560,
+              damping: 29,
+              mass: 0.55,
+              delay: Math.min(index, 5) * 0.015
+            }
+      }
+      whileTap={{ scale: 0.968, transition: { duration: 0.05 } }}
       role="button"
       tabIndex={0}
       aria-label={`Play lecture ${material.title}`}
@@ -107,7 +117,7 @@ const LecturePreviewRowInner: React.FC<LecturePreviewRowProps> = ({
               ? 'border border-sky-400/30 bg-gradient-to-br from-[#0B1730] to-[#0E2244]'
               : isBluePortal
               ? 'border border-[#CFE3FD] bg-gradient-to-br from-[#EFF6FF] to-[#DBEAFE]'
-              : 'border border-[#E2EEE7] dark:border-white/15 bg-gradient-to-br from-[#DEF3E7] to-[#C8E9D7] dark:from-[#0B221B] dark:to-[#133A2C]'
+              : 'border border-slate-200/80 dark:border-white/15 bg-slate-100/90 dark:from-[#0B221B] dark:to-[#133A2C]'
           }`}
         >
           {showThumbImg && (
@@ -194,7 +204,7 @@ const LecturePreviewRowInner: React.FC<LecturePreviewRowProps> = ({
                   ? 'bg-[#0B152B] border border-sky-400/35 text-sky-300 shadow-[0_1px_4px_rgba(2,6,23,0.35)]'
                   : isBluePortal
                   ? 'bg-[#EFF6FF] border border-[#93C5FD] text-[#1D4ED8] shadow-[0_1px_2px_rgba(37,99,235,0.12)]'
-                  : 'bg-[#DCFCE7] dark:bg-[#064E3B] border border-[#6EE7B7] dark:border-[#34D399]/75 text-[#047857] dark:text-[#ECFDF5] shadow-[0_1px_2px_rgba(5,150,105,0.14)]'
+                  : 'bg-white/85 dark:bg-[#064E3B] border border-slate-200/85 dark:border-[#34D399]/75 text-slate-700 dark:text-[#ECFDF5] shadow-2xs'
               }`}
             >
               {formattedDuration ? (

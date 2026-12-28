@@ -71,8 +71,8 @@ const NavDropletPill: React.FC<NavDropletPillProps> = ({
 }) => (
   <nav
     aria-label="Primary navigation"
-    className={`isolate relative grid grid-cols-2 p-1 rounded-full select-none bg-slate-100/90 border border-slate-200/80 shadow-inner ${
-      compact ? 'w-full max-w-[270px] mx-auto' : 'w-[208px] lg:w-[232px]'
+    className={`isolate relative grid grid-cols-2 p-0.5 md:p-1 rounded-full select-none bg-slate-100/85 border border-slate-200/80 shadow-inner ${
+      compact ? 'w-[126px] xs:w-[144px] shrink-0' : 'w-[208px] lg:w-[232px]'
     }`}
   >
     {NAV_ITEMS.map((item) => {
@@ -85,7 +85,7 @@ const NavDropletPill: React.FC<NavDropletPillProps> = ({
           key={item.id}
           type="button"
           onClick={() => onSelectTab(item.id)}
-          className={`nav-segment-btn relative z-10 min-w-0 flex items-center justify-center gap-1.5 py-1.5 px-2.5 rounded-full text-xs whitespace-nowrap shrink-0 cursor-pointer transition-colors duration-150 ${
+          className={`nav-segment-btn relative z-10 min-w-0 flex items-center justify-center gap-1 md:gap-1.5 py-1.5 px-2 md:px-2.5 rounded-full text-xs whitespace-nowrap shrink-0 cursor-pointer transition-colors duration-150 ${
             isActive
               ? 'text-white font-bold'
               : 'text-slate-600 hover:text-slate-900 font-semibold'
@@ -105,9 +105,9 @@ const NavDropletPill: React.FC<NavDropletPillProps> = ({
             />
           )}
           {item.id === 'explore' ? (
-            <GraduationCap className={iconCls} />
+            <GraduationCap className={`${iconCls} hidden xs:block`} />
           ) : (
-            <Headphones className={iconCls} />
+            <Headphones className={`${iconCls} hidden xs:block`} />
           )}
           <span className="text-[11px] sm:text-xs truncate">{item.label}</span>
         </button>
@@ -159,9 +159,9 @@ export const Header: React.FC<HeaderProps> = ({
   };
 
   return (
-    <header className="sticky top-0 z-50 w-full pointer-events-none bg-transparent pt-[max(0.65rem,env(safe-area-inset-top))] pb-2 px-3 sm:px-6 select-none">
+    <header className="sticky top-0 z-50 w-full pointer-events-none bg-transparent md:pt-[max(0.65rem,env(safe-area-inset-top))] md:pb-2 md:px-6 select-none">
       <div className="mx-auto max-w-5xl">
-        <div className="pointer-events-auto bg-white/85 backdrop-blur-xl border border-slate-200/85 shadow-[0_10px_30px_-14px_rgba(15,23,42,0.14)] rounded-[24px] md:rounded-full px-3 sm:px-4 py-2 transition-shadow duration-200">
+        <div className="pointer-events-auto bg-white/82 backdrop-blur-xl border-b md:border border-slate-200/80 md:shadow-[0_10px_30px_-14px_rgba(15,23,42,0.14)] shadow-[0_4px_16px_-8px_rgba(15,23,42,0.08)] rounded-none md:rounded-full px-3.5 sm:px-4 pt-[max(0.625rem,env(safe-area-inset-top))] md:pt-2 pb-2.5 md:pb-2 transition-shadow duration-200">
           {/* Desktop Single-Row Floating Bar */}
           <div className="hidden md:flex items-center justify-between gap-4">
             <div className="flex items-center gap-2.5 shrink-0 pl-1">
@@ -247,84 +247,31 @@ export const Header: React.FC<HeaderProps> = ({
             </div>
           </div>
 
-          {/* Mobile Compact Floating Navigation Capsule */}
-          <div className="flex md:hidden flex-col gap-1.5">
-            <div className="flex items-center justify-between gap-2 min-w-0 px-0.5">
-              <div className="flex items-center gap-1.5 min-w-0 flex-1">
-                {selectedSubjectId && (
-                  <button
-                    type="button"
-                    onClick={handleBackToBatches}
-                    aria-label="Back to All Subjects"
-                    className="no-liquid flex items-center justify-center h-8 w-8 rounded-full border border-sky-200 bg-sky-50 text-blue-600 shrink-0 cursor-pointer"
-                    title="All Subjects"
-                  >
-                    <ArrowLeft className="w-3.5 h-3.5" />
-                  </button>
-                )}
+          {/* Mobile Single-Row Edge-to-Edge Safe-Area Bar */}
+          <div className="flex md:hidden items-center justify-between gap-2 min-w-0">
+            <div className="flex items-center gap-1.5 min-w-0 flex-1">
+              {selectedSubjectId && (
                 <button
                   type="button"
-                  onClick={() => {
-                    handleBackToBatches();
-                    setActiveNavTab('explore');
-                  }}
-                  className="text-[13px] xs:text-[14px] font-extrabold tracking-tight truncate cursor-pointer text-left text-slate-900"
+                  onClick={handleBackToBatches}
+                  aria-label="Back to All Subjects"
+                  className="no-liquid flex items-center justify-center h-8 w-8 rounded-full border border-sky-200 bg-sky-50 text-blue-600 shrink-0 cursor-pointer"
+                  title="All Subjects"
                 >
-                  <span>Study Alpha</span>{' '}
-                  <span className="text-blue-600">Pro</span>
+                  <ArrowLeft className="w-3.5 h-3.5" />
                 </button>
-              </div>
-
-              <div className="flex items-center gap-1.5 shrink-0">
-                <a
-                  href={TELEGRAM_GROUP_URL}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  onClick={() => {
-                    triggerHaptic('light', hapticsEnabled);
-                  }}
-                  aria-label="Join Telegram Group"
-                  title="Join Telegram Group"
-                  className="no-liquid flex items-center justify-center h-8 w-8 rounded-full border border-sky-200 bg-sky-50 text-sky-600 hover:bg-sky-500 hover:text-white cursor-pointer"
-                >
-                  <TelegramLogoIcon className="w-3.5 h-3.5 -ml-0.5" />
-                </a>
-
-                <button
-                  type="button"
-                  onClick={toggleSound}
-                  aria-label={soundEnabled ? 'Mute Sound Effects' : 'Enable Sound Effects'}
-                  className="no-liquid hidden min-[360px]:flex items-center justify-center h-8 w-8 rounded-full border border-slate-200 bg-slate-50 text-slate-600 cursor-pointer"
-                  title={soundEnabled ? 'Mute Sounds' : 'Enable Sounds'}
-                >
-                  {soundEnabled ? (
-                    <Volume2 className="w-3.5 h-3.5 text-blue-600" />
-                  ) : (
-                    <VolumeX className="w-3.5 h-3.5 text-slate-400" />
-                  )}
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    triggerHaptic('light', hapticsEnabled);
-                    onOpenAdminPinModal();
-                  }}
-                  aria-label="Admin Portal"
-                  className={`no-liquid flex items-center justify-center gap-1 h-8 px-2.5 rounded-full border text-xs font-bold whitespace-nowrap cursor-pointer ${
-                    isAdmin
-                      ? 'border-blue-500/40 bg-gradient-to-r from-sky-500 to-blue-600 text-white'
-                      : 'border-sky-200 bg-sky-50 text-blue-700'
-                  }`}
-                >
-                  <Shield
-                    className={`w-3.5 h-3.5 shrink-0 ${
-                      isAdmin ? 'text-white' : 'text-blue-600'
-                    }`}
-                  />
-                  <span className="hidden min-[340px]:inline">Admin</span>
-                </button>
-              </div>
+              )}
+              <button
+                type="button"
+                onClick={() => {
+                  handleBackToBatches();
+                  setActiveNavTab('explore');
+                }}
+                className="text-[13px] xs:text-[14px] font-extrabold tracking-tight truncate cursor-pointer text-left text-slate-900"
+              >
+                <span>Study Alpha</span>{' '}
+                <span className="text-blue-600">Pro</span>
+              </button>
             </div>
 
             <NavDropletPill
@@ -333,6 +280,57 @@ export const Header: React.FC<HeaderProps> = ({
               activeNavTab={activeNavTab}
               onSelectTab={handleSelectNavTab}
             />
+
+            <div className="flex items-center gap-1 shrink-0">
+              <a
+                href={TELEGRAM_GROUP_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={() => {
+                  triggerHaptic('light', hapticsEnabled);
+                }}
+                aria-label="Join Telegram Group"
+                title="Join Telegram Group"
+                className="no-liquid hidden min-[380px]:flex items-center justify-center h-8 w-8 rounded-full border border-sky-200 bg-sky-50 text-sky-600 hover:bg-sky-500 hover:text-white cursor-pointer"
+              >
+                <TelegramLogoIcon className="w-3.5 h-3.5 -ml-0.5" />
+              </a>
+
+              <button
+                type="button"
+                onClick={toggleSound}
+                aria-label={soundEnabled ? 'Mute Sound Effects' : 'Enable Sound Effects'}
+                className="no-liquid hidden sm:flex items-center justify-center h-8 w-8 rounded-full border border-slate-200 bg-slate-50 text-slate-600 cursor-pointer"
+                title={soundEnabled ? 'Mute Sounds' : 'Enable Sounds'}
+              >
+                {soundEnabled ? (
+                  <Volume2 className="w-3.5 h-3.5 text-blue-600" />
+                ) : (
+                  <VolumeX className="w-3.5 h-3.5 text-slate-400" />
+                )}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  triggerHaptic('light', hapticsEnabled);
+                  onOpenAdminPinModal();
+                }}
+                aria-label="Admin Portal"
+                className={`no-liquid flex items-center justify-center gap-1 h-8 px-2.5 rounded-full border text-[11px] font-bold whitespace-nowrap cursor-pointer ${
+                  isAdmin
+                    ? 'border-blue-500/40 bg-gradient-to-r from-sky-500 to-blue-600 text-white'
+                    : 'border-sky-200 bg-sky-50 text-blue-700'
+                }`}
+              >
+                <Shield
+                  className={`w-3.5 h-3.5 shrink-0 ${
+                    isAdmin ? 'text-white' : 'text-blue-600'
+                  }`}
+                />
+                <span className="hidden min-[400px]:inline">Admin</span>
+              </button>
+            </div>
           </div>
         </div>
       </div>

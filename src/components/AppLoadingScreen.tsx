@@ -35,11 +35,11 @@ export const AppLoadingScreen: React.FC<AppLoadingScreenProps> = ({
 
     const titleTimer = window.setTimeout(() => {
       setBootPhase((prev) => (prev === 'dp' ? 'title' : prev));
-    }, 680);
+    }, 320);
 
     const readyTimer = window.setTimeout(() => {
       setBootPhase('ready');
-    }, 1750);
+    }, 1350);
 
     return () => {
       window.clearTimeout(titleTimer);
@@ -94,21 +94,19 @@ export const AppLoadingScreen: React.FC<AppLoadingScreenProps> = ({
         <motion.div
           initial={{
             opacity: 0,
-            y: -10,
-            scale: 0.92,
-            ...(isLowEndDevice ? {} : { filter: 'blur(8px)' })
+            y: -8,
+            scale: 0.94
           }}
           animate={{
-            opacity: workspaceReady ? 1 : 0.65,
+            opacity: workspaceReady ? 1 : 0.72,
             y: 0,
-            scale: workspaceReady ? 1 : 0.96,
-            ...(isLowEndDevice ? {} : { filter: 'blur(0px)' })
+            scale: workspaceReady ? 1 : 0.97
           }}
-          transition={{ duration: 0.55, ease: SMOOTH_EASE }}
+          transition={{ duration: 0.42, ease: SMOOTH_EASE }}
           className={`inline-flex items-center gap-2.5 px-4 py-2 rounded-2xl border transition-colors duration-300 shadow-[0_10px_28px_-12px_rgba(16,185,129,0.35)] ${
             workspaceReady
               ? 'bg-white/95 border-emerald-500/55 text-emerald-700'
-              : 'bg-white/75 border-sky-200/80 text-slate-600'
+              : 'bg-white/80 border-sky-200/80 text-slate-600'
           }`}
         >
           {/* Green Outline Shield SVG with Animated Tick inside */}
@@ -144,20 +142,18 @@ export const AppLoadingScreen: React.FC<AppLoadingScreenProps> = ({
         </motion.div>
       </div>
 
-      {/* CENTER — Blur-to-Crisp DP First, Then Under It "Study Alpha Pro" */}
+      {/* CENTER — Crisp DP & "Study Alpha Pro" Title */}
       <div className="relative z-10 flex flex-col items-center justify-center text-center space-y-5 max-w-sm w-full my-auto">
         <motion.div
           initial={{
             opacity: 0,
-            scale: 0.82,
-            ...(isLowEndDevice ? {} : { filter: 'blur(24px)' })
+            scale: 0.88
           }}
           animate={{
             opacity: 1,
-            scale: 1,
-            ...(isLowEndDevice ? {} : { filter: 'blur(0px)' })
+            scale: 1
           }}
-          transition={{ duration: isLowEndDevice ? 0.5 : 0.95, ease: SMOOTH_EASE }}
+          transition={{ duration: isLowEndDevice ? 0.35 : 0.55, ease: SMOOTH_EASE }}
           className="relative"
         >
           {!isLowEndDevice && (
@@ -174,19 +170,19 @@ export const AppLoadingScreen: React.FC<AppLoadingScreenProps> = ({
           </div>
         </motion.div>
 
-        {/* Appears Underneath After DP Reveals */}
+        {/* Crisp, Unblurred App Name Reveal */}
         <motion.div
           initial={{
             opacity: 0,
-            y: 16,
-            ...(isLowEndDevice ? {} : { filter: 'blur(12px)' })
+            y: 12,
+            scale: 0.96
           }}
           animate={{
-            opacity: bootPhase === 'dp' ? 0 : 1,
-            y: bootPhase === 'dp' ? 16 : 0,
-            ...(isLowEndDevice ? {} : { filter: bootPhase === 'dp' ? 'blur(12px)' : 'blur(0px)' })
+            opacity: 1,
+            y: 0,
+            scale: 1
           }}
-          transition={{ duration: isLowEndDevice ? 0.35 : 0.65, ease: SMOOTH_EASE }}
+          transition={{ duration: isLowEndDevice ? 0.3 : 0.48, delay: 0.12, ease: SMOOTH_EASE }}
           className="space-y-1.5"
         >
           <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-slate-900">
@@ -202,7 +198,7 @@ export const AppLoadingScreen: React.FC<AppLoadingScreenProps> = ({
           <motion.div
             initial={{ x: '-100%' }}
             animate={{ x: '0%' }}
-            transition={{ duration: 1.65, ease: SMOOTH_EASE }}
+            transition={{ duration: 1.3, ease: SMOOTH_EASE }}
             className="h-full w-full rounded-full bg-gradient-to-r from-sky-500 via-blue-600 to-emerald-500"
           />
         </div>

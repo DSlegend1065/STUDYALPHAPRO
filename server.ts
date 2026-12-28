@@ -7148,6 +7148,77 @@ async function startServer() {
     res.status(200).send('google-site-verification: google76729713c6142993.html\n');
   });
 
+  const resolveSeoBaseOrigin = (req: express.Request): string => {
+    const fallbackOrigin = 'https://ais-pre-jcm5j7yfiwqrbp37btgim3-484179140346.asia-southeast1.run.app';
+    const rawEnvOrigin = String(process.env.APP_URL || '').trim();
+    if (rawEnvOrigin) {
+      try {
+        const parsed = new URL(rawEnvOrigin);
+        if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
+          return parsed.origin;
+        }
+      } catch {}
+    }
+    const reqOrigin = getRequestPublicOrigin(req);
+    if (reqOrigin) {
+      try {
+        const parsed = new URL(reqOrigin);
+        if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
+          return parsed.origin;
+        }
+      } catch {}
+    }
+    return fallbackOrigin;
+  };
+
+  const escapeXml = (val: string): string =>
+    val
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&apos;');
+
+  app.get('/robots.txt', (req, res) => {
+    const origin = resolveSeoBaseOrigin(req);
+    res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+    res.setHeader('Cache-Control', 'public, max-age=3600');
+    res
+      .status(200)
+      .send(
+        [
+          'User-agent: *',
+          'Allow: /',
+          'Disallow: /api/',
+          'Disallow: /__/',
+          '',
+          `Sitemap: ${origin}/sitemap.xml`,
+          ''
+        ].join('\n')
+      );
+  });
+
+  app.get('/sitemap.xml', (req, res) => {
+    const origin = resolveSeoBaseOrigin(req);
+    const rootLoc = escapeXml(`${origin}/`);
+    res.setHeader('Content-Type', 'application/xml; charset=utf-8');
+    res.setHeader('Cache-Control', 'public, max-age=3600');
+    res.status(200).send(
+      [
+        '<?xml version="1.0" encoding="UTF-8"?>',
+        '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
+        '  <url>',
+        `    <loc>${rootLoc}</loc>`,
+        '    <lastmod>2026-12-28</lastmod>',
+        '    <changefreq>daily</changefreq>',
+        '    <priority>1.0</priority>',
+        '  </url>',
+        '</urlset>',
+        ''
+      ].join('\n')
+    );
+  });
+
   // Proxy Firebase Auth & Hosting helpers in BOTH dev & production so Google sign-in works everywhere
   app.use(['/__/auth', '/__/firebase'], async (req, res) => {
     try {

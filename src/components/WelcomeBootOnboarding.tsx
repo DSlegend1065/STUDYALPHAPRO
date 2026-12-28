@@ -400,8 +400,6 @@ export const ModeSwitchWelcomeOverlay: React.FC<ModeSwitchWelcomeOverlayProps> =
     };
   }, [mode, onDismiss]);
 
-  const useOpticalBlur = !deviceProfile.isLowEnd && !deviceProfile.hasReducedMotion;
-
   const content = (
     <AnimatePresence>
       {mode && (
@@ -458,36 +456,33 @@ export const ModeSwitchWelcomeOverlay: React.FC<ModeSwitchWelcomeOverlayProps> =
               />
             ))}
 
-          {/* Floating Pop-Up Text Only — Visible Over Open Dashboard (No Card Box, No Cheers Text) */}
+          {/* Floating Pop-Up Text Only — Crisp & Sharp Over Open Dashboard */}
           <div className="relative z-20 flex flex-col items-center text-center max-w-2xl px-4 gap-3 pointer-events-none">
             <motion.h2
               initial={{
                 opacity: 0,
-                scale: 0.72,
-                y: 26,
-                ...(useOpticalBlur ? { filter: 'blur(14px)' } : {})
+                scale: 0.82,
+                y: 20
               }}
               animate={{
                 opacity: 1,
-                scale: [0.72, 1.06, 1],
-                y: 0,
-                ...(useOpticalBlur ? { filter: 'blur(0px)' } : {})
+                scale: [0.82, 1.05, 1],
+                y: 0
               }}
               exit={{
                 opacity: 0,
-                scale: 0.94,
-                y: -14,
-                ...(useOpticalBlur ? { filter: 'blur(8px)' } : {})
+                scale: 0.95,
+                y: -12
               }}
               transition={{
-                delay: 0.12,
-                duration: 0.56,
+                delay: 0.08,
+                duration: 0.48,
                 ease: SMOOTH_EASE
               }}
-              className="text-[30px] xs:text-[34px] sm:text-5xl font-black tracking-tight leading-[1.16] text-white drop-shadow-[0_10px_32px_rgba(0,0,0,0.9)]"
+              className="text-[30px] xs:text-[34px] sm:text-5xl font-black tracking-tight leading-[1.16] text-white [text-shadow:0_8px_24px_rgba(0,0,0,0.88)]"
             >
               Study is the key of{' '}
-              <span className="bg-gradient-to-r from-sky-300 via-cyan-200 to-emerald-300 bg-clip-text text-transparent">
+              <span className="text-sky-300">
                 success
               </span>
             </motion.h2>
@@ -495,23 +490,21 @@ export const ModeSwitchWelcomeOverlay: React.FC<ModeSwitchWelcomeOverlayProps> =
             <motion.p
               initial={{
                 opacity: 0,
-                y: 14,
-                scale: 0.92,
-                ...(useOpticalBlur ? { filter: 'blur(10px)' } : {})
+                y: 12,
+                scale: 0.95
               }}
               animate={{
                 opacity: 1,
                 y: 0,
-                scale: 1,
-                ...(useOpticalBlur ? { filter: 'blur(0px)' } : {})
+                scale: 1
               }}
               exit={{ opacity: 0, y: 6 }}
               transition={{
-                delay: 0.42,
-                duration: 0.48,
+                delay: 0.28,
+                duration: 0.42,
                 ease: SMOOTH_EASE
               }}
-              className="text-sm xs:text-base sm:text-xl font-bold tracking-tight text-white/95 drop-shadow-[0_4px_18px_rgba(0,0,0,0.85)]"
+              className="text-sm xs:text-base sm:text-xl font-bold tracking-tight text-white [text-shadow:0_4px_16px_rgba(0,0,0,0.88)]"
             >
               Greetings from <span className="text-sky-300 font-extrabold">Study Alpha Pro</span>
             </motion.p>
