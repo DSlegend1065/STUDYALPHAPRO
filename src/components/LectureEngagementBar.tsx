@@ -70,7 +70,7 @@ export const LectureEngagementBar: React.FC<LectureEngagementBarProps> = ({
     <div
       data-hud-control="true"
       onPointerDown={(e) => e.stopPropagation()}
-      className="w-full bg-[#0f0f0f] text-white px-3.5 sm:px-4 pt-3 pb-4 space-y-3 select-text"
+      className="relative z-10 w-full bg-transparent text-white px-3.5 sm:px-4 pt-3 pb-4 space-y-3 select-text"
     >
       {/* Title + Compact Metadata Line (YouTube mobile watch style) */}
       <div className="space-y-1">

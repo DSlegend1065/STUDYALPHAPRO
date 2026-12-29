@@ -69,11 +69,10 @@ function normalizeSubjectKey(rawId?: string | null): string {
   return clean;
 }
 
-function isPreloadableVideoMaterial(mat: StudyMaterial): boolean {
+function isPlayableVideoLecture(mat: StudyMaterial): boolean {
   const rawUrl = (mat.driveUrl || mat.pdfUrl || '').trim();
   if (!rawUrl) return false;
   if (/\/folders\//i.test(rawUrl)) return false;
-  if (/(youtube\.com|youtu\.be|youtube-nocookie\.com)/i.test(rawUrl)) return false;
 
   const sub = (mat.subFolderId || '').trim().toLowerCase();
   if (mat.type === 'photo' || sub === 'photos') return false;
@@ -106,8 +105,16 @@ function isPreloadableVideoMaterial(mat: StudyMaterial): boolean {
     sub === 'corn' ||
     sub === 'leaks' ||
     normalizeSubjectKey(mat.subjectId) === 'marathon' ||
-    isDirectVideoFileUrl(rawUrl)
+    isDirectVideoFileUrl(rawUrl) ||
+    /(youtube\.com|youtu\.be|youtube-nocookie\.com)/i.test(rawUrl)
   );
+}
+
+function isPreloadableVideoMaterial(mat: StudyMaterial): boolean {
+  const rawUrl = (mat.driveUrl || mat.pdfUrl || '').trim();
+  if (!rawUrl) return false;
+  if (/(youtube\.com|youtu\.be|youtube-nocookie\.com)/i.test(rawUrl)) return false;
+  return isPlayableVideoLecture(mat);
 }
 
 function isDriveUrl(rawUrl: string): boolean {
@@ -277,29 +284,59 @@ export function hasCourseProgressHistory(allMaterials: StudyMaterial[]): boolean
   return Object.keys(state.records).length > 0;
 }
 
+function extractExplicitLectureNumber(title?: string): number | null {
+  if (!title) return null;
+  const match = title.match(
+    /(?:^|[\s|:\-([#])(?:lecture|lec|part|ep|episode|l)[\s\-:.#]*0*(\d+)\b/i
+  );
+  if (!match) return null;
+  const num = Number(match[1]);
+  return Number.isFinite(num) ? num : null;
+}
+
 function sortCourseLectures(items: StudyMaterial[]): StudyMaterial[] {
   return [...items].sort((a, b) => {
     const orderA = typeof a.orderIndex === 'number' ? a.orderIndex : Infinity;
     const orderB = typeof b.orderIndex === 'number' ? b.orderIndex : Infinity;
     if (orderA !== orderB) return orderA - orderB;
-    return new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime();
+
+    // Chronological forward order: earlier uploaded lectures (Lecture 1) come BEFORE newer ones (Lecture 2)
+    // so "Next Lecture" advances forward rather than stepping backward down a newest-first UI list.
+    const timeA = new Date(a.createdAt || 0).getTime();
+    const timeB = new Date(b.createdAt || 0).getTime();
+    if (timeA !== timeB) return timeA - timeB;
+
+    const numA = extractExplicitLectureNumber(a.title);
+    const numB = extractExplicitLectureNumber(b.title);
+    if (numA !== null && numB !== null && numA !== numB) {
+      return numA - numB;
+    }
+
+    return (a.title || '').localeCompare(b.title || '');
   });
 }
 
-/**
- * Returns the immediate next playable video lecture in the same chapter/category/subject sequence.
- */
-export function getNextLectureInSequence(
+function isSameLectureContent(a: StudyMaterial, b: StudyMaterial): boolean {
+  if (a.id === b.id) return true;
+  const urlA = (a.driveUrl || a.pdfUrl || '').trim();
+  const urlB = (b.driveUrl || b.pdfUrl || '').trim();
+  if (urlA && urlB && urlA === urlB) return true;
+  return false;
+}
+
+function buildOrderedSubjectLectures(
   allMaterials: StudyMaterial[],
   currentMaterial: StudyMaterial | null | undefined
-): StudyMaterial | null {
-  if (!allMaterials || allMaterials.length === 0 || !currentMaterial?.id) return null;
+): { subjectLectures: StudyMaterial[]; scopedLectures: StudyMaterial[] } {
+  if (!allMaterials || allMaterials.length === 0 || !currentMaterial?.id) {
+    return { subjectLectures: [], scopedLectures: [] };
+  }
   const targetSubjectNorm = normalizeSubjectKey(currentMaterial.subjectId);
   const activeCategory = (currentMaterial.categoryFolderId || '').trim().toLowerCase();
 
   const subjectLectures = sortCourseLectures(
     allMaterials.filter((m) => {
-      if (!isPreloadableVideoMaterial(m)) return false;
+      if (!isPlayableVideoLecture(m)) return false;
       if (targetSubjectNorm && normalizeSubjectKey(m.subjectId) !== targetSubjectNorm) {
         return false;
       }
@@ -313,24 +350,78 @@ export function getNextLectureInSequence(
     })
   );
 
+  const activeChapter = (currentMaterial.chapter || '').trim().toLowerCase();
+  const chapterLectures =
+    activeChapter && activeChapter !== 'general'
+      ? subjectLectures.filter((m) => (m.chapter || '').trim().toLowerCase() === activeChapter)
+      : [];
+
+  return {
+    subjectLectures,
+    scopedLectures: chapterLectures
+  };
+}
+
+/**
+ * Returns the immediate next playable video lecture in forward chronological sequence
+ * (Lecture 1 -> Lecture 2 -> Lecture 3) within the same chapter/category/subject.
+ */
+export function getNextLectureInSequence(
+  allMaterials: StudyMaterial[],
+  currentMaterial: StudyMaterial | null | undefined
+): StudyMaterial | null {
+  if (!currentMaterial?.id) return null;
+  const { subjectLectures, scopedLectures } = buildOrderedSubjectLectures(allMaterials, currentMaterial);
   if (subjectLectures.length < 2) return null;
 
-  const activeChapter = (currentMaterial.chapter || '').trim().toLowerCase();
-  if (activeChapter && activeChapter !== 'general') {
-    const chapterLectures = subjectLectures.filter(
-      (m) => (m.chapter || '').trim().toLowerCase() === activeChapter
-    );
-    const chapIdx = chapterLectures.findIndex((m) => m.id === currentMaterial.id);
-    if (chapIdx >= 0 && chapIdx + 1 < chapterLectures.length) {
-      return chapterLectures[chapIdx + 1];
+  const findNextDistinct = (list: StudyMaterial[]): StudyMaterial | null => {
+    const idx = list.findIndex((m) => m.id === currentMaterial.id);
+    if (idx < 0) return null;
+    for (let i = idx + 1; i < list.length; i++) {
+      if (!isSameLectureContent(list[i], currentMaterial)) {
+        return list[i];
+      }
     }
+    return null;
+  };
+
+  if (scopedLectures.length > 0) {
+    const nextInChapter = findNextDistinct(scopedLectures);
+    if (nextInChapter) return nextInChapter;
   }
 
-  const subjIdx = subjectLectures.findIndex((m) => m.id === currentMaterial.id);
-  if (subjIdx >= 0 && subjIdx + 1 < subjectLectures.length) {
-    return subjectLectures[subjIdx + 1];
+  return findNextDistinct(subjectLectures);
+}
+
+/**
+ * Returns the immediate previous playable video lecture in chronological sequence
+ * (Lecture 3 -> Lecture 2 -> Lecture 1) within the same chapter/category/subject.
+ */
+export function getPreviousLectureInSequence(
+  allMaterials: StudyMaterial[],
+  currentMaterial: StudyMaterial | null | undefined
+): StudyMaterial | null {
+  if (!currentMaterial?.id) return null;
+  const { subjectLectures, scopedLectures } = buildOrderedSubjectLectures(allMaterials, currentMaterial);
+  if (subjectLectures.length < 2) return null;
+
+  const findPrevDistinct = (list: StudyMaterial[]): StudyMaterial | null => {
+    const idx = list.findIndex((m) => m.id === currentMaterial.id);
+    if (idx <= 0) return null;
+    for (let i = idx - 1; i >= 0; i--) {
+      if (!isSameLectureContent(list[i], currentMaterial)) {
+        return list[i];
+      }
+    }
+    return null;
+  };
+
+  if (scopedLectures.length > 0) {
+    const prevInChapter = findPrevDistinct(scopedLectures);
+    if (prevInChapter) return prevInChapter;
   }
-  return null;
+
+  return findPrevDistinct(subjectLectures);
 }
 
 /**

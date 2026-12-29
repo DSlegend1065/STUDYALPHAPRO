@@ -144,7 +144,7 @@ export const NextToppersBatchCourseTabs: React.FC<NextToppersBatchCourseTabsProp
       <div
         role="tablist"
         aria-label="Course sections"
-        className="nt-web-panel w-full grid grid-cols-4 sm:flex sm:items-center gap-1 sm:gap-1.5 dark:bg-[#0F1623] dark:border-[#243247] rounded-[18px] sm:rounded-2xl p-1.5 sm:px-2 sm:py-1.5"
+        className="nt-web-panel w-full flex items-center gap-1 sm:gap-1.5 dark:bg-[#0F1623] dark:border-[#243247] rounded-[18px] sm:rounded-2xl p-1.5 sm:px-2 sm:py-1.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
       >
         {tabItems.map((tab) => {
           const isActive = activeTab === tab.id;
@@ -160,26 +160,22 @@ export const NextToppersBatchCourseTabs: React.FC<NextToppersBatchCourseTabsProp
                   onTabChange(tab.id);
                 }
               }}
-              className={`no-liquid relative inline-flex items-center justify-center gap-1 sm:gap-1.5 h-9 sm:h-10 px-1 sm:px-5 rounded-[13px] sm:rounded-xl text-[11.5px] sm:text-sm transition-colors cursor-pointer whitespace-nowrap min-w-0 ${
+              className={`no-liquid relative flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 h-9 sm:h-10 px-3 sm:px-5 rounded-[13px] sm:rounded-xl text-[12px] sm:text-sm transition-all duration-150 cursor-pointer whitespace-nowrap shrink-0 ${
                 isActive
-                  ? 'text-white font-bold'
-                  : 'text-[#334155] sm:text-[#4B5563] hover:text-[#15803D] font-semibold dark:text-slate-400 dark:hover:text-white'
+                  ? 'nt-glow-btn text-white font-bold shadow-sm'
+                  : 'text-[#334155] sm:text-[#4B5563] hover:text-[#15803D] hover:bg-[#F0FAF4]/80 font-semibold dark:text-slate-400 dark:hover:text-white dark:hover:bg-white/[0.06]'
               }`}
             >
-              {isActive && (
-                <motion.span
-                  layoutId="nt-active-tab-box"
-                  transition={{ type: 'spring', stiffness: 620, damping: 38 }}
-                  aria-hidden="true"
-                  className="nt-glow-btn absolute inset-0 rounded-[13px] sm:rounded-xl"
-                />
-              )}
-              <span className="relative z-10 truncate">{tab.label}</span>
+              <span>{tab.label}</span>
               {tab.dot && (
                 <span
                   aria-hidden="true"
-                  className={`relative z-10 w-1.5 h-1.5 sm:w-2 sm:h-2 rounded-full shrink-0 ${
-                    hasLiveSessions
+                  className={`w-1.5 h-1.5 sm:w-2 sm:h-2 rounded-full shrink-0 ${
+                    isActive
+                      ? hasLiveSessions
+                        ? 'bg-white animate-pulse'
+                        : 'bg-white/90'
+                      : hasLiveSessions
                       ? 'bg-red-500 animate-pulse shadow-[0_0_8px_rgba(239,68,68,0.65)]'
                       : 'bg-red-500'
                   }`}
@@ -194,9 +190,9 @@ export const NextToppersBatchCourseTabs: React.FC<NextToppersBatchCourseTabsProp
       {activeTab === 'content' && (
         <motion.div
           key="nt-tab-content"
-          initial={{ opacity: 0, y: 5 }}
+          initial={{ opacity: 0, y: 4 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.1, ease: [0.2, 0.9, 0.25, 1] }}
+          transition={{ duration: 0.12, ease: [0.2, 0.9, 0.25, 1] }}
           className="space-y-3.5"
         >
           {contentSlot}

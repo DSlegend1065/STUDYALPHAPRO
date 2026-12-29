@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo, useEffect, useLayoutEffect } from 'react';
 import { motion } from 'framer-motion';
 import { useStudy } from '../context/StudyContext';
 import { NEXT_TOPPERS_SUBJECT_DPS, EXTRA_BATCH_DPS } from '../data/initialData';
@@ -50,6 +50,10 @@ import { DefaultFolderIcon, ProgressiveFolderImage } from '../components/Progres
 import { MpsDpVideo } from '../components/MpsDpVideo';
 import { MPS_GLASS_SOURCES } from '../assets/mpsGlassAssets';
 import { useMotionBlur, emitCrispBlurTransition } from '../context/MotionBlurContext';
+import {
+  PageLoadingScreen,
+  PageLoaderTone
+} from '../components/PageTransitionLoader';
 
 const AARAMBH_BATCH_SUBJECT_IDS = new Set([
   'next_chapter_talks',
@@ -72,20 +76,18 @@ const getCardPopMotion = (idx: number, isLowEnd: boolean) => {
   const cappedIdx = Math.min(idx, 5);
   if (isLowEnd) {
     return {
-      initial: { opacity: 0, scale: 0.94, y: 8 },
+      initial: { opacity: 0, scale: 0.985, y: 0 },
       animate: { opacity: 1, scale: 1, y: 0 },
-      transition: { duration: 0.12, ease: FAST_EASE, delay: cappedIdx * 0.014 }
+      transition: { duration: 0.08, ease: FAST_EASE, delay: cappedIdx * 0.008 }
     };
   }
   return {
-    initial: { opacity: 0, scale: 0.91, y: 11 },
+    initial: { opacity: 0, scale: 0.985, y: 0 },
     animate: { opacity: 1, scale: 1, y: 0 },
     transition: {
-      type: 'spring' as const,
-      stiffness: 560,
-      damping: 29,
-      mass: 0.55,
-      delay: cappedIdx * 0.016
+      duration: 0.1,
+      ease: FAST_EASE,
+      delay: cappedIdx * 0.01
     }
   };
 };
@@ -190,6 +192,11 @@ export const SubjectMaterialsPage: React.FC<SubjectMaterialsPageProps> = ({
   }, [subjects, selectedSubjectId]);
 
   const safeSubjectId = subject?.id || '';
+
+  useLayoutEffect(() => {
+    window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+  }, [safeSubjectId, selectedCourseTrackId, selectedSubFolderId]);
+
   const isMpsSubject = safeSubjectId === 'mps_works' || safeSubjectId === 'mps';
   const isPwBatchSubject = useMemo(() => {
     const bLower = (activeBatchId || '').trim().toLowerCase();
@@ -216,6 +223,43 @@ export const SubjectMaterialsPage: React.FC<SubjectMaterialsPageProps> = ({
     }
     return false;
   }, [activeBatchId, safeSubjectId, customFolders]);
+
+  const isNextToppersTheme = useMemo(() => {
+    const batchLower = (activeBatchId || '').trim().toLowerCase();
+    const subLower = safeSubjectId.toLowerCase();
+    const isNtId = (id: string) =>
+      id === 'next_toppers' || id === 'aarambh' || id === 'abhay_26';
+
+    if (isNtId(batchLower)) return true;
+    if (
+      AARAMBH_BATCH_SUBJECT_IDS.has(subLower) ||
+      subLower.startsWith('abhay_') ||
+      subLower.startsWith('aarambh_') ||
+      subLower.startsWith('next_toppers')
+    ) {
+      return true;
+    }
+
+    const visited = new Set<string>();
+    let cursor = batchLower || subLower;
+    while (cursor && !visited.has(cursor)) {
+      visited.add(cursor);
+      if (isNtId(cursor)) return true;
+      const cf = customFolders.find((f) => f.id.toLowerCase() === cursor);
+      if (!cf) break;
+      const pLower = (cf.parentId || '').trim().toLowerCase();
+      if (isNtId(pLower)) return true;
+      cursor = pLower;
+    }
+    return false;
+  }, [activeBatchId, safeSubjectId, customFolders]);
+
+  const isBlueTheme = !isNextToppersTheme;
+  const subjectLoaderTone: PageLoaderTone = isPwBatchSubject
+    ? 'dark'
+    : isNextToppersTheme
+    ? 'emerald'
+    : 'blue';
 
   const activeKeyCodeRequired = isPwBatchSubject ? pwKeyCodeRequired : saProKeyCodeRequired;
 
@@ -407,12 +451,21 @@ export const SubjectMaterialsPage: React.FC<SubjectMaterialsPageProps> = ({
 
   const handleSelectCourseTrack = (trackId: LanguageCourseTrackId) => {
     if (trackId === selectedCourseTrackId) return;
-    openFolderWithLoading(() => {
-      setSelectedCourseTrackId(trackId);
-      setSelectedSubFolderId(null);
-      setSelectedChapter('all');
-      setLocalSearch('');
-    });
+    const trackLabel =
+      courseTrackOptions.find((t) => t.id === trackId)?.title || 'Course Track';
+    openFolderWithLoading(
+      () => {
+        setSelectedCourseTrackId(trackId);
+        setSelectedSubFolderId(null);
+        setSelectedChapter('all');
+        setLocalSearch('');
+        window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+      },
+      {
+        label: `Loading ${trackLabel}...`,
+        tone: subjectLoaderTone
+      }
+    );
   };
 
   const handleSelectSubFolder = (sfId: string) => {
@@ -425,11 +478,19 @@ export const SubjectMaterialsPage: React.FC<SubjectMaterialsPageProps> = ({
       return;
     }
     if (sfId === selectedSubFolderId) return;
-    openFolderWithLoading(() => {
-      setSelectedSubFolderId(sfId);
-      setSelectedChapter('all');
-      setLocalSearch('');
-    });
+    const sfTitle = subFolders.find((sf) => sf.id === sfId)?.title || 'Folder';
+    openFolderWithLoading(
+      () => {
+        setSelectedSubFolderId(sfId);
+        setSelectedChapter('all');
+        setLocalSearch('');
+        window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+      },
+      {
+        label: `Loading ${sfTitle}...`,
+        tone: subjectLoaderTone
+      }
+    );
   };
 
   const handleBackNavigation = () => {
@@ -468,11 +529,12 @@ export const SubjectMaterialsPage: React.FC<SubjectMaterialsPageProps> = ({
     const normalizedMat = prepareMaterialForPreview(mat);
     const openUrl = (normalizedMat.driveUrl || normalizedMat.pdfUrl || '').trim();
     const openSub = (normalizedMat.subFolderId || '').trim().toLowerCase();
+    const isVideoLectureItem = normalizedMat.type === 'video' || openSub === 'lecture';
     if (
       openUrl &&
       !isYouTubeMaterial(normalizedMat) &&
       !isProtonDriveUrl(openUrl) &&
-      (normalizedMat.type === 'video' || openSub === 'lecture')
+      isVideoLectureItem
     ) {
       warmVideoMaterialUrl(openUrl);
     }
@@ -549,38 +611,6 @@ export const SubjectMaterialsPage: React.FC<SubjectMaterialsPageProps> = ({
   if (!subject) {
     return null;
   }
-
-  const isNextToppersTheme = useMemo(() => {
-    const batchLower = (activeBatchId || '').trim().toLowerCase();
-    const subLower = safeSubjectId.toLowerCase();
-    const isNtId = (id: string) =>
-      id === 'next_toppers' || id === 'aarambh' || id === 'abhay_26';
-
-    if (isNtId(batchLower)) return true;
-    if (
-      AARAMBH_BATCH_SUBJECT_IDS.has(subLower) ||
-      subLower.startsWith('abhay_') ||
-      subLower.startsWith('aarambh_') ||
-      subLower.startsWith('next_toppers')
-    ) {
-      return true;
-    }
-
-    const visited = new Set<string>();
-    let cursor = batchLower || subLower;
-    while (cursor && !visited.has(cursor)) {
-      visited.add(cursor);
-      if (isNtId(cursor)) return true;
-      const cf = customFolders.find((f) => f.id.toLowerCase() === cursor);
-      if (!cf) break;
-      const pLower = (cf.parentId || '').trim().toLowerCase();
-      if (isNtId(pLower)) return true;
-      cursor = pLower;
-    }
-    return false;
-  }, [activeBatchId, safeSubjectId, customFolders]);
-
-  const isBlueTheme = !isNextToppersTheme;
 
   const getSubFolderStats = (sfId: string) => {
     let videos = 0;
@@ -885,10 +915,10 @@ export const SubjectMaterialsPage: React.FC<SubjectMaterialsPageProps> = ({
         {hasCourseTrackLevel && !selectedCourseTrackId ? (
           <motion.div
             key={`tracks-${safeSubjectId}`}
-            initial={{ opacity: 0, y: 4 }}
+            initial={{ opacity: 0, y: 0 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.09, ease: FAST_EASE }}
-            className="sapro-crisp-blur-in sapro-hover-scope space-y-3"
+            transition={{ duration: 0.08, ease: FAST_EASE }}
+            className="sapro-hover-scope space-y-3"
           >
             {courseTrackOptions.map((track, idx) => {
               const stats = getCourseTrackStats(track.id);
@@ -959,10 +989,10 @@ export const SubjectMaterialsPage: React.FC<SubjectMaterialsPageProps> = ({
         ) : !selectedSubFolderId ? (
           <motion.div
             key={`subfolders-${safeSubjectId}-${selectedCourseTrackId || 'direct'}`}
-            initial={{ opacity: 0, y: 4 }}
+            initial={{ opacity: 0, y: 0 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.09, ease: FAST_EASE }}
-            className="sapro-crisp-blur-in sapro-hover-scope space-y-3"
+            transition={{ duration: 0.08, ease: FAST_EASE }}
+            className="sapro-hover-scope space-y-3"
           >
             {/* Single-Column Stacked Folder Rows with Warm Amber Folder Icons */}
             {currentSubFolders.map((sf, idx) => {
@@ -1043,10 +1073,10 @@ export const SubjectMaterialsPage: React.FC<SubjectMaterialsPageProps> = ({
         ) : (
           <motion.div
             key={`materials-${safeSubjectId}-${selectedSubFolderId}`}
-            initial={{ opacity: 0, y: 5 }}
+            initial={{ opacity: 0, y: 0 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.09, ease: FAST_EASE }}
-            className="sapro-crisp-blur-in space-y-3.5"
+            transition={{ duration: 0.08, ease: FAST_EASE }}
+            className="space-y-3.5"
           >
             {/* Optional Search Bar when there are multiple items */}
             {activeMaterials.length > 5 || localSearch ? (
@@ -1086,36 +1116,16 @@ export const SubjectMaterialsPage: React.FC<SubjectMaterialsPageProps> = ({
 
             {/* Materials Rendering */}
             {isCatalogSyncing && activeMaterials.length === 0 ? (
-              <div className="space-y-2.5">
-                {Array.from({ length: 5 }).map((_, idx) => (
-                  <div
-                    key={idx}
-                    className={`${panelSurfaceClass} rounded-2xl p-3.5 flex items-center gap-4 animate-pulse`}
-                  >
-                    <div
-                      className={`w-11 h-11 rounded-xl shrink-0 ${
-                        isPwBatchSubject
-                          ? 'bg-[#0B152B]'
-                          : isBlueTheme
-                          ? 'bg-[#EFF6FF]'
-                          : 'bg-[#EAF8F0]'
-                      }`}
-                    />
-                    <div className="flex-1 space-y-2">
-                      <div
-                        className={`h-4 w-2/3 rounded ${
-                          isPwBatchSubject ? 'bg-sky-400/15' : 'bg-slate-200'
-                        }`}
-                      />
-                      <div
-                        className={`h-3 w-1/3 rounded ${
-                          isPwBatchSubject ? 'bg-sky-400/10' : 'bg-slate-100'
-                        }`}
-                      />
-                    </div>
-                  </div>
-                ))}
-              </div>
+              <PageLoadingScreen
+                variant="inline"
+                label={`Loading ${
+                  subFolders.find((s) => s.id === selectedSubFolderId)?.title ||
+                  subject?.title ||
+                  'Materials'
+                }...`}
+                subtitle="Fetching lectures & study notes"
+                tone={subjectLoaderTone}
+              />
             ) : activeMaterials.length === 0 ? (
               <div className={`${panelSurfaceClass} rounded-2xl py-12 px-6 text-center`}>
                 <p
@@ -1457,11 +1467,17 @@ export const SubjectMaterialsPage: React.FC<SubjectMaterialsPageProps> = ({
               showToast('Online MCQ unlocked!', 'success');
               if (pendingOnlineMcqOpen) {
                 setPendingOnlineMcqOpen(false);
-                openFolderWithLoading(() => {
-                  setSelectedSubFolderId('online_mcq');
-                  setSelectedChapter('all');
-                  setLocalSearch('');
-                });
+                openFolderWithLoading(
+                  () => {
+                    setSelectedSubFolderId('online_mcq');
+                    setSelectedChapter('all');
+                    setLocalSearch('');
+                  },
+                  {
+                    label: 'Loading Online MCQ...',
+                    tone: subjectLoaderTone
+                  }
+                );
               }
             }}
             title="Online MCQ Locked"

@@ -15,6 +15,10 @@ import { HomePage, BatchViewId } from './pages/HomePage';
 import { LightsOutOverlay } from './components/LightsOutOverlay';
 import { TelegramModal } from './components/TelegramModal';
 import { AppLoadingScreen } from './components/AppLoadingScreen';
+import {
+  GlobalPageTransitionOverlay,
+  PageLoadingScreen
+} from './components/PageTransitionLoader';
 import { ModeSwitchWelcomeOverlay } from './components/WelcomeBootOnboarding';
 import { AdminPinModal } from './components/AdminPinModal';
 import {
@@ -145,7 +149,8 @@ const MainAppContent: React.FC = () => {
     soundEnabled,
     lightsOutEnabled,
     setLightsOutEnabled,
-    showToast
+    showToast,
+    openFolderWithLoading
   } = useStudy();
 
   const [isLoading, setIsLoading] = useState<boolean>(false);
@@ -295,12 +300,34 @@ const MainAppContent: React.FC = () => {
   }, [isAdminPortalOpen, activeNavTab]);
 
   const handleNavTabChange = (tab: MainNavTab) => {
-    emitCrispBlurTransition('crisp');
-    setActiveNavTab(tab);
-    setHomeView('root');
-    setIsAdminPortalOpen(false);
-    setSelectedSubjectId(null);
-    setSelectedSubFolderId(null);
+    if (tab === activeNavTab && !isAdminPortalOpen && homeView === 'root' && !selectedSubjectId) {
+      return;
+    }
+    if (tab === 'explore') {
+      emitCrispBlurTransition('crisp');
+      setActiveNavTab('explore');
+      setHomeView('root');
+      setIsAdminPortalOpen(false);
+      setSelectedSubjectId(null);
+      setSelectedSubFolderId(null);
+      window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+      return;
+    }
+    openFolderWithLoading(
+      () => {
+        setActiveNavTab(tab);
+        setHomeView('root');
+        setIsAdminPortalOpen(false);
+        setSelectedSubjectId(null);
+        setSelectedSubFolderId(null);
+        window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+      },
+      {
+        label: 'Loading Support...',
+        tone: 'blue',
+        minDurationMs: 320
+      }
+    );
   };
 
   const [isTelegramModalOpen, setIsTelegramModalOpen] = useState<boolean>(false);
@@ -372,9 +399,18 @@ const MainAppContent: React.FC = () => {
 
   const handleOpenAdmin = () => {
     if (isAdmin) {
-      emitCrispBlurTransition('crisp');
-      setIsAdminPortalOpen(true);
-      setIsAdminPinModalOpen(false);
+      openFolderWithLoading(
+        () => {
+          setIsAdminPortalOpen(true);
+          setIsAdminPinModalOpen(false);
+          window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+        },
+        {
+          label: 'Loading Admin Portal...',
+          tone: 'blue',
+          minDurationMs: 340
+        }
+      );
       return;
     }
     if (!isAdminPortalOpen) {
@@ -641,13 +677,34 @@ const MainAppContent: React.FC = () => {
                 : 'sapro-crisp-blur-in'
             } w-full`}
           >
-            <Suspense fallback={<div className="min-h-[45vh] w-full" />}>
+            <Suspense
+              fallback={
+                <PageLoadingScreen
+                  variant="overlay"
+                  label={
+                    isAdminPortalOpen && isAdmin
+                      ? 'Loading Admin Portal...'
+                      : activeNavTab === 'support'
+                      ? 'Loading Support...'
+                      : 'Loading Batches...'
+                  }
+                  tone={
+                    isPwViewportActive
+                      ? 'dark'
+                      : isNextToppersViewportActive
+                      ? 'emerald'
+                      : 'blue'
+                  }
+                />
+              }
+            >
               {isAdminPortalOpen && isAdmin ? (
                 <AdminPortalPage
                   onSwitchToLiveMode={() => {
                     emitCrispBlurTransition('home');
                     setIsAdminPortalOpen(false);
                     setHomeEnterPulse((n) => n + 1);
+                    window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
                   }}
                 />
               ) : activeNavTab === 'support' ? (
@@ -677,7 +734,21 @@ const MainAppContent: React.FC = () => {
       <LivingBottomBubble />
       <StudyMaterialMemeWidget />
 
-      <Suspense fallback={null}>
+      <Suspense
+        fallback={
+          activePreviewMaterial ? (
+            <PageLoadingScreen
+              variant="cinema-modal"
+              label={
+                activePreviewMaterial.type === 'photo' ||
+                activePreviewMaterial.subFolderId === 'photos'
+                  ? 'Opening Photo...'
+                  : 'Loading Player...'
+              }
+            />
+          ) : null
+        }
+      >
         {activePreviewMaterial &&
         (activePreviewMaterial.type === 'photo' || activePreviewMaterial.subFolderId === 'photos') ? (
           <StudyPhotoPreviewModal
@@ -708,9 +779,18 @@ const MainAppContent: React.FC = () => {
         isOpen={isAdminPinModalOpen}
         onClose={() => setIsAdminPinModalOpen(false)}
         onSuccess={() => {
-          emitCrispBlurTransition('crisp');
-          setIsAdmin(true);
-          setIsAdminPortalOpen(true);
+          openFolderWithLoading(
+            () => {
+              setIsAdmin(true);
+              setIsAdminPortalOpen(true);
+              window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+            },
+            {
+              label: 'Loading Admin Portal...',
+              tone: 'blue',
+              minDurationMs: 340
+            }
+          );
         }}
       />
 
@@ -749,6 +829,8 @@ const MainAppContent: React.FC = () => {
         isOldUi={isOldUi}
         onDismiss={removeToast}
       />
+
+      <GlobalPageTransitionOverlay />
 
       </div>
     </>

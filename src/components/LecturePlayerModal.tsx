@@ -1,6 +1,7 @@
 import React, { useEffect, useLayoutEffect, useState, useRef, useCallback, useMemo } from 'react';
 import { createPortal } from 'react-dom';
 import { StudyMaterial } from '../types';
+import { YouTubeAmbientGlow } from './YouTubeAmbientGlow';
 import {
   resolveMediaUrl,
   toEmbeddableDriveUrl,
@@ -78,6 +79,7 @@ import {
   pausePredictivePreloading,
   resumePredictivePreloading,
   getNextLectureInSequence,
+  getPreviousLectureInSequence,
   prefetchActiveVideoAhead,
   cancelActiveAheadPrefetch
 } from '../services/predictiveVideoPreloader';
@@ -122,6 +124,7 @@ import {
   Sun,
   KeyRound,
   Download,
+  SkipBack,
   SkipForward,
   Link2,
   Copy,
@@ -570,6 +573,11 @@ export const LecturePlayerModal: React.FC<LecturePlayerModalProps> = ({
     w: typeof window !== 'undefined' ? window.innerWidth : 1280,
     h: typeof window !== 'undefined' ? window.innerHeight : 720
   }));
+  const [fittedVideoBox, setFittedVideoBox] = useState<{ width: string; height: string }>({
+    width: '100%',
+    height: '100%'
+  });
+  const [ambientLineColor, setAmbientLineColor] = useState<string | null>(null);
 
   const fullscreenOverlayRef = useRef<HTMLDivElement>(null);
   const modalBoxRef = useRef<HTMLDivElement>(null);
@@ -2723,29 +2731,73 @@ export const LecturePlayerModal: React.FC<LecturePlayerModalProps> = ({
     vid.playbackRate = playbackRate;
   }, [directVideoSrc, playbackRate]);
 
-  // Mobile first-click playback fix: synchronously compute Standard Fit dimensions BEFORE first click
+  // Mobile first-click & fullscreen ambient fix: size <video> cleanly to exact visible frame rect so letterbox margins expose Ambient Mode
   const ensurePlayerDimensionsAndStandardFit = useCallback(() => {
     const wrapper = videoWrapperRef.current;
     const vid = videoRef.current;
+    let cw = 0;
+    let ch = 0;
     if (wrapper) {
-      void wrapper.getBoundingClientRect();
+      cw = wrapper.clientWidth;
+      ch = wrapper.clientHeight;
+      if (cw === 0 || ch === 0) {
+        const rect = wrapper.getBoundingClientRect();
+        cw = rect.width;
+        ch = rect.height;
+      }
     }
+    let nextW = '100%';
+    let nextH = '100%';
     if (vid) {
-      vid.style.width = '100%';
-      vid.style.height = '100%';
+      if (cw > 0 && ch > 0 && vid.videoWidth > 0 && vid.videoHeight > 0) {
+        const containerAspect = cw / ch;
+        const videoAspect = vid.videoWidth / vid.videoHeight;
+        if (Math.abs(containerAspect - videoAspect) > 0.015) {
+          if (containerAspect > videoAspect) {
+            nextH = '100%';
+            nextW = `${Math.round(ch * videoAspect)}px`;
+          } else {
+            nextW = '100%';
+            nextH = `${Math.round(cw / videoAspect)}px`;
+          }
+        }
+      }
+      vid.style.width = nextW;
+      vid.style.height = nextH;
       vid.style.objectFit = 'contain';
       vid.style.transform = 'translate3d(0,0,0)';
       vid.setAttribute('playsinline', '');
       vid.setAttribute('webkit-playsinline', 'true');
     }
+    setFittedVideoBox((prev) =>
+      prev.width === nextW && prev.height === nextH ? prev : { width: nextW, height: nextH }
+    );
     playerInitializedRef.current = true;
   }, []);
 
-  // Synchronously initialize Standard Fit dimensions on mount / source change so mobile works on first tap
+  // Synchronously initialize & update video fit dimensions on mount, fullscreen, rotation, or wrapper resize
   useLayoutEffect(() => {
     if (!isVideoLecture) return;
     ensurePlayerDimensionsAndStandardFit();
-  }, [isVideoLecture, directVideoSrc, ensurePlayerDimensionsAndStandardFit]);
+    const wrapper = videoWrapperRef.current;
+    if (!wrapper || typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(() => {
+      ensurePlayerDimensionsAndStandardFit();
+    });
+    ro.observe(wrapper);
+    return () => {
+      ro.disconnect();
+    };
+  }, [
+    isVideoLecture,
+    directVideoSrc,
+    isFullscreen,
+    isRotatedLandscape,
+    commentsDrawerOpen,
+    viewportDims.w,
+    viewportDims.h,
+    ensurePlayerDimensionsAndStandardFit
+  ]);
 
   useEffect(() => {
     controlsVisibleRef.current = controlsVisible;
@@ -3238,10 +3290,37 @@ export const LecturePlayerModal: React.FC<LecturePlayerModalProps> = ({
   const lastAheadPrefetchAtRef = useRef<number>(0);
   const predictiveStageRef = useRef<number>(0);
 
+  const previousLecture = useMemo(
+    () => (isVideoLecture && onSelectMaterial ? getPreviousLectureInSequence(studyMaterials, material) : null),
+    [isVideoLecture, onSelectMaterial, studyMaterials, material]
+  );
+
   const nextLecture = useMemo(
     () => (isVideoLecture && onSelectMaterial ? getNextLectureInSequence(studyMaterials, material) : null),
     [isVideoLecture, onSelectMaterial, studyMaterials, material]
   );
+
+  const handleTransitionToPreviousLecture = useCallback(() => {
+    if (!previousLecture || !onSelectMaterial) return;
+    cancelUpNextCountdown();
+    cancelActiveAheadPrefetch();
+    const vid = videoRef.current;
+    if (vid && !vid.ended) {
+      savePlaybackTime();
+    }
+    triggerHaptic('light', hapticsEnabled);
+    playSound('click', soundEnabled);
+    onSelectMaterial(previousLecture, isFullscreen || isRotatedLandscape);
+  }, [
+    cancelUpNextCountdown,
+    hapticsEnabled,
+    isFullscreen,
+    isRotatedLandscape,
+    onSelectMaterial,
+    previousLecture,
+    savePlaybackTime,
+    soundEnabled
+  ]);
 
   const handleTransitionToNextLecture = useCallback(() => {
     if (!nextLecture || !onSelectMaterial) return;
@@ -5032,6 +5111,12 @@ export const LecturePlayerModal: React.FC<LecturePlayerModalProps> = ({
         } else if (lowerKey === 'm') {
           e.preventDefault();
           handleToggleMute();
+        } else if (e.shiftKey && lowerKey === 'p' && previousLecture) {
+          e.preventDefault();
+          handleTransitionToPreviousLecture();
+        } else if (e.shiftKey && lowerKey === 'n' && nextLecture) {
+          e.preventDefault();
+          handleTransitionToNextLecture();
         }
       }
     };
@@ -5045,9 +5130,13 @@ export const LecturePlayerModal: React.FC<LecturePlayerModalProps> = ({
     handleToggleFullscreen,
     handleToggleMute,
     handleTogglePlay,
+    handleTransitionToNextLecture,
+    handleTransitionToPreviousLecture,
     isFullscreen,
     isRotatedLandscape,
-    isVideoLecture
+    isVideoLecture,
+    nextLecture,
+    previousLecture
   ]);
 
   const rotatedBoxStyle: React.CSSProperties = isRotatedLandscape
@@ -5575,7 +5664,7 @@ export const LecturePlayerModal: React.FC<LecturePlayerModalProps> = ({
                 ? commentsDrawerOpen
                   ? 'flex-row overflow-hidden bg-black'
                   : 'flex-col overflow-hidden bg-black'
-                : 'flex-col overflow-y-auto overscroll-contain'
+                : 'flex-col overflow-y-auto overflow-x-hidden overscroll-contain'
             }`}
           >
             {youtubeEmbedUrl && !isFullscreen && !isRotatedLandscape && (
@@ -5598,54 +5687,63 @@ export const LecturePlayerModal: React.FC<LecturePlayerModalProps> = ({
               </div>
             )}
             <div
-              ref={videoWrapperRef}
-              data-video-wrapper="true"
-              onPointerDown={directVideoSrc ? handleStagePointerDown : undefined}
-              onPointerMove={directVideoSrc ? handleStagePointerMove : undefined}
-              onPointerUp={directVideoSrc ? handleStagePointerUp : undefined}
-              onPointerCancel={directVideoSrc ? handleStagePointerCancel : undefined}
-              className="study-video-wrapper relative w-full shrink-0 bg-black overflow-hidden select-none flex items-center justify-center"
-              style={
+              className={
                 isFullscreen || isRotatedLandscape
-                  ? {
-                      width: commentsDrawerOpen ? 'auto' : '100%',
-                      minWidth: 0,
-                      height: '100%',
-                      flex: '1 1 0%',
-                      backgroundColor: '#000000',
-                      touchAction: directVideoSrc ? 'none' : 'auto'
-                    }
-                  : {
-                      width: '100%',
-                      aspectRatio: '16 / 9',
-                      maxHeight: 'min(62dvh, 580px)',
-                      backgroundColor: '#000000',
-                      touchAction: directVideoSrc ? 'none' : 'auto'
-                    }
+                  ? commentsDrawerOpen
+                    ? 'relative min-w-0 h-full flex-1 flex items-center justify-center'
+                    : 'relative w-full h-full flex-1 flex items-center justify-center'
+                  : 'relative w-full shrink-0'
               }
             >
-              <>
-                {/* Clean AMOLED Top Scrim */}
-                {!unifiedEmbedUrl && (
-                  <div
-                    className={`video-player-scrim-top pointer-events-none absolute inset-x-0 top-0 h-16 z-20 transition-opacity duration-150 ${
-                      controlsVisible || !directVideoSrc || !isPlaying || videoError ? 'opacity-100' : 'opacity-0'
-                    }`}
-                  />
-                )}
-
-                {/* Soft Ambient Mode Glow Halo behind video frame */}
-                {ambientModeEnabled && !isFullscreen && !isRotatedLandscape && (
-                  <div
-                    aria-hidden="true"
-                    className="pointer-events-none absolute -inset-x-6 -bottom-10 top-6 z-0 opacity-55 transition-opacity duration-500"
-                    style={{
-                      background:
-                        'radial-gradient(65% 85% at 25% 60%, rgba(56, 189, 248, 0.28) 0%, transparent 65%), radial-gradient(65% 85% at 75% 60%, rgba(16, 185, 129, 0.24) 0%, transparent 65%), radial-gradient(80% 60% at 50% 95%, rgba(244, 114, 182, 0.16) 0%, transparent 72%)',
-                      filter: 'blur(34px)'
-                    }}
-                  />
-                )}
+              <YouTubeAmbientGlow
+                videoRef={videoRef}
+                variant="portrait"
+                active={ambientModeEnabled && !isFullscreen && !isRotatedLandscape}
+                streamKey={`${material.id}-${directVideoSrc || ''}`}
+              />
+              <div
+                ref={videoWrapperRef}
+                data-video-wrapper="true"
+                onPointerDown={directVideoSrc ? handleStagePointerDown : undefined}
+                onPointerMove={directVideoSrc ? handleStagePointerMove : undefined}
+                onPointerUp={directVideoSrc ? handleStagePointerUp : undefined}
+                onPointerCancel={directVideoSrc ? handleStagePointerCancel : undefined}
+                className="study-video-wrapper relative z-10 w-full shrink-0 bg-black overflow-hidden select-none flex items-center justify-center"
+                style={
+                  isFullscreen || isRotatedLandscape
+                    ? {
+                        width: commentsDrawerOpen ? 'auto' : '100%',
+                        minWidth: 0,
+                        height: '100%',
+                        flex: '1 1 0%',
+                        backgroundColor: '#000000',
+                        touchAction: directVideoSrc ? 'none' : 'auto'
+                      }
+                    : {
+                        width: '100%',
+                        aspectRatio: '16 / 9',
+                        maxHeight: 'min(62dvh, 580px)',
+                        backgroundColor: '#000000',
+                        touchAction: directVideoSrc ? 'none' : 'auto'
+                      }
+                }
+              >
+                <YouTubeAmbientGlow
+                  videoRef={videoRef}
+                  variant="fullscreen"
+                  active={ambientModeEnabled}
+                  streamKey={`${material.id}-${directVideoSrc || ''}`}
+                  onAmbientColorChange={setAmbientLineColor}
+                />
+                <>
+                  {/* Clean AMOLED Top Scrim */}
+                  {!unifiedEmbedUrl && (
+                    <div
+                      className={`video-player-scrim-top pointer-events-none absolute inset-x-0 top-0 h-16 z-20 transition-opacity duration-150 ${
+                        controlsVisible || !directVideoSrc || !isPlaying || videoError ? 'opacity-100' : 'opacity-0'
+                      }`}
+                    />
+                  )}
 
                 {/* Unified Top Bar (clean title + close, zero engine/HLS pills) */}
                 <div
@@ -5701,7 +5799,7 @@ export const LecturePlayerModal: React.FC<LecturePlayerModalProps> = ({
 
               {isCloudUrl && !resolvedCloudObjectUrl && !cloudLoadError ? (
                 <div className="pointer-events-none absolute inset-0 z-20 flex flex-col items-center justify-center bg-black gap-2.5">
-                  <div className="w-10 h-10 rounded-full border-[2.5px] border-white/25 border-t-white animate-spin" />
+                  <div className="w-11 h-11 rounded-full border-[3px] border-white/25 border-t-white animate-spin" />
                   {cloudLoadProgressPct > 0 && (
                     <span className="text-xs font-mono font-semibold text-white/80 tabular-nums">
                       {cloudLoadProgressPct}%
@@ -5739,11 +5837,11 @@ export const LecturePlayerModal: React.FC<LecturePlayerModalProps> = ({
                 !driveIframeFallback &&
                 !externalIframeFallback ? (
                 <div className="pointer-events-none w-full h-full flex items-center justify-center bg-black">
-                  <div className="w-10 h-10 rounded-full border-[2.5px] border-white/25 border-t-white animate-spin" />
+                  <div className="w-11 h-11 rounded-full border-[3px] border-white/25 border-t-white animate-spin" />
                 </div>
               ) : driveDirectLoading && !directVideoSrc && !driveIframeFallback && !externalIframeFallback ? (
                 <div className="pointer-events-none w-full h-full flex items-center justify-center bg-black">
-                  <div className="w-10 h-10 rounded-full border-[2.5px] border-white/25 border-t-white animate-spin" />
+                  <div className="w-11 h-11 rounded-full border-[3px] border-white/25 border-t-white animate-spin" />
                 </div>
               ) : driveIframeFallback && extractedDriveFileId ? (
                 <div className="relative w-full h-full bg-black overflow-hidden">
@@ -5764,6 +5862,38 @@ export const LecturePlayerModal: React.FC<LecturePlayerModalProps> = ({
                     data-hud-control="true"
                     className="absolute bottom-3 left-3 z-30 flex items-center gap-2"
                   >
+                    {(previousLecture || nextLecture) && (
+                      <>
+                        <button
+                          type="button"
+                          onClick={handleTransitionToPreviousLecture}
+                          disabled={!previousLecture}
+                          aria-label={previousLecture ? `Previous: ${previousLecture.title}` : 'No previous lecture'}
+                          title={previousLecture ? `Previous: ${previousLecture.title}` : 'No previous lecture'}
+                          className={`no-liquid w-9 h-9 rounded-full bg-black/65 border border-white/15 flex items-center justify-center transition ${
+                            previousLecture
+                              ? 'hover:bg-black/85 text-white cursor-pointer'
+                              : 'text-white/30 cursor-not-allowed'
+                          }`}
+                        >
+                          <SkipBack className="w-4 h-4" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={handleTransitionToNextLecture}
+                          disabled={!nextLecture}
+                          aria-label={nextLecture ? `Next: ${nextLecture.title}` : 'No next lecture'}
+                          title={nextLecture ? `Next: ${nextLecture.title}` : 'No next lecture'}
+                          className={`no-liquid w-9 h-9 rounded-full bg-black/65 border border-white/15 flex items-center justify-center transition ${
+                            nextLecture
+                              ? 'hover:bg-black/85 text-white cursor-pointer'
+                              : 'text-white/30 cursor-not-allowed'
+                          }`}
+                        >
+                          <SkipForward className="w-4 h-4" />
+                        </button>
+                      </>
+                    )}
                     <button
                       type="button"
                       onClick={() => {
@@ -5904,6 +6034,7 @@ export const LecturePlayerModal: React.FC<LecturePlayerModalProps> = ({
                         : `${material.id}-${directVideoSrc}`
                     }
                     ref={videoRef}
+                    className="relative z-10 bg-transparent"
                     src={useMpegTsMseMode || useHlsMode || useDashMode ? undefined : directVideoSrc}
                     crossOrigin={
                       hasActiveWorkerUrl &&
@@ -6041,6 +6172,7 @@ export const LecturePlayerModal: React.FC<LecturePlayerModalProps> = ({
                     }}
                     onLoadedData={(e) => {
                       const vid = e.currentTarget;
+                      ensurePlayerDimensionsAndStandardFit();
                       clearStallWatchdog();
                       updateBufferedFromElement(vid);
                       setVideoError(false);
@@ -6229,7 +6361,11 @@ export const LecturePlayerModal: React.FC<LecturePlayerModalProps> = ({
                         armStallWatchdog();
                       }
                     }}
+                    onResize={() => {
+                      ensurePlayerDimensionsAndStandardFit();
+                    }}
                     onPlaying={() => {
+                      ensurePlayerDimensionsAndStandardFit();
                       clearStallWatchdog();
                       stallRecoveryCountRef.current = 0;
                       watchdogPatienceCountRef.current = 0;
@@ -6800,14 +6936,14 @@ export const LecturePlayerModal: React.FC<LecturePlayerModalProps> = ({
                       setVideoError(true);
                     }}
                     style={{
-                      width: '100%',
-                      height: '100%',
+                      width: fittedVideoBox.width,
+                      height: fittedVideoBox.height,
                       objectFit: 'contain',
                       filter: `brightness(${videoBrightness})`,
                       transform: 'translate3d(0,0,0)',
                       willChange: 'transform',
                       contain: 'layout style',
-                      backgroundColor: '#000000'
+                      backgroundColor: 'transparent'
                     }}
                   />
 
@@ -6882,7 +7018,7 @@ export const LecturePlayerModal: React.FC<LecturePlayerModalProps> = ({
                       </div>
                     )}
 
-                    {/* Clean Buffering Spinner */}
+                    {/* Clean YouTube Buffering Circle Spinner */}
                     {isBuffering && !videoError && (
                       <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center">
                         <div className="w-11 h-11 rounded-full border-[3px] border-white/25 border-t-white animate-spin" />
@@ -7061,14 +7197,15 @@ export const LecturePlayerModal: React.FC<LecturePlayerModalProps> = ({
                           : 'opacity-0 pointer-events-none'
                       }`}
                     >
-                      {/* YouTube Red Progress Scrubber */}
+                      {/* Clean YouTube Red Progress Scrubber */}
                       {(() => {
                         const activePreviewTime = isScrubbing ? scrubPreviewTime : hoverScrubTime;
                         const scrubDur =
                           effectiveTotalDuration > 0
                             ? effectiveTotalDuration
                             : lastKnownDurationRef.current;
-                        const isActiveTrack = isScrubbing || Boolean(seekFeedback);
+                        const isActiveTrack =
+                          isScrubbing || Boolean(seekFeedback) || hoverScrubTime !== null;
                         const clampedProgress = Math.max(0, Math.min(100, progressPct));
                         return (
                           <div
@@ -7084,11 +7221,11 @@ export const LecturePlayerModal: React.FC<LecturePlayerModalProps> = ({
                             onPointerCancel={handleScrubberPointerCancel}
                             onPointerLeave={() => setHoverScrubTime(null)}
                             style={{ touchAction: 'none' }}
-                            className="relative w-full h-5 flex items-center cursor-pointer group select-none"
+                            className="relative w-full h-6 flex items-center cursor-pointer group select-none"
                           >
                             {activePreviewTime !== null && scrubDur > 0 && (
                               <span
-                                className="pointer-events-none absolute -top-7 -translate-x-1/2 px-2 py-0.5 rounded bg-[#0f0f0f] text-[11px] font-medium text-white tabular-nums whitespace-nowrap"
+                                className="pointer-events-none absolute -top-7 -translate-x-1/2 px-2 py-0.5 rounded bg-[#0f0f0f]/95 text-[11px] font-medium text-white tabular-nums whitespace-nowrap shadow-md"
                                 style={{
                                   left: `${Math.max(
                                     5,
@@ -7100,8 +7237,25 @@ export const LecturePlayerModal: React.FC<LecturePlayerModalProps> = ({
                               </span>
                             )}
 
+                            {/* YouTube Web Ambient Glow under the played progress bar */}
+                            {ambientModeEnabled && clampedProgress > 0.3 && (
+                              <div
+                                aria-hidden="true"
+                                className="pointer-events-none absolute top-1/2 left-0 -translate-y-1/2 h-[10px] rounded-full transition-[opacity] duration-200"
+                                style={{
+                                  width: `${clampedProgress}%`,
+                                  background: ambientLineColor
+                                    ? `linear-gradient(90deg, rgba(255, 0, 51, 0.45) 0%, ${ambientLineColor} 65%, rgba(255, 39, 130, 0.65) 100%)`
+                                    : 'linear-gradient(90deg, rgba(255, 0, 51, 0.42) 0%, rgba(255, 39, 130, 0.62) 100%)',
+                                  filter: 'blur(7px)',
+                                  opacity: isActiveTrack ? 0.92 : 0.68
+                                }}
+                              />
+                            )}
+
+                            {/* Clean YouTube Track (Crisp #FF0033 -> #FF2782 gradient tip) */}
                             <div
-                              className={`relative w-full bg-white/25 overflow-hidden transition-[height] duration-100 ${
+                              className={`relative w-full rounded-full bg-white/25 overflow-hidden transition-[height] duration-100 ${
                                 isActiveTrack ? 'h-[5px]' : 'h-[3px] group-hover:h-[5px]'
                               }`}
                             >
@@ -7113,20 +7267,28 @@ export const LecturePlayerModal: React.FC<LecturePlayerModalProps> = ({
                                 }}
                               />
                               <div
-                                className="absolute inset-y-0 left-0 bg-[#ff0000]"
-                                style={{ width: `${clampedProgress}%` }}
+                                className="absolute inset-y-0 left-0"
+                                style={{
+                                  width: `${clampedProgress}%`,
+                                  background:
+                                    'linear-gradient(90deg, #FF0033 0%, #FF0033 76%, #FF2782 100%)'
+                                }}
                               />
                             </div>
 
+                            {/* Crisp YouTube Red Scrubber Dot */}
                             <div
                               aria-hidden="true"
-                              className={`pointer-events-none absolute top-1/2 rounded-full bg-[#ff0000] transition-transform duration-100 ${
-                                isActiveTrack
-                                  ? 'w-3.5 h-3.5 scale-100'
-                                  : 'w-3.5 h-3.5 scale-0 group-hover:scale-100'
-                              }`}
+                              className="pointer-events-none absolute top-1/2 rounded-full bg-[#FF0033] transition-[width,height,box-shadow] duration-100"
                               style={{
                                 left: `${clampedProgress}%`,
+                                width: isActiveTrack ? '16px' : '12px',
+                                height: isActiveTrack ? '16px' : '12px',
+                                boxShadow: isScrubbing
+                                  ? '0 0 12px rgba(255, 39, 130, 0.7), 0 0 0 6px rgba(255, 0, 51, 0.22)'
+                                  : ambientModeEnabled
+                                  ? '0 0 8px rgba(255, 0, 51, 0.55), 0 1px 3px rgba(0, 0, 0, 0.45)'
+                                  : '0 1px 3px rgba(0, 0, 0, 0.45)',
                                 transform: 'translate3d(-50%, -50%, 0)'
                               }}
                             />
@@ -7366,7 +7528,7 @@ export const LecturePlayerModal: React.FC<LecturePlayerModalProps> = ({
                           WebkitBackdropFilter: 'blur(18px)'
                         }}
                       >
-                        {/* Left Controls: Play, Next, Mute Icon, Time */}
+                        {/* Left Controls (left to right): Play/Pause, Forward, Backward, Mute Icon, Time */}
                         <div className="flex items-center gap-0.5 sm:gap-1 shrink-0">
                           <button
                             type="button"
@@ -7381,15 +7543,37 @@ export const LecturePlayerModal: React.FC<LecturePlayerModalProps> = ({
                             )}
                           </button>
 
-                          {nextLecture && (
+                          {(previousLecture || nextLecture) && (
                             <button
                               type="button"
                               onClick={handleTransitionToNextLecture}
-                              aria-label={`Next: ${nextLecture.title}`}
-                              title={`Next: ${nextLecture.title}`}
-                              className="no-liquid w-7 h-7 sm:w-9 sm:h-9 rounded-full hover:bg-white/12 text-white flex items-center justify-center cursor-pointer shrink-0 transition-colors"
+                              disabled={!nextLecture}
+                              aria-label={nextLecture ? `Forward: ${nextLecture.title}` : 'No next lecture'}
+                              title={nextLecture ? `Forward: ${nextLecture.title}` : 'No next lecture'}
+                              className={`no-liquid w-7 h-7 sm:w-9 sm:h-9 rounded-full flex items-center justify-center shrink-0 transition-colors ${
+                                nextLecture
+                                  ? 'hover:bg-white/12 text-white cursor-pointer'
+                                  : 'text-white/30 cursor-not-allowed'
+                              }`}
                             >
                               <SkipForward className="w-[15px] h-[15px] sm:w-[18px] sm:h-[18px]" />
+                            </button>
+                          )}
+
+                          {(previousLecture || nextLecture) && (
+                            <button
+                              type="button"
+                              onClick={handleTransitionToPreviousLecture}
+                              disabled={!previousLecture}
+                              aria-label={previousLecture ? `Backward: ${previousLecture.title}` : 'No previous lecture'}
+                              title={previousLecture ? `Backward: ${previousLecture.title}` : 'No previous lecture'}
+                              className={`no-liquid w-7 h-7 sm:w-9 sm:h-9 rounded-full flex items-center justify-center shrink-0 transition-colors ${
+                                previousLecture
+                                  ? 'hover:bg-white/12 text-white cursor-pointer'
+                                  : 'text-white/30 cursor-not-allowed'
+                              }`}
+                            >
+                              <SkipBack className="w-[15px] h-[15px] sm:w-[18px] sm:h-[18px]" />
                             </button>
                           )}
 
@@ -7718,6 +7902,7 @@ export const LecturePlayerModal: React.FC<LecturePlayerModalProps> = ({
                   </div>
                 </div>
               )}
+              </div>
             </div>
             {/* Portrait Minimal Row Settings Bar (Zero Clipping on Android/Smartphones!) */}
             {!isFullscreen && !isRotatedLandscape && moreMenuView !== null && (
@@ -7725,7 +7910,7 @@ export const LecturePlayerModal: React.FC<LecturePlayerModalProps> = ({
                 data-hud-control="true"
                 onPointerDown={(e) => e.stopPropagation()}
                 onClick={(e) => e.stopPropagation()}
-                className="shrink-0 w-full bg-[#161a22] border-b border-white/10 px-3 py-2.5 text-white"
+                className="relative z-10 shrink-0 w-full bg-[#161a22]/90 backdrop-blur-md border-b border-white/10 px-3 py-2.5 text-white"
               >
                 {moreMenuView === 'root' && (
                   <div className="flex items-center gap-2 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
@@ -7962,6 +8147,48 @@ export const LecturePlayerModal: React.FC<LecturePlayerModalProps> = ({
                 }}
                 onClose={() => setCommentsDrawerOpen(false)}
               />
+            )}
+            {!isFullscreen && !isRotatedLandscape && (previousLecture || nextLecture) && (
+              <div
+                data-hud-control="true"
+                onPointerDown={(e) => e.stopPropagation()}
+                className="relative z-10 w-full shrink-0 bg-transparent border-b border-white/[0.08] px-3.5 sm:px-4 py-2 flex items-center justify-between gap-2"
+              >
+                <button
+                  type="button"
+                  onClick={handleTransitionToPreviousLecture}
+                  disabled={!previousLecture}
+                  aria-label={previousLecture ? `Previous lecture: ${previousLecture.title}` : 'No previous lecture'}
+                  title={previousLecture ? `Previous: ${previousLecture.title}` : 'No previous lecture'}
+                  className={`no-liquid flex-1 min-w-0 h-9 px-3 rounded-xl border inline-flex items-center justify-start gap-2 text-xs font-semibold transition-colors ${
+                    previousLecture
+                      ? 'bg-white/[0.08] hover:bg-white/[0.14] border-white/12 text-white cursor-pointer backdrop-blur-sm'
+                      : 'bg-white/[0.03] border-white/[0.06] text-white/35 cursor-not-allowed'
+                  }`}
+                >
+                  <SkipBack className="w-3.5 h-3.5 shrink-0" />
+                  <span className="truncate">
+                    {previousLecture ? `Prev: ${previousLecture.title}` : 'Previous Lecture'}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  onClick={handleTransitionToNextLecture}
+                  disabled={!nextLecture}
+                  aria-label={nextLecture ? `Next lecture: ${nextLecture.title}` : 'No next lecture'}
+                  title={nextLecture ? `Next: ${nextLecture.title}` : 'No next lecture'}
+                  className={`no-liquid flex-1 min-w-0 h-9 px-3 rounded-xl border inline-flex items-center justify-end gap-2 text-xs font-semibold transition-colors ${
+                    nextLecture
+                      ? 'bg-white/[0.08] hover:bg-white/[0.14] border-white/12 text-white cursor-pointer backdrop-blur-sm'
+                      : 'bg-white/[0.03] border-white/[0.06] text-white/35 cursor-not-allowed'
+                  }`}
+                >
+                  <span className="truncate text-right">
+                    {nextLecture ? `Next: ${nextLecture.title}` : 'Next Lecture'}
+                  </span>
+                  <SkipForward className="w-3.5 h-3.5 shrink-0" />
+                </button>
+              </div>
             )}
             {!isFullscreen && !isRotatedLandscape && (
               <LectureEngagementBar

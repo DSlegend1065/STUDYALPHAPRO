@@ -10,7 +10,8 @@ import {
   PowerOff,
   Loader2,
   FolderKanban,
-  MonitorSmartphone
+  MonitorSmartphone,
+  Clock
 } from 'lucide-react';
 import { AdminUploadLecturesPanel, buildAdminBatchGroups } from '../components/AdminUploadLecturesPanel';
 import { AdminYukiChatsPanel } from '../components/AdminYukiChatsPanel';
@@ -161,6 +162,18 @@ export const AdminPortalPage: React.FC<AdminPortalPageProps> = ({
                 <PowerOff className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
               )}
               <span>{lightsOutEnabled ? 'Website OFF · Turn ON' : 'Turn Off Website'}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                playSound('click', soundEnabled);
+                setActiveTab('shutdown');
+              }}
+              className="inline-flex items-center justify-center gap-1.5 px-3 sm:px-3.5 py-2 sm:py-2.5 rounded-xl font-bold text-xs sm:text-sm bg-purple-500/12 hover:bg-purple-500/20 text-purple-700 dark:text-purple-300 border border-purple-500/30 transition-colors cursor-pointer whitespace-nowrap"
+            >
+              <Clock className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
+              <span>Set Timer</span>
             </button>
 
             {onSwitchToLiveMode && (

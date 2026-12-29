@@ -244,7 +244,19 @@ interface StudyContextType {
   isCatalogSyncing: boolean;
   isFolderLoading: boolean;
   setIsFolderLoading: (val: boolean) => void;
-  openFolderWithLoading: (onLoadAction: () => void) => void;
+  pageTransitionLoading: {
+    active: boolean;
+    label: string;
+    tone: 'blue' | 'emerald' | 'dark';
+  };
+  openFolderWithLoading: (
+    onLoadAction: () => void,
+    options?: {
+      label?: string;
+      tone?: 'blue' | 'emerald' | 'dark';
+      minDurationMs?: number;
+    }
+  ) => void;
   authUser: User | null;
   authReady: boolean;
   authLoading: boolean;
@@ -1235,7 +1247,17 @@ export const StudyProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   });
 
   const [isFolderLoading, setIsFolderLoading] = useState<boolean>(false);
+  const [pageTransitionLoading, setPageTransitionLoading] = useState<{
+    active: boolean;
+    label: string;
+    tone: 'blue' | 'emerald' | 'dark';
+  }>({
+    active: false,
+    label: 'Loading Page...',
+    tone: 'blue'
+  });
   const folderOpenTimerRef = useRef<number | null>(null);
+  const pageLoadingDismissTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
     if (typeof window === 'undefined' || typeof document === 'undefined') return;
@@ -1261,32 +1283,75 @@ export const StudyProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         window.clearTimeout(folderOpenTimerRef.current);
         folderOpenTimerRef.current = null;
       }
+      if (pageLoadingDismissTimerRef.current !== null) {
+        window.clearTimeout(pageLoadingDismissTimerRef.current);
+        pageLoadingDismissTimerRef.current = null;
+      }
     };
   }, []);
 
-  const openFolderWithLoading = useCallback((onLoadAction: () => void) => {
-    try {
-      playSound('pop', soundEnabled);
-      triggerHaptic('light', hapticsEnabled);
-      emitCrispBlurTransition('hard');
-    } catch {}
-    if (folderOpenTimerRef.current !== null) {
-      window.clearTimeout(folderOpenTimerRef.current);
-      folderOpenTimerRef.current = null;
-    }
-    if (
-      typeof window !== 'undefined' &&
-      window.matchMedia &&
-      window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    ) {
-      onLoadAction();
-      return;
-    }
-    folderOpenTimerRef.current = window.setTimeout(() => {
-      folderOpenTimerRef.current = null;
-      onLoadAction();
-    }, 115);
-  }, [soundEnabled, hapticsEnabled]);
+  const openFolderWithLoading = useCallback(
+    (
+      onLoadAction: () => void,
+      options?: {
+        label?: string;
+        tone?: 'blue' | 'emerald' | 'dark';
+        minDurationMs?: number;
+      }
+    ) => {
+      try {
+        playSound('pop', soundEnabled);
+        triggerHaptic('light', hapticsEnabled);
+        emitCrispBlurTransition('hard');
+      } catch {}
+      if (folderOpenTimerRef.current !== null) {
+        window.clearTimeout(folderOpenTimerRef.current);
+        folderOpenTimerRef.current = null;
+      }
+      if (pageLoadingDismissTimerRef.current !== null) {
+        window.clearTimeout(pageLoadingDismissTimerRef.current);
+        pageLoadingDismissTimerRef.current = null;
+      }
+      if (
+        typeof window !== 'undefined' &&
+        window.matchMedia &&
+        window.matchMedia('(prefers-reduced-motion: reduce)').matches
+      ) {
+        setIsFolderLoading(false);
+        setPageTransitionLoading((prev) => ({ ...prev, active: false }));
+        onLoadAction();
+        return;
+      }
+
+      const nextLabel = options?.label || 'Loading Page...';
+      const nextTone = options?.tone || 'blue';
+      const totalDuration = Math.max(260, options?.minDurationMs ?? 420);
+      const swapAtMs = Math.min(125, Math.floor(totalDuration * 0.32));
+
+      setIsFolderLoading(true);
+      setPageTransitionLoading({
+        active: true,
+        label: nextLabel,
+        tone: nextTone
+      });
+
+      folderOpenTimerRef.current = window.setTimeout(() => {
+        folderOpenTimerRef.current = null;
+        onLoadAction();
+      }, swapAtMs);
+
+      pageLoadingDismissTimerRef.current = window.setTimeout(() => {
+        pageLoadingDismissTimerRef.current = null;
+        window.requestAnimationFrame(() => {
+          window.requestAnimationFrame(() => {
+            setIsFolderLoading(false);
+            setPageTransitionLoading((prev) => ({ ...prev, active: false }));
+          });
+        });
+      }, totalDuration);
+    },
+    [soundEnabled, hapticsEnabled]
+  );
 
   const [authUser, setAuthUser] = useState<User | null>(null);
   const [authReady, setAuthReady] = useState<boolean>(false);
@@ -4896,6 +4961,7 @@ export const StudyProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       isCatalogSyncing,
       isFolderLoading,
       setIsFolderLoading,
+      pageTransitionLoading,
       openFolderWithLoading,
       authUser,
       authReady,
@@ -4990,6 +5056,7 @@ export const StudyProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       isCatalogSyncing,
       isFolderLoading,
       setIsFolderLoading,
+      pageTransitionLoading,
       openFolderWithLoading,
       authUser,
       authReady,

@@ -30,6 +30,10 @@ const SubjectMaterialsPage = lazy(() =>
   import('./SubjectMaterialsPage').then((m) => ({ default: m.SubjectMaterialsPage }))
 );
 import {
+  PageLoadingScreen,
+  PageLoaderTone
+} from '../components/PageTransitionLoader';
+import {
   NextToppersBatchCourseTabs,
   NextToppersCourseTab
 } from '../components/NextToppersBatchCourseTabs';
@@ -259,53 +263,42 @@ export const HomePage: React.FC<HomePageProps> = ({
     const cappedIdx = Math.min(idx, 5);
     if (isLowEndDevice) {
       return {
-        initial: { opacity: 0, scale: 0.94, y: 8 },
+        initial: { opacity: 0, scale: 0.985, y: 0 },
         animate: { opacity: 1, scale: 1, y: 0 },
-        transition: { duration: 0.12, ease: FAST_EASE, delay: cappedIdx * 0.014 }
+        transition: { duration: 0.09, ease: FAST_EASE, delay: cappedIdx * 0.008 }
       };
     }
     return {
-      initial: { opacity: 0, scale: 0.9, y: 12 },
+      initial: { opacity: 0, scale: 0.98, y: 0 },
       animate: { opacity: 1, scale: 1, y: 0 },
       transition: {
-        type: 'spring' as const,
-        stiffness: 560,
-        damping: 30,
-        mass: 0.55,
-        delay: cappedIdx * 0.016
+        duration: 0.11,
+        ease: FAST_EASE,
+        delay: cappedIdx * 0.01
       }
     };
   };
 
   const getRootFolderPopMotion = (idx: number) => {
     const cappedIdx = Math.min(idx, 5);
-    if (!playInitialFolderPop) {
+    if (!playInitialFolderPop || isLowEndDevice) {
       return {
-        initial: { opacity: 0, scale: 0.94, y: 8 },
+        initial: { opacity: 0, scale: 0.985, y: 0 },
         animate: { opacity: 1, scale: 1, y: 0 },
         transition: {
-          duration: 0.12,
+          duration: 0.09,
           ease: FAST_EASE,
-          delay: cappedIdx * 0.014
+          delay: cappedIdx * 0.008
         }
       };
     }
-    if (isLowEndDevice) {
-      return {
-        initial: { opacity: 0, scale: 0.92, y: 10 },
-        animate: { opacity: 1, scale: 1, y: 0 },
-        transition: { duration: 0.14, ease: FAST_EASE, delay: cappedIdx * 0.018 }
-      };
-    }
     return {
-      initial: { opacity: 0, scale: 0.88, y: 14 },
+      initial: { opacity: 0, scale: 0.975, y: 0 },
       animate: { opacity: 1, scale: 1, y: 0 },
       transition: {
-        type: 'spring' as const,
-        stiffness: 540,
-        damping: 28,
-        mass: 0.58,
-        delay: cappedIdx * 0.02
+        duration: 0.12,
+        ease: FAST_EASE,
+        delay: cappedIdx * 0.012
       }
     };
   };
@@ -733,6 +726,41 @@ export const HomePage: React.FC<HomePageProps> = ({
     };
   };
 
+  const resolveBatchTone = (batchId: string | null | undefined): PageLoaderTone => {
+    const start = (batchId || '').trim().toLowerCase();
+    if (!start || start === 'root') return 'blue';
+    const visited = new Set<string>();
+    let cursor = start;
+    while (cursor && !visited.has(cursor)) {
+      visited.add(cursor);
+      if (cursor === 'next_toppers' || cursor === 'aarambh' || cursor === 'abhay_26') {
+        return 'emerald';
+      }
+      if (cursor === 'pw' || cursor === 'project_45' || cursor === 'udaan_10') {
+        return 'dark';
+      }
+      const cf = customFolders.find((f) => f.id.toLowerCase() === cursor);
+      if (!cf) break;
+      cursor = (cf.parentId || '').trim().toLowerCase();
+    }
+    return 'blue';
+  };
+
+  const resolveBatchLabel = (batchId: string): string => {
+    const lower = batchId.trim().toLowerCase();
+    if (lower === 'next_toppers') return 'Next Toppers';
+    if (lower === 'aarambh') return 'Aarambh Batch 2026-27';
+    if (lower === 'abhay_26') return 'Abhay 2026 Batch';
+    if (lower === 'pw') return 'Physics Wallah';
+    if (lower === 'project_45') return 'Project 45 Class 10th';
+    if (lower === 'science_and_fun') return 'Science and Fun';
+    if (lower === 'mps') return 'Study with Alpha';
+    const matched =
+      subBatchFolders.find((sb) => sb.id.toLowerCase() === lower) ||
+      customFolders.find((f) => f.id.toLowerCase() === lower);
+    return matched?.title || 'Batch';
+  };
+
   const proceedOpenBatch = (batch: BatchViewId) => {
     if (batch === 'root' || batch === 'udaan_10') return;
     if (batch === 'aarambh' || batch === 'abhay_26') {
@@ -755,20 +783,30 @@ export const HomePage: React.FC<HomePageProps> = ({
       (m) => m.subjectId.trim().toLowerCase() === batch.trim().toLowerCase()
     );
 
-    openFolderWithLoading(() => {
-      setSearchQuery('');
-      setSelectedCategory('All (Class 10th)');
-      setCurrentView(batch);
-      if (batch === 'mps') {
-        onSelectSubject('mps_works');
-      } else if (!hasChildSubBatches && !hasChildSubjects && hasDirectMaterials) {
-        onSelectSubject(batch);
-      } else {
-        setSelectedSubjectId(null);
-        setSelectedSubFolderId(null);
+    const targetTone = resolveBatchTone(batch);
+    const targetTitle = resolveBatchLabel(batch);
+
+    openFolderWithLoading(
+      () => {
+        setSearchQuery('');
+        setSelectedCategory('All (Class 10th)');
+        setNtCourseTab('content');
+        setCurrentView(batch);
+        if (batch === 'mps') {
+          onSelectSubject('mps_works');
+        } else if (!hasChildSubBatches && !hasChildSubjects && hasDirectMaterials) {
+          onSelectSubject(batch);
+        } else {
+          setSelectedSubjectId(null);
+          setSelectedSubFolderId(null);
+        }
+        window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+      },
+      {
+        label: `Loading ${targetTitle}...`,
+        tone: targetTone
       }
-      window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
-    });
+    );
   };
 
   const handleOpenBatch = (batch: BatchViewId) => {
@@ -894,9 +932,17 @@ export const HomePage: React.FC<HomePageProps> = ({
       return;
     }
     saveNavLevelScrollPosition(`batch-${effectiveBatchView}`);
-    openFolderWithLoading(() => {
-      onSelectSubject(subjectId);
-    });
+    const tone = isPwStormView ? 'dark' : isNextToppersView ? 'emerald' : 'blue';
+    openFolderWithLoading(
+      () => {
+        onSelectSubject(subjectId);
+        window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+      },
+      {
+        label: `Loading ${subjMeta?.title || 'Subject'}...`,
+        tone
+      }
+    );
   };
 
   const filteredSubjects = useMemo(() => {
@@ -1247,9 +1293,16 @@ export const HomePage: React.FC<HomePageProps> = ({
             <motion.div
               key={`subject-view-${selectedSubjectId}`}
               {...gpuViewMotion}
-              className="sapro-crisp-blur-in"
             >
-              <Suspense fallback={<div className="min-h-[45vh] w-full" />}>
+              <Suspense
+                fallback={
+                  <PageLoadingScreen
+                    variant="overlay"
+                    label="Loading Subject Materials..."
+                    tone={isPwStormView ? 'dark' : isNextToppersView ? 'emerald' : 'blue'}
+                  />
+                }
+              >
                 <SubjectMaterialsPage
                   activeBatchId={effectiveBatchView}
                   activeBatchTitle={activeParentBatchMeta?.title || null}
@@ -1992,14 +2045,20 @@ export const HomePage: React.FC<HomePageProps> = ({
               if (target?.id) {
                 showToast('Keycode verified! Unlocking batch...', 'success');
                 const batchId = target.id;
-                openFolderWithLoading(() => {
-                  setSearchQuery('');
-                  setSelectedCategory('All (Class 10th)');
-                  setCurrentView(batchId);
-                  setSelectedSubjectId(null);
-                  setSelectedSubFolderId(null);
-                  window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
-                });
+                openFolderWithLoading(
+                  () => {
+                    setSearchQuery('');
+                    setSelectedCategory('All (Class 10th)');
+                    setCurrentView(batchId);
+                    setSelectedSubjectId(null);
+                    setSelectedSubFolderId(null);
+                    window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+                  },
+                  {
+                    label: `Loading ${resolveBatchLabel(batchId)}...`,
+                    tone: resolveBatchTone(batchId)
+                  }
+                );
               }
             }}
             targetTitle={pendingPwUnlockTarget?.title}
@@ -2020,9 +2079,16 @@ export const HomePage: React.FC<HomePageProps> = ({
               showToast(`${target?.title || 'Missionjeet Batch'} unlocked!`, 'success');
               if (target?.kind === 'subject') {
                 saveNavLevelScrollPosition(`batch-${effectiveBatchView}`);
-                openFolderWithLoading(() => {
-                  onSelectSubject(target.id);
-                });
+                openFolderWithLoading(
+                  () => {
+                    onSelectSubject(target.id);
+                    window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+                  },
+                  {
+                    label: `Loading ${target.title || 'Subject'}...`,
+                    tone: isPwStormView ? 'dark' : isNextToppersView ? 'emerald' : 'blue'
+                  }
+                );
               } else if (target?.id) {
                 proceedOpenBatch(target.id);
               }

@@ -1320,8 +1320,8 @@ body.modal-open #root {
 
 .study-video-wrapper video,
 [data-video-wrapper="true"] video {
-  width: 100% !important;
-  height: 100% !important;
+  max-width: 100% !important;
+  max-height: 100% !important;
   object-fit: contain !important;
   transform: translate3d(0, 0, 0);
   will-change: transform;
@@ -2107,15 +2107,17 @@ html[data-ui-mode="sudharshan"] .solid-liquid-glass-dock,
   animation: nt-skeleton-shimmer 1.25s ease-in-out infinite;
 }
 
-/* Slow, Silky-Smooth Falling Green Leaves (Pure GPU transform, zero paint) */
+/* Slow, Silky-Smooth Falling Green Leaves with 3D Wind Twist (Pure GPU transform, zero paint) */
 .nt-falling-leaf {
   position: absolute;
-  top: -20px;
+  top: -28px;
   pointer-events: none;
-  backface-visibility: hidden;
+  perspective: 420px;
+  transform-style: preserve-3d;
+  backface-visibility: visible;
   will-change: transform;
   animation-name: nt-leaf-fall-a;
-  animation-timing-function: linear;
+  animation-timing-function: ease-in-out;
   animation-iteration-count: infinite;
 }
 
@@ -2127,8 +2129,22 @@ html[data-ui-mode="sudharshan"] .solid-liquid-glass-dock,
   animation-name: nt-leaf-fall-b;
 }
 
+.nt-falling-leaf--c {
+  animation-name: nt-leaf-fall-c;
+}
+
 .nt-falling-leaf--leaf {
   transform-origin: center center;
+}
+
+.nt-falling-leaf-twist {
+  transform-origin: center center;
+  transform-style: preserve-3d;
+  backface-visibility: visible;
+  will-change: transform;
+  animation-name: nt-leaf-twist-3d;
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
 }
 
 @keyframes saproDialSpinCw {
@@ -2149,6 +2165,24 @@ html[data-ui-mode="sudharshan"] .solid-liquid-glass-dock,
   }
 }
 
+@keyframes saproGearDriveCw {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(1080deg);
+  }
+}
+
+@keyframes saproGearPinionCcw {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(-1440deg);
+  }
+}
+
 .sapro-dial-spin-cw {
   animation: saproDialSpinCw 11s linear infinite;
   will-change: transform;
@@ -2159,46 +2193,99 @@ html[data-ui-mode="sudharshan"] .solid-liquid-glass-dock,
   will-change: transform;
 }
 
+.sapro-gear-drive-cw {
+  animation: saproGearDriveCw 24s linear infinite;
+  transform-origin: center center;
+  will-change: transform;
+}
+
+.sapro-gear-pinion-ccw {
+  animation: saproGearPinionCcw 24s linear infinite;
+  transform-origin: center center;
+  will-change: transform;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .sapro-dial-spin-cw,
-  .sapro-dial-spin-ccw {
+  .sapro-dial-spin-ccw,
+  .sapro-gear-drive-cw,
+  .sapro-gear-pinion-ccw {
     animation: none !important;
   }
 }
 
 @keyframes nt-leaf-fall-a {
   0% {
-    transform: translate3d(0, -5vh, 0) rotate(var(--nt-rot, -18deg)) scaleX(0.96);
+    transform: translate3d(0, -6vh, 0) rotateZ(var(--nt-rot, -18deg));
   }
-  25% {
-    transform: translate3d(var(--nt-sway, 24px), 23vh, 0) rotate(calc(var(--nt-rot, -18deg) + 22deg)) scaleX(0.86);
+  20% {
+    transform: translate3d(calc(var(--nt-sway, 44px) * 0.9), 18vh, 0) rotateZ(calc(var(--nt-rot, -18deg) + 26deg));
   }
-  50% {
-    transform: translate3d(calc(var(--nt-sway, 24px) * -0.45), 51vh, 0) rotate(calc(var(--nt-rot, -18deg) - 18deg)) scaleX(1.02);
+  42% {
+    transform: translate3d(calc(var(--nt-sway, 44px) * -0.45), 40vh, 0) rotateZ(calc(var(--nt-rot, -18deg) - 22deg));
   }
-  75% {
-    transform: translate3d(calc(var(--nt-sway, 24px) * 0.6), 79vh, 0) rotate(calc(var(--nt-rot, -18deg) + 20deg)) scaleX(0.88);
+  68% {
+    transform: translate3d(calc(var(--nt-sway, 44px) * 1.15), 69vh, 0) rotateZ(calc(var(--nt-rot, -18deg) + 34deg));
+  }
+  86% {
+    transform: translate3d(calc(var(--nt-sway, 44px) * 0.35), 88vh, 0) rotateZ(calc(var(--nt-rot, -18deg) + 12deg));
   }
   100% {
-    transform: translate3d(0, 107vh, 0) rotate(calc(var(--nt-rot, -18deg) - 8deg)) scaleX(0.96);
+    transform: translate3d(calc(var(--nt-sway, 44px) * 0.8), 108vh, 0) rotateZ(calc(var(--nt-rot, -18deg) - 16deg));
   }
 }
 
 @keyframes nt-leaf-fall-b {
   0% {
-    transform: translate3d(0, -5vh, 0) rotate(var(--nt-rot, 18deg)) scaleX(1.0);
+    transform: translate3d(0, -6vh, 0) rotateZ(var(--nt-rot, 18deg));
   }
-  25% {
-    transform: translate3d(calc(var(--nt-sway, 24px) * 0.7), 23vh, 0) rotate(calc(var(--nt-rot, 18deg) - 24deg)) scaleX(0.85);
+  24% {
+    transform: translate3d(calc(var(--nt-sway, -40px) * 0.85), 22vh, 0) rotateZ(calc(var(--nt-rot, 18deg) - 30deg));
   }
-  50% {
-    transform: translate3d(calc(var(--nt-sway, 24px) * -0.55), 51vh, 0) rotate(calc(var(--nt-rot, 18deg) + 18deg)) scaleX(1.03);
+  48% {
+    transform: translate3d(calc(var(--nt-sway, -40px) * -0.6), 46vh, 0) rotateZ(calc(var(--nt-rot, 18deg) + 24deg));
   }
-  75% {
-    transform: translate3d(calc(var(--nt-sway, 24px) * 0.45), 79vh, 0) rotate(calc(var(--nt-rot, 18deg) - 20deg)) scaleX(0.88);
+  74% {
+    transform: translate3d(calc(var(--nt-sway, -40px) * 0.95), 76vh, 0) rotateZ(calc(var(--nt-rot, 18deg) - 28deg));
   }
   100% {
-    transform: translate3d(0, 107vh, 0) rotate(calc(var(--nt-rot, 18deg) + 10deg)) scaleX(1.0);
+    transform: translate3d(calc(var(--nt-sway, -40px) * 0.4), 108vh, 0) rotateZ(calc(var(--nt-rot, 18deg) + 16deg));
+  }
+}
+
+@keyframes nt-leaf-fall-c {
+  0% {
+    transform: translate3d(0, -6vh, 0) rotateZ(var(--nt-rot, -14deg));
+  }
+  28% {
+    transform: translate3d(calc(var(--nt-sway, 48px) * -0.55), 24vh, 0) rotateZ(calc(var(--nt-rot, -14deg) - 28deg));
+  }
+  56% {
+    transform: translate3d(calc(var(--nt-sway, 48px) * 1.05), 54vh, 0) rotateZ(calc(var(--nt-rot, -14deg) + 32deg));
+  }
+  80% {
+    transform: translate3d(calc(var(--nt-sway, 48px) * 0.25), 81vh, 0) rotateZ(calc(var(--nt-rot, -14deg) - 18deg));
+  }
+  100% {
+    transform: translate3d(calc(var(--nt-sway, 48px) * 0.9), 108vh, 0) rotateZ(calc(var(--nt-rot, -14deg) + 14deg));
+  }
+}
+
+@keyframes nt-leaf-twist-3d {
+  0% {
+    transform: rotateX(8deg) rotateY(0deg) rotateZ(-6deg) scale(0.98);
+  }
+  25% {
+    transform: rotateX(56deg) rotateY(88deg) rotateZ(18deg) scale(0.92);
+  }
+  50% {
+    transform: rotateX(18deg) rotateY(195deg) rotateZ(-14deg) scale(1.03);
+  }
+  75% {
+    transform: rotateX(-52deg) rotateY(285deg) rotateZ(20deg) scale(0.94);
+  }
+  100% {
+    transform: rotateX(8deg) rotateY(360deg) rotateZ(-6deg) scale(0.98);
   }
 }
 
@@ -2343,12 +2430,14 @@ html[data-ui-mode="sudharshan"] .solid-liquid-glass-dock,
   box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.24);
 }
 
-.gemini-dust-paused .nt-falling-leaf {
+.gemini-dust-paused .nt-falling-leaf,
+.gemini-dust-paused .nt-falling-leaf-twist {
   animation-play-state: paused;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .nt-falling-leaf {
+  .nt-falling-leaf,
+  .nt-falling-leaf-twist {
     animation: none;
     display: none;
   }
@@ -2864,7 +2953,7 @@ html[data-3d-effects="on"] .ui-choice-3d-card {
 @keyframes saproCrispBlurFocusIn {
   0% {
     opacity: 0;
-    transform: translate3d(0, 6px, 0) scale3d(0.99, 0.99, 1);
+    transform: translate3d(0, 0, 0) scale3d(0.994, 0.994, 1);
   }
   100% {
     opacity: 1;
@@ -2875,7 +2964,7 @@ html[data-3d-effects="on"] .ui-choice-3d-card {
 @keyframes saproHomeEnterBlurFocus {
   0% {
     opacity: 0;
-    transform: translate3d(0, 8px, 0) scale3d(0.985, 0.985, 1);
+    transform: translate3d(0, 0, 0) scale3d(0.99, 0.99, 1);
   }
   100% {
     opacity: 1;
@@ -3090,3 +3179,29 @@ html[data-3d-effects="on"] .ui-choice-3d-card {
     animation: none !important;
   }
 }
+
+@keyframes saproPageLoaderSweep {
+  0% {
+    transform: translate3d(-100%, 0, 0) scaleX(0.45);
+  }
+  50% {
+    transform: translate3d(25%, 0, 0) scaleX(0.75);
+  }
+  100% {
+    transform: translate3d(130%, 0, 0) scaleX(0.45);
+  }
+}
+
+.sapro-page-loader-bar {
+  animation: saproPageLoaderSweep 1.05s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  will-change: transform;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sapro-page-loader-bar {
+    animation: none !important;
+    transform: translate3d(0, 0, 0) scaleX(1) !important;
+  }
+}
+
+

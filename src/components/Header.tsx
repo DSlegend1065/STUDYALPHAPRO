@@ -1,7 +1,6 @@
 import React from 'react';
 import { motion } from 'framer-motion';
 import { useStudy } from '../context/StudyContext';
-import { emitCrispBlurTransition } from '../context/MotionBlurContext';
 import {
   Volume2,
   VolumeX,
@@ -141,9 +140,7 @@ export const Header: React.FC<HeaderProps> = ({
   };
 
   const handleBackToBatches = () => {
-    if (selectedSubjectId) {
-      emitCrispBlurTransition('crisp');
-    }
+    if (!selectedSubjectId) return;
     setSelectedSubjectId(null);
     setSelectedSubFolderId(null);
     playSound('pop', soundEnabled);
@@ -151,11 +148,7 @@ export const Header: React.FC<HeaderProps> = ({
   };
 
   const handleSelectNavTab = (tab: MainNavTab) => {
-    setSelectedSubjectId(null);
-    setSelectedSubFolderId(null);
     setActiveNavTab(tab);
-    playSound('click', soundEnabled);
-    triggerHaptic('light', hapticsEnabled);
   };
 
   return (
@@ -180,7 +173,6 @@ export const Header: React.FC<HeaderProps> = ({
               <button
                 type="button"
                 onClick={() => {
-                  handleBackToBatches();
                   setActiveNavTab('explore');
                 }}
                 className="no-liquid flex items-center gap-2.5 cursor-pointer group"
@@ -273,7 +265,6 @@ export const Header: React.FC<HeaderProps> = ({
               <button
                 type="button"
                 onClick={() => {
-                  handleBackToBatches();
                   setActiveNavTab('explore');
                 }}
                 className="no-liquid flex items-center gap-2 min-w-0 cursor-pointer text-left"
