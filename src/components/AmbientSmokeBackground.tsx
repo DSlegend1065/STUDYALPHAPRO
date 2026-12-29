@@ -43,22 +43,22 @@ export const AmbientSmokeBackground: React.FC<AmbientSmokeBackgroundProps> = ({
       opacity: number;
       variant: 'a' | 'b';
     }> = [
-      { id: 1, left: '4%', size: 11, delay: '-2.0s', duration: '16.5s', sway: 26, kind: 'emerald', rotateStart: -18, opacity: 0.72, variant: 'a' },
-      { id: 2, left: '10%', size: 9, delay: '-11.4s', duration: '19.5s', sway: -22, kind: 'mint', rotateStart: 16, opacity: 0.64, variant: 'b' },
-      { id: 3, left: '16%', size: 12, delay: '-5.8s', duration: '15.8s', sway: 28, kind: 'forest', rotateStart: -14, opacity: 0.70, variant: 'a' },
-      { id: 4, left: '22%', size: 10, delay: '-14.2s', duration: '21.0s', sway: -24, kind: 'sage', rotateStart: 22, opacity: 0.60, variant: 'b' },
-      { id: 5, left: '28%', size: 12, delay: '-8.1s', duration: '17.6s', sway: 24, kind: 'emerald', rotateStart: -24, opacity: 0.74, variant: 'a' },
-      { id: 6, left: '34%', size: 10, delay: '-1.2s', duration: '20.2s', sway: -26, kind: 'mint', rotateStart: 14, opacity: 0.68, variant: 'b' },
-      { id: 7, left: '40%', size: 13, delay: '-12.6s', duration: '16.2s', sway: 30, kind: 'forest', rotateStart: -18, opacity: 0.72, variant: 'a' },
-      { id: 8, left: '46%', size: 9, delay: '-6.4s', duration: '18.8s', sway: -20, kind: 'sage', rotateStart: 20, opacity: 0.62, variant: 'b' },
-      { id: 9, left: '52%', size: 11, delay: '-15.5s', duration: '17.0s', sway: 26, kind: 'emerald', rotateStart: -20, opacity: 0.74, variant: 'a' },
-      { id: 10, left: '58%', size: 10, delay: '-3.9s', duration: '21.6s', sway: -24, kind: 'mint', rotateStart: 16, opacity: 0.66, variant: 'b' },
-      { id: 11, left: '64%', size: 12, delay: '-9.7s', duration: '16.8s', sway: 28, kind: 'forest', rotateStart: -16, opacity: 0.72, variant: 'a' },
-      { id: 12, left: '70%', size: 9, delay: '-17.1s', duration: '19.8s', sway: -22, kind: 'sage', rotateStart: 24, opacity: 0.62, variant: 'b' },
-      { id: 13, left: '76%', size: 12, delay: '-4.8s', duration: '15.6s', sway: 26, kind: 'emerald', rotateStart: -22, opacity: 0.74, variant: 'a' },
-      { id: 14, left: '82%', size: 10, delay: '-13.3s', duration: '20.5s', sway: -24, kind: 'mint', rotateStart: 18, opacity: 0.68, variant: 'b' },
-      { id: 15, left: '88%', size: 11, delay: '-7.5s', duration: '18.2s', sway: 24, kind: 'forest', rotateStart: -15, opacity: 0.70, variant: 'a' },
-      { id: 16, left: '94%', size: 10, delay: '-10.9s', duration: '19.0s', sway: -22, kind: 'sage', rotateStart: 20, opacity: 0.64, variant: 'b' }
+      { id: 1, left: '4%', size: 11, delay: '-2.0s', duration: '16.5s', sway: 26, kind: 'emerald', rotateStart: -18, opacity: 0.60, variant: 'a' },
+      { id: 2, left: '10%', size: 9, delay: '-11.4s', duration: '19.5s', sway: -22, kind: 'mint', rotateStart: 16, opacity: 0.52, variant: 'b' },
+      { id: 3, left: '16%', size: 12, delay: '-5.8s', duration: '15.8s', sway: 28, kind: 'forest', rotateStart: -14, opacity: 0.58, variant: 'a' },
+      { id: 4, left: '22%', size: 10, delay: '-14.2s', duration: '21.0s', sway: -24, kind: 'sage', rotateStart: 22, opacity: 0.50, variant: 'b' },
+      { id: 5, left: '28%', size: 12, delay: '-8.1s', duration: '17.6s', sway: 24, kind: 'emerald', rotateStart: -24, opacity: 0.62, variant: 'a' },
+      { id: 6, left: '34%', size: 10, delay: '-1.2s', duration: '20.2s', sway: -26, kind: 'mint', rotateStart: 14, opacity: 0.56, variant: 'b' },
+      { id: 7, left: '40%', size: 13, delay: '-12.6s', duration: '16.2s', sway: 30, kind: 'forest', rotateStart: -18, opacity: 0.58, variant: 'a' },
+      { id: 8, left: '46%', size: 9, delay: '-6.4s', duration: '18.8s', sway: -20, kind: 'sage', rotateStart: 20, opacity: 0.50, variant: 'b' },
+      { id: 9, left: '52%', size: 11, delay: '-15.5s', duration: '17.0s', sway: 26, kind: 'emerald', rotateStart: -20, opacity: 0.62, variant: 'a' },
+      { id: 10, left: '58%', size: 10, delay: '-3.9s', duration: '21.6s', sway: -24, kind: 'mint', rotateStart: 16, opacity: 0.54, variant: 'b' },
+      { id: 11, left: '64%', size: 12, delay: '-9.7s', duration: '16.8s', sway: 28, kind: 'forest', rotateStart: -16, opacity: 0.60, variant: 'a' },
+      { id: 12, left: '70%', size: 9, delay: '-17.1s', duration: '19.8s', sway: -22, kind: 'sage', rotateStart: 24, opacity: 0.52, variant: 'b' },
+      { id: 13, left: '76%', size: 12, delay: '-4.8s', duration: '15.6s', sway: 26, kind: 'emerald', rotateStart: -22, opacity: 0.62, variant: 'a' },
+      { id: 14, left: '82%', size: 10, delay: '-13.3s', duration: '20.5s', sway: -24, kind: 'mint', rotateStart: 18, opacity: 0.56, variant: 'b' },
+      { id: 15, left: '88%', size: 11, delay: '-7.5s', duration: '18.2s', sway: 24, kind: 'forest', rotateStart: -15, opacity: 0.58, variant: 'a' },
+      { id: 16, left: '94%', size: 10, delay: '-10.9s', duration: '19.0s', sway: -22, kind: 'sage', rotateStart: 20, opacity: 0.52, variant: 'b' }
     ];
 
     const renderLeafGlyph = (kind: 'emerald' | 'mint' | 'forest' | 'sage') => {
@@ -142,24 +142,24 @@ export const AmbientSmokeBackground: React.FC<AmbientSmokeBackgroundProps> = ({
         >
           <defs>
             <linearGradient id="nt-leaf-grad-green" x1="15%" y1="85%" x2="85%" y2="15%">
-              <stop offset="0%" stopColor="#86EFAC" stopOpacity="0.64" />
-              <stop offset="52%" stopColor="#22C55E" stopOpacity="0.78" />
-              <stop offset="100%" stopColor="#16A34A" stopOpacity="0.88" />
+              <stop offset="0%" stopColor="#A7F3D0" stopOpacity="0.64" />
+              <stop offset="52%" stopColor="#4ADE80" stopOpacity="0.78" />
+              <stop offset="100%" stopColor="#22C55E" stopOpacity="0.88" />
             </linearGradient>
             <linearGradient id="nt-leaf-grad-mint" x1="15%" y1="85%" x2="85%" y2="15%">
-              <stop offset="0%" stopColor="#A7F3D0" stopOpacity="0.64" />
-              <stop offset="55%" stopColor="#34D399" stopOpacity="0.76" />
-              <stop offset="100%" stopColor="#10B981" stopOpacity="0.86" />
+              <stop offset="0%" stopColor="#D1FAE5" stopOpacity="0.64" />
+              <stop offset="55%" stopColor="#6EE7B7" stopOpacity="0.76" />
+              <stop offset="100%" stopColor="#34D399" stopOpacity="0.86" />
             </linearGradient>
             <linearGradient id="nt-leaf-grad-forest" x1="15%" y1="85%" x2="85%" y2="15%">
-              <stop offset="0%" stopColor="#6EE7B7" stopOpacity="0.66" />
-              <stop offset="52%" stopColor="#10B981" stopOpacity="0.80" />
-              <stop offset="100%" stopColor="#059669" stopOpacity="0.88" />
+              <stop offset="0%" stopColor="#86EFAC" stopOpacity="0.66" />
+              <stop offset="52%" stopColor="#34D399" stopOpacity="0.80" />
+              <stop offset="100%" stopColor="#10B981" stopOpacity="0.88" />
             </linearGradient>
             <linearGradient id="nt-leaf-grad-sage" x1="50%" y1="0%" x2="50%" y2="100%">
               <stop offset="0%" stopColor="#BBF7D0" stopOpacity="0.64" />
               <stop offset="55%" stopColor="#4ADE80" stopOpacity="0.76" />
-              <stop offset="100%" stopColor="#15803D" stopOpacity="0.86" />
+              <stop offset="100%" stopColor="#16A34A" stopOpacity="0.86" />
             </linearGradient>
           </defs>
         </svg>
@@ -173,14 +173,14 @@ export const AmbientSmokeBackground: React.FC<AmbientSmokeBackgroundProps> = ({
           style={{
             contain: 'strict',
             background:
-              'linear-gradient(168deg, #CBEFD9 0%, #DFF8EA 38%, #D3F4E1 72%, #C2EBD2 100%)'
+              'linear-gradient(168deg, #E8F8EE 0%, #F4FBF7 38%, #F8FDFB 64%, #E6F7ED 100%)'
           }}
         >
           <div
             className="absolute inset-0"
             style={{
               background:
-                'radial-gradient(66% 50% at 12% 8%, rgba(22, 163, 74, 0.22) 0%, transparent 66%), radial-gradient(58% 46% at 88% 16%, rgba(52, 211, 153, 0.20) 0%, transparent 66%), radial-gradient(70% 48% at 50% 94%, rgba(5, 150, 105, 0.16) 0%, transparent 68%), radial-gradient(56% 42% at 50% 42%, rgba(255, 255, 255, 0.42) 0%, transparent 72%)'
+                'radial-gradient(62% 48% at 10% 8%, rgba(74, 222, 128, 0.16) 0%, transparent 64%), radial-gradient(56% 46% at 90% 14%, rgba(110, 231, 183, 0.15) 0%, transparent 64%), radial-gradient(64% 48% at 86% 90%, rgba(52, 211, 153, 0.14) 0%, transparent 66%), radial-gradient(58% 46% at 48% 45%, rgba(255, 255, 255, 0.65) 0%, transparent 72%)'
             }}
           />
           {FALLING_LEAVES.map((leaf) => (

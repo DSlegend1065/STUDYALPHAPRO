@@ -559,7 +559,7 @@ const MainAppContent: React.FC = () => {
           isPwViewportActive
             ? 'pw-storm-active bg-[#030712] text-slate-100 selection:bg-sky-500/30 selection:text-sky-100'
             : isNextToppersViewportActive
-            ? 'bg-[#D2F4E0] text-[#0F172A] selection:bg-emerald-500/20 selection:text-emerald-950'
+            ? 'bg-[#F4FBF7] text-[#0F172A] selection:bg-emerald-500/20 selection:text-emerald-950'
             : 'bg-[#EAF3FD] text-[#0F172A] selection:bg-sky-500/20 selection:text-blue-950'
         }`}
       >
