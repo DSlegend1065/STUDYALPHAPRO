@@ -18,10 +18,8 @@ import { AppLoadingScreen } from './components/AppLoadingScreen';
 import { ModeSwitchWelcomeOverlay } from './components/WelcomeBootOnboarding';
 import { AdminPinModal } from './components/AdminPinModal';
 import {
-  hasDeviceCompletedWelcomeAnimations,
   markDeviceWelcomeAnimationsSeen
 } from './services/authAndDeviceService';
-import { checkDeviceSeenWelcomeInCloud } from './services/liveDeviceService';
 
 const AdminPortalPage = lazy(() =>
   import('./pages/AdminPortalPage').then((m) => ({ default: m.AdminPortalPage }))
@@ -52,6 +50,21 @@ import { PowerOff, ShieldCheck } from 'lucide-react';
 import { AppToastStack } from './components/AppToastStack';
 const NAV_TREE_STORAGE_KEY = 'sapro_nav_tree_state_v1';
 const NAV_SCROLL_STORAGE_KEY = 'sapro_nav_scroll_positions_v1';
+const INTRO_PLAYED_SESSION_KEY = 'sapro_intro_played_this_session_v1';
+
+function hasPlayedIntroThisSession(): boolean {
+  try {
+    return sessionStorage.getItem(INTRO_PLAYED_SESSION_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+function markIntroPlayedThisSession(): void {
+  try {
+    sessionStorage.setItem(INTRO_PLAYED_SESSION_KEY, '1');
+  } catch {}
+}
 
 interface CachedNavTreeState {
   activeNavTab?: MainNavTab;
@@ -137,7 +150,7 @@ const MainAppContent: React.FC = () => {
 
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [bootStage, setBootStage] = useState<'loading' | 'welcome' | 'done'>(() =>
-    hasDeviceCompletedWelcomeAnimations() ? 'done' : 'loading'
+    hasPlayedIntroThisSession() ? 'done' : 'loading'
   );
   const [activeNavTab, setActiveNavTab] = useState<MainNavTab>(() => {
     const cached = readCachedNavTree();
@@ -185,17 +198,7 @@ const MainAppContent: React.FC = () => {
     const stopBgOptimizer = initSilentBackgroundOptimizer(uiMode);
     const stopGlassTracker = initLiquidGlassRefractionTracker();
 
-    let active = true;
-    if (!hasDeviceCompletedWelcomeAnimations()) {
-      void checkDeviceSeenWelcomeInCloud().then((seenBefore) => {
-        if (!active || !seenBefore) return;
-        markDeviceWelcomeAnimationsSeen();
-        setBootStage('done');
-      });
-    }
-
     return () => {
-      active = false;
       stopBgOptimizer();
       stopGlassTracker();
     };
@@ -417,6 +420,7 @@ const MainAppContent: React.FC = () => {
             setIsAdminPinModalOpen(false);
             setIsLoading(false);
             if (lightsOutPinSource === 'dial') {
+              markIntroPlayedThisSession();
               markDeviceWelcomeAnimationsSeen();
               setBootStage('done');
               setHomeEnterPulse((n) => n + 1);
@@ -453,20 +457,46 @@ const MainAppContent: React.FC = () => {
     'sanskrit'
   ]);
   const selSubLower = (selectedSubjectId || '').toLowerCase();
-  const isNextToppersViewportActive =
-    !(isAdminPortalOpen && isAdmin) &&
-    activeNavTab === 'explore' &&
-    (homeView === 'next_toppers' ||
-      homeView === 'aarambh' ||
-      homeView === 'abhay_26' ||
-      (homeView === 'root' &&
-        Boolean(
-          selectedSubjectId &&
-            (ntSubjectSet.has(selSubLower) ||
-              selSubLower.startsWith('abhay_') ||
-              selSubLower.startsWith('aarambh_') ||
-              selSubLower.startsWith('next_toppers'))
-        )));
+  const isNextToppersViewportActive = (() => {
+    if (isAdminPortalOpen && isAdmin) return false;
+    if (activeNavTab !== 'explore') return false;
+    const homeLower = (homeView || '').trim().toLowerCase();
+    const isNtRootId = (id: string) =>
+      id === 'next_toppers' || id === 'aarambh' || id === 'abhay_26';
+
+    const isNtAncestor = (startId: string): boolean => {
+      const visited = new Set<string>();
+      let cursor = startId.trim().toLowerCase();
+      while (cursor && !visited.has(cursor)) {
+        visited.add(cursor);
+        if (isNtRootId(cursor)) return true;
+        const cf = customFolders.find((f) => f.id.toLowerCase() === cursor);
+        if (!cf) break;
+        const pLower = (cf.parentId || '').trim().toLowerCase();
+        if (isNtRootId(pLower)) return true;
+        cursor = pLower;
+      }
+      return false;
+    };
+
+    if (isNtRootId(homeLower) || (homeLower && homeLower !== 'root' && isNtAncestor(homeLower))) {
+      return true;
+    }
+
+    if (
+      homeLower === 'root' &&
+      selSubLower &&
+      (ntSubjectSet.has(selSubLower) ||
+        selSubLower.startsWith('abhay_') ||
+        selSubLower.startsWith('aarambh_') ||
+        selSubLower.startsWith('next_toppers') ||
+        isNtAncestor(selSubLower))
+    ) {
+      return true;
+    }
+
+    return false;
+  })();
 
   const isPwViewportActive = (() => {
     if (isAdminPortalOpen && isAdmin) return false;
@@ -529,7 +559,7 @@ const MainAppContent: React.FC = () => {
           isPwViewportActive
             ? 'pw-storm-active bg-[#030712] text-slate-100 selection:bg-sky-500/30 selection:text-sky-100'
             : isNextToppersViewportActive
-            ? 'bg-[#F5F8F7] text-[#0F172A] selection:bg-emerald-500/15 selection:text-emerald-950'
+            ? 'bg-[#D2F4E0] text-[#0F172A] selection:bg-emerald-500/20 selection:text-emerald-950'
             : 'bg-[#EAF3FD] text-[#0F172A] selection:bg-sky-500/20 selection:text-blue-950'
         }`}
       >
@@ -599,8 +629,8 @@ const MainAppContent: React.FC = () => {
           }}
           className={
             isPortalSubViewActive
-              ? 'relative z-10 flex-1 w-full min-h-[65dvh] max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 pt-0 sm:pt-4 min-w-0'
-              : 'relative z-10 flex-1 w-full min-h-[65dvh] max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 pt-2 sm:pt-3 min-w-0'
+              ? 'relative z-10 flex-1 w-full min-h-[65dvh] max-w-7xl mx-auto px-0 sm:px-6 lg:px-8 pt-0 sm:pt-4 min-w-0'
+              : 'relative z-10 flex-1 w-full min-h-[65dvh] max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 pt-2.5 sm:pt-3 min-w-0'
           }
         >
           <div
@@ -707,6 +737,7 @@ const MainAppContent: React.FC = () => {
         <ModeSwitchWelcomeOverlay
           mode={bootStage === 'welcome' ? 'varom' : null}
           onDismiss={() => {
+            markIntroPlayedThisSession();
             markDeviceWelcomeAnimationsSeen();
             setBootStage('done');
           }}

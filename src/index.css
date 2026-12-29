@@ -1934,38 +1934,36 @@ html[data-ui-mode="sudharshan"] .solid-liquid-glass-dock,
 }
 
 /* =====================================================================
-   NEXT TOPPERS — LIGHT TRANSLUCENT GLASS COURSE PORTAL (Light & Dark)
-   Airy frosted-white translucent surfaces + GPU falling leaves behind cards.
+   NEXT TOPPERS — FROSTED TRANSLUCENT WHITE & GREENERY PORTAL
+   Airy frosted-white cards let the sunlit greenery & leaves show behind.
    ===================================================================== */
 .nt-web-bar {
-  background: rgba(255, 255, 255, 0.72);
-  -webkit-backdrop-filter: blur(18px) saturate(160%);
-  backdrop-filter: blur(18px) saturate(160%);
-  border: 1px solid rgba(255, 255, 255, 0.85);
+  background: rgba(255, 255, 255, 0.88);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  border: 1px solid rgba(134, 239, 172, 0.65);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.92),
-    0 4px 20px -8px rgba(15, 23, 42, 0.08);
+    0 6px 20px -8px rgba(22, 163, 74, 0.16);
 }
 
 .nt-web-panel {
-  background: rgba(255, 255, 255, 0.60);
-  -webkit-backdrop-filter: blur(14px) saturate(145%);
-  backdrop-filter: blur(14px) saturate(145%);
-  border: 1px solid rgba(226, 232, 240, 0.78);
+  background: rgba(255, 255, 255, 0.88);
+  border: 1px solid rgba(134, 239, 172, 0.62);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.90),
-    0 8px 26px -12px rgba(15, 23, 42, 0.06);
+    inset 0 1px 0 rgba(255, 255, 255, 0.88),
+    0 10px 28px -12px rgba(22, 163, 74, 0.16),
+    0 2px 6px -2px rgba(15, 23, 42, 0.04);
 }
 
 .nt-web-card {
   position: relative;
-  background: rgba(255, 255, 255, 0.66);
-  -webkit-backdrop-filter: blur(12px) saturate(140%);
-  backdrop-filter: blur(12px) saturate(140%);
-  border: 1px solid rgba(226, 232, 240, 0.82);
+  background: rgba(255, 255, 255, 0.90);
+  border: 1px solid rgba(134, 239, 172, 0.65);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.92),
-    0 6px 20px -10px rgba(15, 23, 42, 0.06);
+    0 8px 22px -10px rgba(22, 163, 74, 0.15),
+    0 1px 3px rgba(15, 23, 42, 0.04);
   transition:
     transform 75ms cubic-bezier(0.2, 0.9, 0.25, 1),
     background-color 120ms ease-out,
@@ -1974,11 +1972,11 @@ html[data-ui-mode="sudharshan"] .solid-liquid-glass-dock,
 
 @media (any-hover: hover) {
   .nt-web-card:hover {
-    background: rgba(255, 255, 255, 0.84);
-    border-color: rgba(16, 185, 129, 0.36);
+    background: rgba(255, 255, 255, 0.97);
+    border-color: #4ade80;
     box-shadow:
-      inset 0 1px 0 rgba(255, 255, 255, 0.95),
-      0 14px 30px -12px rgba(15, 23, 42, 0.10);
+      0 14px 30px -12px rgba(22, 163, 74, 0.24),
+      0 2px 8px -2px rgba(15, 23, 42, 0.06);
   }
 }
 
@@ -1987,16 +1985,68 @@ html[data-ui-mode="sudharshan"] .solid-liquid-glass-dock,
 }
 
 .nt-web-input {
-  background: rgba(255, 255, 255, 0.72);
-  border: 1px solid rgba(203, 213, 225, 0.82);
+  background: rgba(255, 255, 255, 0.92);
+  border: 1px solid rgba(134, 239, 172, 0.72);
   color: #0f172a;
-  box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.03);
+  box-shadow: inset 0 1px 2px rgba(22, 163, 74, 0.05);
 }
 
 .nt-web-input:focus {
-  background: rgba(255, 255, 255, 0.94);
-  border-color: rgba(16, 185, 129, 0.65);
-  box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.14);
+  background: #ffffff;
+  border-color: #16a34a;
+  box-shadow: 0 0 0 3px rgba(22, 163, 74, 0.18);
+}
+
+/* Glowing emerald primary CTA / active tab / back pill matching reference video */
+.nt-glow-btn {
+  background: linear-gradient(135deg, #22c55e 0%, #16a34a 52%, #059669 100%);
+  color: #ffffff;
+  box-shadow:
+    0 8px 22px -6px rgba(22, 163, 74, 0.56),
+    0 2px 6px -2px rgba(5, 150, 105, 0.35),
+    inset 0 1px 0 rgba(255, 255, 255, 0.28);
+  transition:
+    filter 120ms ease-out,
+    box-shadow 140ms ease-out,
+    transform 80ms cubic-bezier(0.2, 0.9, 0.25, 1);
+}
+
+@media (any-hover: hover) {
+  .nt-glow-btn:hover {
+    filter: brightness(1.06);
+    box-shadow:
+      0 10px 26px -5px rgba(22, 163, 74, 0.68),
+      0 4px 10px -2px rgba(5, 150, 105, 0.4),
+      inset 0 1px 0 rgba(255, 255, 255, 0.36);
+  }
+}
+
+.nt-glow-btn:active {
+  transform: scale3d(0.96, 0.96, 1);
+}
+
+.nt-glow-btn-soft {
+  background: #f0faf4;
+  border: 1px solid #bbf7d0;
+  color: #15803d;
+  box-shadow: 0 2px 8px -4px rgba(22, 163, 74, 0.22);
+  transition:
+    background-color 120ms ease-out,
+    border-color 120ms ease-out,
+    box-shadow 120ms ease-out,
+    transform 80ms cubic-bezier(0.2, 0.9, 0.25, 1);
+}
+
+@media (any-hover: hover) {
+  .nt-glow-btn-soft:hover {
+    background: #dcfce7;
+    border-color: #86efac;
+    box-shadow: 0 4px 12px -4px rgba(22, 163, 74, 0.3);
+  }
+}
+
+.nt-glow-btn-soft:active {
+  transform: scale3d(0.96, 0.96, 1);
 }
 
 /* Clean Blue Course Portal (Next Toppers geometry for Study with Alpha, PW & other batches) */
@@ -2054,24 +2104,33 @@ html[data-ui-mode="sudharshan"] .solid-liquid-glass-dock,
 }
 
 .nt-skeleton {
-  background: linear-gradient(90deg, #eef2f5 25%, #f8fafc 50%, #eef2f5 75%);
+  background: linear-gradient(90deg, #e6f5ec 25%, #f3fbf6 50%, #e6f5ec 75%);
   background-size: 200% 100%;
   animation: nt-skeleton-shimmer 1.25s ease-in-out infinite;
 }
 
-/* Brisk, Translucent Falling Green Leaves (Strictly behind cards) */
+/* Slow, Silky-Smooth Falling Green Leaves (Pure GPU transform, zero paint) */
 .nt-falling-leaf {
   position: absolute;
-  top: -28px;
+  top: -20px;
   pointer-events: none;
+  backface-visibility: hidden;
   will-change: transform;
-  animation-name: nt-leaf-fall;
+  animation-name: nt-leaf-fall-a;
   animation-timing-function: linear;
   animation-iteration-count: infinite;
 }
 
+.nt-falling-leaf--a {
+  animation-name: nt-leaf-fall-a;
+}
+
+.nt-falling-leaf--b {
+  animation-name: nt-leaf-fall-b;
+}
+
 .nt-falling-leaf--leaf {
-  filter: drop-shadow(0 0 3px rgba(16, 185, 129, 0.28));
+  transform-origin: center center;
 }
 
 @keyframes saproDialSpinCw {
@@ -2109,21 +2168,39 @@ html[data-ui-mode="sudharshan"] .solid-liquid-glass-dock,
   }
 }
 
-@keyframes nt-leaf-fall {
+@keyframes nt-leaf-fall-a {
   0% {
-    transform: translate3d(0, -5vh, 0) rotate(var(--nt-rot, 0deg)) scaleX(0.94);
+    transform: translate3d(0, -5vh, 0) rotate(var(--nt-rot, -18deg)) scaleX(0.96);
   }
   25% {
-    transform: translate3d(var(--nt-sway, 24px), 26vh, 0) rotate(calc(var(--nt-rot, 0deg) + 85deg)) scaleX(1.02);
+    transform: translate3d(var(--nt-sway, 24px), 23vh, 0) rotate(calc(var(--nt-rot, -18deg) + 22deg)) scaleX(0.86);
   }
   50% {
-    transform: translate3d(calc(var(--nt-sway, 24px) * -0.45), 55vh, 0) rotate(calc(var(--nt-rot, 0deg) + 175deg)) scaleX(0.88);
+    transform: translate3d(calc(var(--nt-sway, 24px) * -0.45), 51vh, 0) rotate(calc(var(--nt-rot, -18deg) - 18deg)) scaleX(1.02);
   }
   75% {
-    transform: translate3d(calc(var(--nt-sway, 24px) * 0.6), 82vh, 0) rotate(calc(var(--nt-rot, 0deg) + 265deg)) scaleX(1.02);
+    transform: translate3d(calc(var(--nt-sway, 24px) * 0.6), 79vh, 0) rotate(calc(var(--nt-rot, -18deg) + 20deg)) scaleX(0.88);
   }
   100% {
-    transform: translate3d(0, 112vh, 0) rotate(calc(var(--nt-rot, 0deg) + 360deg)) scaleX(0.94);
+    transform: translate3d(0, 107vh, 0) rotate(calc(var(--nt-rot, -18deg) - 8deg)) scaleX(0.96);
+  }
+}
+
+@keyframes nt-leaf-fall-b {
+  0% {
+    transform: translate3d(0, -5vh, 0) rotate(var(--nt-rot, 18deg)) scaleX(1.0);
+  }
+  25% {
+    transform: translate3d(calc(var(--nt-sway, 24px) * 0.7), 23vh, 0) rotate(calc(var(--nt-rot, 18deg) - 24deg)) scaleX(0.85);
+  }
+  50% {
+    transform: translate3d(calc(var(--nt-sway, 24px) * -0.55), 51vh, 0) rotate(calc(var(--nt-rot, 18deg) + 18deg)) scaleX(1.03);
+  }
+  75% {
+    transform: translate3d(calc(var(--nt-sway, 24px) * 0.45), 79vh, 0) rotate(calc(var(--nt-rot, 18deg) - 20deg)) scaleX(0.88);
+  }
+  100% {
+    transform: translate3d(0, 107vh, 0) rotate(calc(var(--nt-rot, 18deg) + 10deg)) scaleX(1.0);
   }
 }
 
@@ -2976,8 +3053,9 @@ html[data-3d-effects="on"] .ui-choice-3d-card {
 
   .sapro-hover-scope > .nt-web-card:hover {
     box-shadow:
-      0 0 0 1px rgba(16, 185, 129, 0.24),
-      0 14px 28px -12px rgba(15, 23, 42, 0.14) !important;
+      0 0 0 1.5px rgba(34, 197, 94, 0.34),
+      0 0 18px 2px rgba(22, 163, 74, 0.16),
+      0 14px 28px -12px rgba(22, 163, 74, 0.2) !important;
   }
 
   .sapro-hover-scope > *:active {

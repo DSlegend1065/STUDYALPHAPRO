@@ -550,12 +550,35 @@ export const SubjectMaterialsPage: React.FC<SubjectMaterialsPageProps> = ({
     return null;
   }
 
-  const isNextToppersTheme =
-    activeBatchId === 'aarambh' ||
-    activeBatchId === 'abhay_26' ||
-    (!activeBatchId &&
-      (AARAMBH_BATCH_SUBJECT_IDS.has(safeSubjectId.toLowerCase()) ||
-        safeSubjectId.toLowerCase().startsWith('abhay_')));
+  const isNextToppersTheme = useMemo(() => {
+    const batchLower = (activeBatchId || '').trim().toLowerCase();
+    const subLower = safeSubjectId.toLowerCase();
+    const isNtId = (id: string) =>
+      id === 'next_toppers' || id === 'aarambh' || id === 'abhay_26';
+
+    if (isNtId(batchLower)) return true;
+    if (
+      AARAMBH_BATCH_SUBJECT_IDS.has(subLower) ||
+      subLower.startsWith('abhay_') ||
+      subLower.startsWith('aarambh_') ||
+      subLower.startsWith('next_toppers')
+    ) {
+      return true;
+    }
+
+    const visited = new Set<string>();
+    let cursor = batchLower || subLower;
+    while (cursor && !visited.has(cursor)) {
+      visited.add(cursor);
+      if (isNtId(cursor)) return true;
+      const cf = customFolders.find((f) => f.id.toLowerCase() === cursor);
+      if (!cf) break;
+      const pLower = (cf.parentId || '').trim().toLowerCase();
+      if (isNtId(pLower)) return true;
+      cursor = pLower;
+    }
+    return false;
+  }, [activeBatchId, safeSubjectId, customFolders]);
 
   const isBlueTheme = !isNextToppersTheme;
 
@@ -647,7 +670,7 @@ export const SubjectMaterialsPage: React.FC<SubjectMaterialsPageProps> = ({
       <div className="relative z-10 space-y-4 sm:space-y-5 pb-10">
         {/* Minimal Sticky Top Header */}
         <div
-          className={`sticky top-0 sm:top-3 z-40 ${barSurfaceClass} -mx-3 sm:mx-0 rounded-none sm:rounded-2xl border-x-0 border-t-0 sm:border px-4 sm:px-5 pt-[max(0.65rem,env(safe-area-inset-top))] sm:pt-2.5 pb-2.5 flex flex-nowrap items-center justify-between gap-2 sm:gap-3`}
+          className={`sticky top-0 sm:top-3 z-40 ${barSurfaceClass} w-full rounded-none sm:rounded-2xl border-x-0 border-t-0 sm:border px-3.5 sm:px-5 pt-[max(0.6rem,env(safe-area-inset-top))] sm:pt-2.5 pb-2.5 flex flex-nowrap items-center justify-between gap-2 sm:gap-3`}
         >
           <button
             type="button"
@@ -708,10 +731,10 @@ export const SubjectMaterialsPage: React.FC<SubjectMaterialsPageProps> = ({
                   triggerHaptic('light', hapticsEnabled);
                   setIsUploadModalOpen(true);
                 }}
-                className={`no-liquid inline-flex items-center justify-center gap-1 sm:gap-1.5 rounded-full h-9 px-3 sm:px-4 text-[12px] sm:text-[13px] font-bold text-white cursor-pointer transition-all whitespace-nowrap ${
+                className={`no-liquid inline-flex items-center justify-center gap-1 sm:gap-1.5 rounded-full h-9 px-3 sm:px-4 text-[12px] sm:text-[13px] font-bold text-white cursor-pointer whitespace-nowrap ${
                   isBlueTheme
-                    ? 'bg-gradient-to-r from-[#3B82F6] to-[#2563EB] hover:from-[#2563EB] hover:to-[#1D4ED8] shadow-[0_4px_12px_-4px_rgba(37,99,235,0.55)]'
-                    : 'bg-gradient-to-r from-[#10B981] to-[#059669] hover:from-[#059669] hover:to-[#047857] shadow-[0_4px_12px_-4px_rgba(5,150,105,0.55)]'
+                    ? 'bg-gradient-to-r from-[#3B82F6] to-[#2563EB] hover:from-[#2563EB] hover:to-[#1D4ED8] shadow-[0_4px_12px_-4px_rgba(37,99,235,0.55)] transition-all'
+                    : 'nt-glow-btn'
                 }`}
               >
                 <UploadCloud className="w-3.5 h-3.5 shrink-0" />
@@ -723,12 +746,12 @@ export const SubjectMaterialsPage: React.FC<SubjectMaterialsPageProps> = ({
             <button
               type="button"
               onClick={onResetToBatches || onBack}
-              className={`no-liquid inline-flex items-center gap-1.5 rounded-full h-9 px-3.5 sm:px-4 text-[13px] font-semibold sm:font-bold cursor-pointer transition-colors whitespace-nowrap shrink-0 ${
+              className={`no-liquid inline-flex items-center gap-1.5 rounded-full h-9 px-3.5 sm:px-4 text-[13px] font-bold cursor-pointer whitespace-nowrap shrink-0 ${
                 isPwBatchSubject
-                  ? 'bg-[#0B152B] hover:bg-[#112244] border border-sky-400/35 hover:border-sky-400 text-sky-200 shadow-[0_4px_16px_-4px_rgba(56,189,248,0.35)]'
+                  ? 'bg-[#0B152B] hover:bg-[#112244] border border-sky-400/35 hover:border-sky-400 text-sky-200 shadow-[0_4px_16px_-4px_rgba(56,189,248,0.35)] transition-colors'
                   : isBlueTheme
-                  ? 'bg-white hover:bg-[#EFF6FF] border border-[#BFDBFE] hover:border-[#2563EB] text-[#2563EB] sm:text-[#0F172A] shadow-[0_2px_8px_-3px_rgba(37,99,235,0.22)] sm:shadow-sm'
-                  : 'bg-white/80 hover:bg-white dark:bg-slate-800 dark:hover:bg-emerald-500/20 border border-slate-200/85 hover:border-emerald-300 dark:border-white/15 text-slate-700 hover:text-emerald-700 dark:text-white shadow-xs'
+                  ? 'bg-white hover:bg-[#EFF6FF] border border-[#BFDBFE] hover:border-[#2563EB] text-[#2563EB] sm:text-[#0F172A] shadow-[0_2px_8px_-3px_rgba(37,99,235,0.22)] sm:shadow-sm transition-colors'
+                  : 'nt-glow-btn-soft'
               }`}
             >
               <ArrowLeft
@@ -737,7 +760,7 @@ export const SubjectMaterialsPage: React.FC<SubjectMaterialsPageProps> = ({
                     ? 'text-sky-300'
                     : isBlueTheme
                     ? 'text-[#2563EB]'
-                    : 'text-[#059669] dark:text-emerald-400'
+                    : 'text-[#15803D]'
                 }`}
               />
               <span>All Batches</span>
@@ -745,15 +768,16 @@ export const SubjectMaterialsPage: React.FC<SubjectMaterialsPageProps> = ({
           </div>
         </div>
 
+        <div className="px-3 sm:px-0 space-y-4 sm:space-y-5">
         {/* Crisp Boxed Back Pill & Content Breadcrumb Toolbar */}
         <div className={`${panelSurfaceClass} rounded-2xl px-3.5 py-2.5 sm:px-4 sm:py-3 flex items-center gap-3 flex-wrap`}>
           <button
             type="button"
             onClick={handleBackNavigation}
-            className={`no-liquid inline-flex items-center justify-center gap-1.5 rounded-full text-white h-9 px-4.5 text-xs sm:text-sm font-bold active:scale-[0.98] transition-all cursor-pointer shrink-0 whitespace-nowrap ${
+            className={`no-liquid inline-flex items-center justify-center gap-1.5 rounded-full text-white h-9 px-4.5 text-xs sm:text-sm font-bold cursor-pointer shrink-0 whitespace-nowrap ${
               isBlueTheme
-                ? 'bg-gradient-to-r from-[#3B82F6] to-[#2563EB] hover:from-[#2563EB] hover:to-[#1D4ED8] shadow-[0_4px_14px_-4px_rgba(37,99,235,0.6)]'
-                : 'bg-gradient-to-r from-[#10B981] to-[#059669] hover:from-[#059669] hover:to-[#047857] shadow-[0_4px_14px_-4px_rgba(5,150,105,0.6)]'
+                ? 'bg-gradient-to-r from-[#3B82F6] to-[#2563EB] hover:from-[#2563EB] hover:to-[#1D4ED8] shadow-[0_4px_14px_-4px_rgba(37,99,235,0.6)] active:scale-[0.98] transition-all'
+                : 'nt-glow-btn'
             }`}
           >
             <ArrowLeft className="w-4 h-4 stroke-[2.5]" />
@@ -923,7 +947,7 @@ export const SubjectMaterialsPage: React.FC<SubjectMaterialsPageProps> = ({
                         ? 'bg-[#0B152B] border-sky-400/30 text-sky-300 group-hover:bg-[#102347] group-hover:border-sky-400/70 shadow-[0_1px_6px_rgba(2,6,23,0.45)]'
                         : isBlueTheme
                         ? 'bg-white border-[#CFE3FD] text-[#2563EB] group-hover:bg-[#EFF6FF] group-hover:border-[#93C5FD] shadow-[0_1px_4px_rgba(37,99,235,0.10)]'
-                        : 'bg-white/80 dark:bg-[#131F30] border-slate-200/80 dark:border-slate-700 text-slate-600 group-hover:text-[#059669] dark:text-emerald-300 group-hover:bg-white dark:group-hover:bg-[#064E3B] group-hover:border-emerald-200 dark:group-hover:border-[#34D399]/60 shadow-2xs'
+                        : 'bg-white dark:bg-[#131F30] border-[#DCEEE4] dark:border-slate-700 text-[#0F172A] group-hover:text-[#16A34A] dark:text-emerald-300 group-hover:bg-[#F0FAF4] dark:group-hover:bg-[#064E3B] group-hover:border-[#86EFAC] dark:group-hover:border-[#34D399]/60'
                     }`}
                   >
                     <ChevronRight className="w-4 h-4 stroke-[2.2]" />
@@ -963,7 +987,7 @@ export const SubjectMaterialsPage: React.FC<SubjectMaterialsPageProps> = ({
                         ? 'bg-[#0B152B] border border-sky-400/20'
                         : isBlueTheme
                         ? 'bg-[#EFF6FF]'
-                        : 'bg-slate-100/85 dark:bg-emerald-500/15'
+                        : 'bg-[#F0FAF4] border border-[#E2F2E8] dark:bg-emerald-500/15'
                     }`}
                   >
                     <svg viewBox="0 0 36 32" className="w-7 h-6 sm:w-9 sm:h-8 block" aria-hidden="true">
@@ -1003,7 +1027,7 @@ export const SubjectMaterialsPage: React.FC<SubjectMaterialsPageProps> = ({
                         ? 'bg-[#0B152B] border-sky-400/30 text-sky-300 group-hover:bg-[#102347] group-hover:border-sky-400/70 group-hover:translate-x-0.5 shadow-[0_1px_6px_rgba(2,6,23,0.45)]'
                         : isBlueTheme
                         ? 'bg-white border-[#CFE3FD] text-[#2563EB] group-hover:bg-[#EFF6FF] group-hover:border-[#93C5FD] group-hover:translate-x-0.5 shadow-[0_1px_4px_rgba(37,99,235,0.10)]'
-                        : 'bg-white/80 dark:bg-[#131F30] border-slate-200/80 dark:border-slate-700 text-slate-600 group-hover:text-[#059669] dark:text-emerald-300 group-hover:bg-white dark:group-hover:bg-[#064E3B] group-hover:border-emerald-200 dark:group-hover:border-[#34D399]/60 group-hover:translate-x-0.5 shadow-2xs'
+                        : 'bg-white dark:bg-[#131F30] border-[#DCEEE4] dark:border-slate-700 text-[#0F172A] group-hover:text-[#16A34A] dark:text-emerald-300 group-hover:bg-[#F0FAF4] dark:group-hover:bg-[#064E3B] group-hover:border-[#86EFAC] dark:group-hover:border-[#34D399]/60 group-hover:translate-x-0.5'
                     }`}
                   >
                     {isLockedOnlineMcq ? (
@@ -1298,10 +1322,10 @@ export const SubjectMaterialsPage: React.FC<SubjectMaterialsPageProps> = ({
                             e.stopPropagation();
                             handleOpenMaterial(mat);
                           }}
-                          className={`no-liquid inline-flex items-center justify-center h-9 px-4 rounded-full text-xs font-bold text-white cursor-pointer transition-colors duration-75 whitespace-nowrap ${
+                          className={`no-liquid inline-flex items-center justify-center h-9 px-4 rounded-full text-xs font-bold text-white cursor-pointer whitespace-nowrap ${
                             isBlueTheme
-                              ? 'bg-gradient-to-r from-[#3B82F6] to-[#2563EB] hover:from-[#2563EB] hover:to-[#1D4ED8] shadow-[0_4px_12px_-4px_rgba(37,99,235,0.5)]'
-                              : 'bg-gradient-to-r from-[#10B981] to-[#059669] hover:from-[#059669] hover:to-[#047857] shadow-[0_4px_12px_-4px_rgba(5,150,105,0.5)]'
+                              ? 'bg-gradient-to-r from-[#3B82F6] to-[#2563EB] hover:from-[#2563EB] hover:to-[#1D4ED8] shadow-[0_4px_12px_-4px_rgba(37,99,235,0.5)] transition-colors duration-75'
+                              : 'nt-glow-btn'
                           }`}
                         >
                           {isWebLinkDoc ? 'Open Quiz' : isPdfDoc ? 'View PDF' : 'Open'}
@@ -1385,6 +1409,7 @@ export const SubjectMaterialsPage: React.FC<SubjectMaterialsPageProps> = ({
             )}
           </motion.div>
         )}
+        </div>
       </div>
 
       {isAdmin && (

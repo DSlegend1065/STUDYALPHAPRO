@@ -125,7 +125,7 @@ export const TelegramModal: React.FC<TelegramModalProps> = ({ isOpen, onClose })
                   e.stopPropagation();
                   window.setTimeout(onClose, 50);
                 }}
-                className="no-liquid w-full h-12 flex items-center justify-center gap-1.5 rounded-[14px] bg-[#059669] hover:bg-[#047857] active:scale-[0.985] text-white text-[15px] font-extrabold tracking-tight shadow-[0_10px_22px_-8px_rgba(5,150,105,0.6)] transition-all cursor-pointer"
+                className="no-liquid w-full h-12 flex items-center justify-center gap-1.5 rounded-[14px] bg-gradient-to-r from-sky-500 to-blue-600 hover:brightness-105 active:scale-[0.985] text-white text-[15px] font-extrabold tracking-tight shadow-[0_10px_22px_-8px_rgba(37,99,235,0.55)] transition-all cursor-pointer"
               >
                 <span>Join Now!</span>
                 <ArrowUpRight className="w-4 h-4 stroke-[2.6]" />

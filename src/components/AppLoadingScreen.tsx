@@ -74,16 +74,16 @@ export const AppLoadingScreen: React.FC<AppLoadingScreenProps> = ({
       animate={{ opacity: isDismissing ? 0 : 1 }}
       transition={{ duration: isLowEndDevice ? 0.18 : 0.28, ease: SMOOTH_EASE }}
       style={{ pointerEvents: isDismissing ? 'none' : 'auto' }}
-      className="sapro-intro-backdrop fixed inset-0 z-[2147483646] flex flex-col items-center justify-between px-6 py-8 sm:py-12 select-none overflow-hidden bg-gradient-to-br from-[#DCEBFF] via-[#EAF3FD] to-[#E2F0FE] text-slate-900"
+      className="sapro-intro-backdrop fixed inset-0 z-[2147483646] flex flex-col items-center justify-between px-6 py-8 sm:py-12 select-none overflow-hidden bg-gradient-to-br from-[#EAF3FD] via-[#F5F9FF] to-[#E3EFFD] text-slate-900"
     >
-      {/* Soft Blue Ambient Wash */}
+      {/* Soft Sky-Blue Ambient Wash */}
       {!isLowEndDevice && (
         <div aria-hidden="true" className="absolute inset-0 pointer-events-none overflow-hidden">
           <div
             className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[64vmax] h-[64vmax] rounded-full blur-[96px] opacity-80"
             style={{
               background:
-                'radial-gradient(closest-side at 50% 50%, rgba(56, 189, 248, 0.34) 0%, rgba(59, 130, 246, 0.16) 54%, rgba(234, 243, 253, 0) 100%)'
+                'radial-gradient(closest-side at 50% 50%, rgba(56, 189, 248, 0.24) 0%, rgba(37, 99, 235, 0.14) 54%, rgba(234, 243, 253, 0) 100%)'
             }}
           />
         </div>
@@ -103,10 +103,10 @@ export const AppLoadingScreen: React.FC<AppLoadingScreenProps> = ({
             scale: workspaceReady ? 1 : 0.97
           }}
           transition={{ duration: 0.42, ease: SMOOTH_EASE }}
-          className={`inline-flex items-center gap-2.5 px-4 py-2 rounded-2xl border transition-colors duration-300 shadow-[0_10px_28px_-12px_rgba(16,185,129,0.35)] ${
+          className={`inline-flex items-center gap-2.5 px-4 py-2 rounded-2xl border transition-colors duration-300 shadow-[0_10px_28px_-12px_rgba(37,99,235,0.28)] ${
             workspaceReady
               ? 'bg-white/95 border-emerald-500/55 text-emerald-700'
-              : 'bg-white/80 border-sky-200/80 text-slate-600'
+              : 'bg-white/85 border-sky-200/80 text-slate-600'
           }`}
         >
           {/* Green Outline Shield SVG with Animated Tick inside */}
@@ -159,7 +159,7 @@ export const AppLoadingScreen: React.FC<AppLoadingScreenProps> = ({
           {!isLowEndDevice && (
             <div className="absolute -inset-4 rounded-[34px] blur-2xl pointer-events-none bg-sky-400/28" />
           )}
-          <div className="relative w-24 h-24 sm:w-28 sm:h-28 rounded-[28px] overflow-hidden p-1.5 bg-white border border-sky-200/90 shadow-[0_22px_50px_-10px_rgba(37,99,235,0.3)]">
+          <div className="relative w-24 h-24 sm:w-28 sm:h-28 rounded-[28px] overflow-hidden p-1.5 bg-white border border-sky-200/90 shadow-[0_22px_50px_-10px_rgba(37,99,235,0.28)]">
             <ProgressiveFolderImage
               src="/a_polished_high_contrast_futuristic_neon_gaming.png"
               alt="Study Alpha Pro"
@@ -188,18 +188,18 @@ export const AppLoadingScreen: React.FC<AppLoadingScreenProps> = ({
           <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-slate-900">
             Study Alpha <span className="text-blue-600">Pro</span>
           </h1>
-          <p className="text-xs sm:text-sm font-semibold text-slate-500 tracking-wide">
-            Complete Learning Environment
+          <p className="text-xs sm:text-sm font-semibold text-slate-600 tracking-wide">
+            Smart Learning Portal
           </p>
         </motion.div>
 
         {/* Boot Progress Bar */}
-        <div className="w-48 sm:w-56 h-1.5 rounded-full overflow-hidden bg-slate-900/10">
+        <div className="w-48 sm:w-56 h-1.5 rounded-full overflow-hidden bg-blue-950/10">
           <motion.div
             initial={{ x: '-100%' }}
             animate={{ x: '0%' }}
             transition={{ duration: 1.3, ease: SMOOTH_EASE }}
-            className="h-full w-full rounded-full bg-gradient-to-r from-sky-500 via-blue-600 to-emerald-500"
+            className="h-full w-full rounded-full bg-gradient-to-r from-sky-400 via-sky-500 to-blue-600"
           />
         </div>
       </div>
@@ -219,8 +219,8 @@ export const AppLoadingScreen: React.FC<AppLoadingScreenProps> = ({
           whileTap={workspaceReady ? { scale: 0.98 } : undefined}
           className={`no-liquid w-full h-13 px-6 rounded-2xl text-sm sm:text-base font-extrabold flex items-center justify-center gap-2.5 transition-all whitespace-nowrap ${
             workspaceReady
-              ? 'bg-gradient-to-r from-sky-500 via-blue-600 to-blue-700 hover:brightness-105 text-white cursor-pointer shadow-[0_16px_34px_-10px_rgba(37,99,235,0.52),inset_0_1px_0_rgba(255,255,255,0.38)]'
-              : 'bg-white/80 border border-sky-200 text-slate-400 cursor-wait'
+              ? 'bg-gradient-to-r from-sky-500 to-blue-600 hover:brightness-105 text-white cursor-pointer shadow-[0_12px_28px_-6px_rgba(37,99,235,0.45)]'
+              : 'bg-white/85 border border-sky-200 text-slate-400 cursor-wait'
           }`}
         >
           <span>{workspaceReady ? "Let's Continue" : 'Loading Study Alpha Pro...'}</span>

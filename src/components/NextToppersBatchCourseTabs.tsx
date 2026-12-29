@@ -140,11 +140,11 @@ export const NextToppersBatchCourseTabs: React.FC<NextToppersBatchCourseTabsProp
 
   return (
     <div className="space-y-4 sm:space-y-5 text-[#0F172A] dark:text-slate-100">
-      {/* Clean Boxed Translucent Tabs Bar with Sliding Active Highlight */}
+      {/* Frosted Translucent White Tab Bar with Solid Glowing Emerald Active Pill */}
       <div
         role="tablist"
         aria-label="Course sections"
-        className="w-full grid grid-cols-4 sm:flex sm:items-center gap-1 sm:gap-1.5 bg-white/65 backdrop-blur-xl dark:bg-[#0F1623] border border-slate-200/80 dark:border-[#243247] rounded-[18px] sm:rounded-2xl p-1.5 sm:px-2.5 sm:py-1.5 shadow-[0_4px_16px_-6px_rgba(15,23,42,0.06)]"
+        className="nt-web-panel w-full grid grid-cols-4 sm:flex sm:items-center gap-1 sm:gap-1.5 dark:bg-[#0F1623] dark:border-[#243247] rounded-[18px] sm:rounded-2xl p-1.5 sm:px-2 sm:py-1.5"
       >
         {tabItems.map((tab) => {
           const isActive = activeTab === tab.id;
@@ -160,10 +160,10 @@ export const NextToppersBatchCourseTabs: React.FC<NextToppersBatchCourseTabsProp
                   onTabChange(tab.id);
                 }
               }}
-              className={`no-liquid relative inline-flex items-center justify-center gap-1 sm:gap-1.5 h-9 sm:h-10 px-1 sm:px-5 rounded-[14px] sm:rounded-xl text-[11.5px] sm:text-sm font-semibold transition-colors cursor-pointer whitespace-nowrap min-w-0 ${
+              className={`no-liquid relative inline-flex items-center justify-center gap-1 sm:gap-1.5 h-9 sm:h-10 px-1 sm:px-5 rounded-[13px] sm:rounded-xl text-[11.5px] sm:text-sm transition-colors cursor-pointer whitespace-nowrap min-w-0 ${
                 isActive
-                  ? 'text-[#059669] dark:text-emerald-200 font-bold'
-                  : 'text-[#334155] sm:text-[#4B5563] hover:text-[#111827] dark:text-slate-400 dark:hover:text-white'
+                  ? 'text-white font-bold'
+                  : 'text-[#334155] sm:text-[#4B5563] hover:text-[#15803D] font-semibold dark:text-slate-400 dark:hover:text-white'
               }`}
             >
               {isActive && (
@@ -171,7 +171,7 @@ export const NextToppersBatchCourseTabs: React.FC<NextToppersBatchCourseTabsProp
                   layoutId="nt-active-tab-box"
                   transition={{ type: 'spring', stiffness: 620, damping: 38 }}
                   aria-hidden="true"
-                  className="absolute inset-0 rounded-[14px] sm:rounded-xl bg-white/95 dark:bg-[#064E3B] border border-slate-200/85 dark:border-[#34D399]/70 shadow-xs"
+                  className="nt-glow-btn absolute inset-0 rounded-[13px] sm:rounded-xl"
                 />
               )}
               <span className="relative z-10 truncate">{tab.label}</span>
@@ -230,7 +230,7 @@ export const NextToppersBatchCourseTabs: React.FC<NextToppersBatchCourseTabsProp
                 <button
                   type="button"
                   onClick={() => onTabChange('content')}
-                  className="no-liquid inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-[#10B981] to-[#059669] hover:from-[#059669] hover:to-[#047857] text-white text-xs sm:text-sm font-bold h-10 px-5 cursor-pointer transition-all whitespace-nowrap shadow-[0_6px_16px_-6px_rgba(5,150,105,0.55)]"
+                  className="no-liquid nt-glow-btn inline-flex items-center gap-1.5 rounded-full text-xs sm:text-sm font-bold h-10 px-5 cursor-pointer whitespace-nowrap"
                 >
                   <span>Go to Content</span>
                   <ChevronRight className="w-4 h-4" />
@@ -316,7 +316,7 @@ export const NextToppersBatchCourseTabs: React.FC<NextToppersBatchCourseTabsProp
             </div>
           ) : (
             <div className="nt-web-panel rounded-2xl py-12 px-6 text-center space-y-3">
-              <div className="w-14 h-14 rounded-full bg-slate-100/90 border border-slate-200/80 dark:bg-[#064E3B] dark:border-[#34D399]/60 text-[#059669] dark:text-emerald-300 flex items-center justify-center mx-auto">
+              <div className="w-14 h-14 rounded-full bg-[#F0FAF4] border border-[#D4EFE0] dark:bg-[#064E3B] dark:border-[#34D399]/60 text-[#16A34A] dark:text-emerald-300 flex items-center justify-center mx-auto">
                 <Calendar className="w-6 h-6" />
               </div>
               <div className="space-y-1">
@@ -358,7 +358,7 @@ export const NextToppersBatchCourseTabs: React.FC<NextToppersBatchCourseTabsProp
                       className="absolute inset-0 w-full h-full object-cover"
                     />
                   )}
-                  <span className="relative z-10 w-9 h-9 rounded-full bg-gradient-to-br from-[#10B981] to-[#059669] text-white flex items-center justify-center shadow-[0_4px_12px_-2px_rgba(5,150,105,0.45)]">
+                  <span className="relative z-10 w-9 h-9 rounded-full nt-glow-btn flex items-center justify-center">
                     <Play className="w-4 h-4 fill-current ml-0.5" />
                   </span>
                 </div>
@@ -381,14 +381,14 @@ export const NextToppersBatchCourseTabs: React.FC<NextToppersBatchCourseTabsProp
                   </div>
                 </div>
 
-                <span className="w-9 h-9 rounded-xl bg-white/80 dark:bg-[#131F30] border border-slate-200/80 dark:border-slate-700 text-slate-600 group-hover:text-[#059669] dark:text-emerald-300 group-hover:bg-white dark:group-hover:bg-[#064E3B] group-hover:border-emerald-200 flex items-center justify-center shrink-0 transition-[transform,background-color,border-color,color] duration-75 group-hover:translate-x-0.5">
+                <span className="w-9 h-9 rounded-xl bg-white dark:bg-[#131F30] border border-[#DCEEE4] dark:border-slate-700 text-[#0F172A] group-hover:text-[#16A34A] dark:text-emerald-300 group-hover:bg-[#F0FAF4] dark:group-hover:bg-[#064E3B] group-hover:border-[#86EFAC] flex items-center justify-center shrink-0 transition-[transform,background-color,border-color,color] duration-75 group-hover:translate-x-0.5">
                   <ChevronRight className="w-4 h-4 stroke-[2.2]" />
                 </span>
               </button>
             ))
           ) : (
             <div className="nt-web-panel rounded-2xl py-12 px-6 text-center space-y-4">
-              <div className="w-14 h-14 rounded-full bg-slate-100/90 border border-slate-200/80 dark:bg-[#064E3B] dark:border-[#34D399]/60 text-[#059669] dark:text-emerald-300 flex items-center justify-center mx-auto">
+              <div className="w-14 h-14 rounded-full bg-[#F0FAF4] border border-[#D4EFE0] dark:bg-[#064E3B] dark:border-[#34D399]/60 text-[#16A34A] dark:text-emerald-300 flex items-center justify-center mx-auto">
                 <Radio className="w-6 h-6" />
               </div>
               <div className="space-y-1">
@@ -402,7 +402,7 @@ export const NextToppersBatchCourseTabs: React.FC<NextToppersBatchCourseTabsProp
               <button
                 type="button"
                 onClick={() => onTabChange('content')}
-                className="no-liquid inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-[#10B981] to-[#059669] hover:from-[#059669] hover:to-[#047857] text-white text-xs sm:text-sm font-bold h-10 px-6 cursor-pointer transition-all shadow-[0_6px_16px_-6px_rgba(5,150,105,0.55)]"
+                className="no-liquid nt-glow-btn inline-flex items-center gap-1.5 rounded-full text-xs sm:text-sm font-bold h-10 px-6 cursor-pointer"
               >
                 <span>Browse Content</span>
                 <ChevronRight className="w-4 h-4" />

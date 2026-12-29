@@ -34,13 +34,6 @@ interface TelegramLiveResponse {
   nextRefreshMs?: number;
 }
 
-function formatCountdownMMSS(totalSeconds: number): string {
-  const clamped = Math.max(0, Math.floor(totalSeconds));
-  const mins = Math.floor(clamped / 60);
-  const secs = clamped % 60;
-  return `${mins}:${secs.toString().padStart(2, '0')}`;
-}
-
 const InstagramGlyph: React.FC<{ className?: string }> = ({ className = 'w-5 h-5' }) => (
   <svg
     viewBox="0 0 24 24"
@@ -76,7 +69,6 @@ let sharedIgBackoffUntil = 0;
 let sharedTgBackoffUntil = 0;
 let sharedIgLastFetchAt = 0;
 let sharedTgLastFetchAt = 0;
-let sharedTgNextSyncAt = 0;
 let sharedLastFocusFetchAt = 0;
 
 export const InstagramLiveFollowersCard: React.FC = () => {
@@ -115,11 +107,6 @@ export const InstagramLiveFollowersCard: React.FC = () => {
     () => sharedTgData?.inviteUrl || TELEGRAM_INVITE_URL
   );
   const [tgLoading, setTgLoading] = useState<boolean>(() => !sharedTgData);
-  const [tgCountdownSec, setTgCountdownSec] = useState<number>(() =>
-    sharedTgNextSyncAt > Date.now()
-      ? Math.ceil((sharedTgNextSyncAt - Date.now()) / 1000)
-      : Math.round(TELEGRAM_POLL_INTERVAL_MS / 1000)
-  );
 
   const fetchInstagramCount = useCallback(async (respectFreshCache = true) => {
     const now = Date.now();
@@ -179,8 +166,6 @@ export const InstagramLiveFollowersCard: React.FC = () => {
       );
       if (resp.status === 429 || resp.status === 503) {
         sharedTgBackoffUntil = Date.now() + 30_000;
-        sharedTgNextSyncAt = Date.now() + 30_000;
-        if (mountedRef.current) setTgCountdownSec(30);
         return;
       }
       const data = (await resp.json().catch(() => null)) as TelegramLiveResponse | null;
@@ -189,12 +174,6 @@ export const InstagramLiveFollowersCard: React.FC = () => {
       if (resp.ok && data?.ok && typeof data.subscribersCount === 'number') {
         sharedTgBackoffUntil = 0;
         sharedTgData = data;
-        const nextMs =
-          typeof data.nextRefreshMs === 'number' && data.nextRefreshMs >= 5_000
-            ? data.nextRefreshMs
-            : TELEGRAM_POLL_INTERVAL_MS;
-        sharedTgNextSyncAt = Date.now() + nextMs;
-        setTgCountdownSec(Math.ceil(nextMs / 1000));
         setTgSubscribersText(
           data.subscribersText || data.subscribersCount.toLocaleString('en-US')
         );
@@ -205,8 +184,6 @@ export const InstagramLiveFollowersCard: React.FC = () => {
       }
     } catch {
       sharedTgBackoffUntil = Date.now() + 30_000;
-      sharedTgNextSyncAt = Date.now() + 30_000;
-      if (mountedRef.current) setTgCountdownSec(30);
     } finally {
       if (mountedRef.current) setTgLoading(false);
     }
@@ -223,18 +200,11 @@ export const InstagramLiveFollowersCard: React.FC = () => {
       }
     }, INSTAGRAM_POLL_INTERVAL_MS);
 
-    const tgCountdownTick = window.setInterval(() => {
-      if (!mountedRef.current) return;
-      if (sharedTgNextSyncAt <= 0) {
-        sharedTgNextSyncAt = Date.now() + TELEGRAM_POLL_INTERVAL_MS;
-      }
-      const remSec = Math.max(0, Math.ceil((sharedTgNextSyncAt - Date.now()) / 1000));
-      setTgCountdownSec(remSec);
-      if (remSec <= 0 && document.visibilityState === 'visible') {
-        sharedTgNextSyncAt = Date.now() + TELEGRAM_POLL_INTERVAL_MS;
+    const tgInterval = window.setInterval(() => {
+      if (document.visibilityState === 'visible') {
         void fetchTelegramCount(false);
       }
-    }, 1000);
+    }, TELEGRAM_POLL_INTERVAL_MS);
 
     const handleVisibilityOrFocus = () => {
       if (document.visibilityState !== 'visible') return;
@@ -250,7 +220,7 @@ export const InstagramLiveFollowersCard: React.FC = () => {
     return () => {
       mountedRef.current = false;
       window.clearInterval(igInterval);
-      window.clearInterval(tgCountdownTick);
+      window.clearInterval(tgInterval);
       window.removeEventListener('focus', handleVisibilityOrFocus);
       document.removeEventListener('visibilitychange', handleVisibilityOrFocus);
     };
@@ -336,7 +306,7 @@ export const InstagramLiveFollowersCard: React.FC = () => {
           </div>
         </div>
 
-        {/* Telegram Channel Curved Rectangular Card with Live Countdown */}
+        {/* Telegram Channel Curved Rectangular Card */}
         <div className="sapro-hover-card relative w-full rounded-[22px] sm:rounded-[24px] px-3.5 py-3 sm:px-4 sm:py-3.5 bg-white/95 border border-slate-200/85 shadow-[0_10px_28px_-14px_rgba(15,23,42,0.14)]">
           <div className="flex items-center justify-between gap-3">
             <div className="flex items-center gap-3 min-w-0 flex-1">
@@ -364,10 +334,6 @@ export const InstagramLiveFollowersCard: React.FC = () => {
                   >
                     {tgTitle}
                   </a>
-                  <span className="ml-auto inline-flex items-center gap-1 text-[10px] font-bold text-emerald-600 tabular-nums shrink-0">
-                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                    <span>Live {formatCountdownMMSS(tgCountdownSec)}</span>
-                  </span>
                 </div>
 
                 <div className="mt-0.5 flex items-baseline gap-1.5 min-w-0">

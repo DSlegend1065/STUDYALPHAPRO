@@ -663,10 +663,26 @@ export const HomePage: React.FC<HomePageProps> = ({
     return [...builtInBatchCourses, ...nonDuplicateCustom];
   }, [effectiveBatchView, subjects, customFolders, folderDpOverrides]);
 
-  const isNextToppersView =
-    effectiveBatchView === 'next_toppers' ||
-    effectiveBatchView === 'aarambh' ||
-    effectiveBatchView === 'abhay_26';
+  const isNextToppersView = useMemo(() => {
+    const viewLower = (effectiveBatchView || '').trim().toLowerCase();
+    if (!viewLower || viewLower === 'root') return false;
+    if (viewLower === 'next_toppers' || viewLower === 'aarambh' || viewLower === 'abhay_26') {
+      return true;
+    }
+    const visited = new Set<string>();
+    let cursor = viewLower;
+    while (cursor && !visited.has(cursor)) {
+      visited.add(cursor);
+      const cf = customFolders.find((f) => f.id.toLowerCase() === cursor);
+      if (!cf) break;
+      const pLower = (cf.parentId || '').trim().toLowerCase();
+      if (pLower === 'next_toppers' || pLower === 'aarambh' || pLower === 'abhay_26') {
+        return true;
+      }
+      cursor = pLower;
+    }
+    return false;
+  }, [effectiveBatchView, customFolders]);
 
   const isPwStormView = useMemo(() => {
     const viewLower = (effectiveBatchView || '').trim().toLowerCase();
@@ -1267,14 +1283,14 @@ export const HomePage: React.FC<HomePageProps> = ({
                 return (
                 <>
                   {/* Sticky Next Toppers Portal Header Bar */}
-                  <div className="sticky top-0 sm:top-3 z-40 nt-web-bar -mx-3 sm:mx-0 rounded-none sm:rounded-2xl border-x-0 border-t-0 sm:border px-4 sm:px-5 pt-[max(0.65rem,env(safe-area-inset-top))] sm:pt-2.5 pb-2.5 flex flex-nowrap items-center justify-between gap-2 sm:gap-3">
+                  <div className="sticky top-0 sm:top-3 z-40 nt-web-bar w-full rounded-none sm:rounded-2xl border-x-0 border-t-0 sm:border px-3.5 sm:px-5 pt-[max(0.6rem,env(safe-area-inset-top))] sm:pt-2.5 pb-2.5 flex flex-nowrap items-center justify-between gap-2 sm:gap-3">
                     <div className="flex items-center gap-2.5 sm:gap-3 min-w-0 flex-1">
                       <button
                         type="button"
                         onClick={handleResetToAllBatches}
                         className="no-liquid flex items-center gap-2.5 min-w-0 cursor-pointer"
                       >
-                        <span className="w-9 h-9 sm:w-10 sm:h-10 rounded-[12px] sm:rounded-xl overflow-hidden border border-slate-200/80 dark:border-white/15 bg-slate-900 shrink-0 shadow-xs">
+                        <span className="w-9 h-9 sm:w-10 sm:h-10 rounded-[12px] sm:rounded-xl overflow-hidden border border-[#D4EFE0] dark:border-white/15 bg-slate-900 shrink-0 shadow-xs">
                           <img
                             src="/a_polished_high_contrast_futuristic_neon_gaming.png"
                             alt="StudyAlpha Pro"
@@ -1288,8 +1304,8 @@ export const HomePage: React.FC<HomePageProps> = ({
                             className="w-full h-full object-cover"
                           />
                         </span>
-                        <span className="text-[17px] sm:text-base font-extrabold text-[#0F172A] dark:text-white truncate tracking-tight">
-                          StudyAlpha <span className="text-[#059669] dark:text-emerald-400">Pro</span>
+                        <span className="text-[16px] sm:text-base font-extrabold text-[#0F172A] dark:text-white truncate tracking-tight">
+                          StudyAlpha <span className="text-[#16A34A] dark:text-emerald-400">Pro</span>
                         </span>
                       </button>
                     </div>
@@ -1297,15 +1313,16 @@ export const HomePage: React.FC<HomePageProps> = ({
                     <button
                       type="button"
                       onClick={handleBackOneBatchLevel}
-                      className="no-liquid inline-flex items-center gap-1.5 rounded-full bg-white/80 hover:bg-white dark:bg-slate-800 dark:hover:bg-emerald-500/20 border border-slate-200/85 hover:border-emerald-300 dark:border-white/15 h-9 px-3.5 sm:px-4 text-[13px] font-semibold sm:font-bold text-slate-700 hover:text-emerald-700 dark:text-white cursor-pointer transition-colors whitespace-nowrap shrink-0 shadow-xs"
+                      className="no-liquid nt-glow-btn-soft inline-flex items-center gap-1.5 rounded-full h-9 px-3.5 sm:px-4 text-[13px] font-bold cursor-pointer whitespace-nowrap shrink-0"
                     >
-                      <ArrowLeft className="w-3.5 h-3.5 text-[#059669] dark:text-emerald-400 shrink-0" />
+                      <ArrowLeft className="w-3.5 h-3.5 shrink-0" />
                       <span>All Batches</span>
                     </button>
                   </div>
 
+                  <div className="px-3 sm:px-0 space-y-4 sm:space-y-5">
                   {/* Crisp Official Course Header + Search + Tabs */}
-                  <div className="nt-web-panel rounded-[20px] sm:rounded-[22px] p-4 sm:p-6 space-y-3.5 sm:space-y-5">
+                  <div className="nt-web-panel rounded-[22px] p-4 sm:p-6 space-y-3.5 sm:space-y-5">
                     <div className="flex flex-col md:flex-row md:items-end justify-between gap-3.5 sm:gap-4">
                       <div className="space-y-1 min-w-0">
                         <h2 className="text-[22px] sm:text-3xl font-extrabold sm:font-bold tracking-tight text-[#0F172A] dark:text-white text-balance">
@@ -1339,7 +1356,7 @@ export const HomePage: React.FC<HomePageProps> = ({
                     </div>
 
                     {/* Clean Segmented Switcher */}
-                    <div className="grid grid-cols-2 sm:inline-flex items-center gap-1.5 p-1 rounded-xl bg-slate-200/55 dark:bg-slate-900/90 border border-slate-200/80 dark:border-white/10 w-full sm:w-auto">
+                    <div className="grid grid-cols-2 sm:inline-flex items-center gap-1.5 p-1 rounded-xl bg-[#F0FAF4] dark:bg-slate-900/90 border border-[#D4EFE0] dark:border-white/10 w-full sm:w-auto">
                       <button
                         type="button"
                         onClick={() => {
@@ -1347,10 +1364,10 @@ export const HomePage: React.FC<HomePageProps> = ({
                           setNtBatchTab('all');
                           playSound('click', soundEnabled);
                         }}
-                        className={`no-liquid inline-flex items-center justify-center gap-2 rounded-lg h-9 px-3.5 sm:px-5 text-xs sm:text-sm font-semibold transition-all cursor-pointer whitespace-nowrap shrink-0 ${
+                        className={`no-liquid inline-flex items-center justify-center gap-2 rounded-lg h-9 px-3.5 sm:px-5 text-xs sm:text-sm font-bold transition-all cursor-pointer whitespace-nowrap shrink-0 ${
                           ntBatchTab === 'all'
-                            ? 'bg-[#059669] text-white shadow-[0_6px_16px_-6px_rgba(5,150,105,0.55)]'
-                            : 'text-[#64748B] hover:text-[#0F172A] hover:bg-white dark:text-slate-400 dark:hover:text-white dark:hover:bg-white/[0.08]'
+                            ? 'nt-glow-btn'
+                            : 'text-[#475569] hover:text-[#15803D] hover:bg-white dark:text-slate-400 dark:hover:text-white dark:hover:bg-white/[0.08]'
                         }`}
                       >
                         <span className="truncate">All Courses</span>
@@ -1366,10 +1383,10 @@ export const HomePage: React.FC<HomePageProps> = ({
                           setNtBatchTab('my');
                           playSound('click', soundEnabled);
                         }}
-                        className={`no-liquid inline-flex items-center justify-center gap-2 rounded-lg h-9 px-3.5 sm:px-5 text-xs sm:text-sm font-semibold transition-all cursor-pointer whitespace-nowrap shrink-0 ${
+                        className={`no-liquid inline-flex items-center justify-center gap-2 rounded-lg h-9 px-3.5 sm:px-5 text-xs sm:text-sm font-bold transition-all cursor-pointer whitespace-nowrap shrink-0 ${
                           ntBatchTab === 'my'
-                            ? 'bg-[#059669] text-white shadow-[0_6px_16px_-6px_rgba(5,150,105,0.55)]'
-                            : 'text-[#64748B] hover:text-[#0F172A] hover:bg-white dark:text-slate-400 dark:hover:text-white dark:hover:bg-white/[0.08]'
+                            ? 'nt-glow-btn'
+                            : 'text-[#475569] hover:text-[#15803D] hover:bg-white dark:text-slate-400 dark:hover:text-white dark:hover:bg-white/[0.08]'
                         }`}
                       >
                         <span className="truncate">My Courses</span>
@@ -1406,7 +1423,7 @@ export const HomePage: React.FC<HomePageProps> = ({
                             setSearchQuery('');
                           }
                         }}
-                        className="no-liquid inline-flex items-center justify-center rounded-xl bg-[#059669] hover:bg-[#047857] h-10 px-5 text-xs sm:text-sm font-semibold text-white cursor-pointer transition-colors shadow-[0_8px_18px_-8px_rgba(5,150,105,0.5)]"
+                        className="no-liquid nt-glow-btn inline-flex items-center justify-center rounded-xl h-10 px-5 text-xs sm:text-sm font-semibold cursor-pointer"
                       >
                         {ntBatchTab === 'my' && !searchQuery.trim()
                           ? 'Explore All Courses'
@@ -1425,10 +1442,10 @@ export const HomePage: React.FC<HomePageProps> = ({
                             key={sb.id}
                             {...getFolderPopMotion(idx)}
                             onClick={() => handleOpenBatch(sb.id)}
-                            className="nt-web-card nt-3d-card group rounded-[20px] overflow-hidden cursor-pointer flex flex-col"
+                            className="nt-web-card nt-3d-card group rounded-[22px] overflow-hidden cursor-pointer flex flex-col"
                           >
                             {/* Pure Unobstructed 16:9 Official Batch Poster */}
-                            <div className="relative aspect-[16/9] w-full overflow-hidden bg-[#EFF6FF] dark:bg-slate-900 border-b border-[#E2E8F0] dark:border-white/10">
+                            <div className="relative aspect-[16/9] w-full overflow-hidden bg-[#F0FAF4] dark:bg-slate-900 border-b border-[#E2F2E8] dark:border-white/10">
                               <ProgressiveFolderImage
                                 src={sb.image}
                                 fallbackSrc={sb.id === 'aarambh' ? EXTRA_BATCH_DPS.aarambh : undefined}
@@ -1439,22 +1456,32 @@ export const HomePage: React.FC<HomePageProps> = ({
                               />
                             </div>
 
-                            {/* Clean Course Title & Actions */}
-                            <div className="p-4 sm:p-5 flex-1 flex flex-col justify-between gap-4">
-                              <h3 className="text-base sm:text-[17px] font-bold tracking-tight text-[#0F172A] dark:text-white group-hover:text-[#059669] dark:group-hover:text-emerald-300 transition-colors duration-75 leading-snug">
-                                {sb.title}
-                              </h3>
+                            {/* Clean Course Title, Free Pill & Dual Glowing Actions */}
+                            <div className="p-4 sm:p-5 flex-1 flex flex-col justify-between gap-3.5">
+                              <div className="space-y-2.5">
+                                <h3 className="text-base sm:text-[17px] font-bold tracking-tight text-[#0F172A] dark:text-white group-hover:text-[#16A34A] dark:group-hover:text-emerald-300 transition-colors duration-75 leading-snug">
+                                  {sb.title}
+                                </h3>
+                                <div className="flex items-center justify-between gap-2">
+                                  <span className="text-sm font-extrabold tracking-tight text-[#16A34A]">
+                                    FREE
+                                  </span>
+                                  <span className="inline-flex items-center rounded-full bg-[#ECFDF5] border border-[#BBF7D0] px-2.5 py-0.5 text-[11px] font-bold text-[#15803D]">
+                                    100% Free For Students
+                                  </span>
+                                </div>
+                              </div>
 
-                              <div className="grid grid-cols-[1.35fr_1fr] sm:flex sm:items-center gap-2.5">
+                              <div className="grid grid-cols-2 gap-2.5">
                                 <button
                                   type="button"
                                   onClick={(e) => {
                                     e.stopPropagation();
                                     handleOpenBatch(sb.id);
                                   }}
-                                  className="no-liquid sm:flex-1 rounded-xl h-10 px-4 text-xs sm:text-sm font-semibold text-white bg-[#059669] hover:bg-[#047857] active:scale-[0.98] flex items-center justify-center cursor-pointer transition-colors duration-75 whitespace-nowrap shadow-[0_8px_18px_-10px_rgba(5,150,105,0.55)]"
+                                  className="no-liquid nt-glow-btn rounded-xl h-10 px-4 text-xs sm:text-sm font-bold flex items-center justify-center cursor-pointer whitespace-nowrap"
                                 >
-                                  <span>Begin Learning</span>
+                                  <span>Study</span>
                                 </button>
 
                                 <button
@@ -1463,10 +1490,10 @@ export const HomePage: React.FC<HomePageProps> = ({
                                     e.stopPropagation();
                                     toggleEnrollNtBatch(sb.id, sb.title);
                                   }}
-                                  className={`no-liquid sm:shrink-0 rounded-xl h-10 px-4 text-xs sm:text-sm font-semibold border active:scale-[0.98] inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors duration-75 whitespace-nowrap ${
+                                  className={`no-liquid rounded-xl h-10 px-4 text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap ${
                                     isEnrolled
-                                      ? 'bg-emerald-50/85 border-emerald-200 text-emerald-700 hover:bg-emerald-100/80 dark:bg-emerald-500/15 dark:border-emerald-500/35 dark:text-emerald-300 dark:hover:bg-emerald-500/25'
-                                      : 'bg-white/75 hover:bg-white border-slate-200/85 text-slate-700 dark:bg-white/[0.06] dark:hover:bg-white/[0.12] dark:border-white/15 dark:text-slate-200'
+                                      ? 'nt-glow-btn-soft'
+                                      : 'nt-glow-btn'
                                   }`}
                                 >
                                   {isEnrolled ? (
@@ -1483,6 +1510,7 @@ export const HomePage: React.FC<HomePageProps> = ({
                       })}
                     </div>
                   )}
+                  </div>
                 </>
                 );
               })() : (() => {
@@ -1551,7 +1579,7 @@ export const HomePage: React.FC<HomePageProps> = ({
                               onClick={() => handleSelectSubject(s.id)}
                               className="nt-web-card group w-full rounded-[18px] sm:rounded-2xl px-3 py-2.5 sm:p-3.5 flex items-center gap-3 sm:gap-4 cursor-pointer"
                             >
-                              <div className="relative w-[72px] h-[46px] sm:w-[114px] sm:h-auto sm:aspect-[3/2] overflow-hidden rounded-[12px] sm:rounded-xl border border-slate-200/75 dark:border-white/15 bg-slate-100/80 shrink-0 shadow-xs">
+                              <div className="relative w-[72px] h-[46px] sm:w-[114px] sm:h-auto sm:aspect-[3/2] overflow-hidden rounded-[12px] sm:rounded-xl border border-[#E2F2E8] dark:border-white/15 bg-[#F0FAF4] shrink-0 shadow-xs">
                                 <ProgressiveFolderImage
                                   src={dpImage}
                                   alt={s.title}
@@ -1562,7 +1590,7 @@ export const HomePage: React.FC<HomePageProps> = ({
                               </div>
 
                               <div className="min-w-0 flex-1 space-y-0.5 sm:space-y-1">
-                                <h4 className="text-[14.5px] sm:text-[16px] font-bold text-[#0F172A] dark:text-white group-hover:text-[#059669] dark:group-hover:text-emerald-300 transition-colors duration-75 leading-snug line-clamp-2 sm:truncate">
+                                <h4 className="text-[14.5px] sm:text-[16px] font-bold text-[#0F172A] dark:text-white group-hover:text-[#16A34A] dark:group-hover:text-emerald-300 transition-colors duration-75 leading-snug line-clamp-2 sm:truncate">
                                   {s.title}
                                 </h4>
                                 <p className="text-[12px] sm:text-[12.5px] font-normal sm:font-medium text-[#64748B] dark:text-slate-400 leading-snug tabular-nums line-clamp-2 sm:truncate">
@@ -1570,7 +1598,7 @@ export const HomePage: React.FC<HomePageProps> = ({
                                 </p>
                               </div>
 
-                              <span className="w-8 h-8 sm:w-9 sm:h-9 rounded-[10px] sm:rounded-xl bg-white/80 dark:bg-[#131F30] border border-slate-200/80 dark:border-slate-700 text-slate-600 group-hover:text-[#059669] dark:text-emerald-300 group-hover:bg-white dark:group-hover:bg-[#064E3B] group-hover:border-emerald-200 dark:group-hover:border-[#34D399]/60 flex items-center justify-center shrink-0 transition-[transform,background-color,border-color,color] duration-75 group-hover:translate-x-0.5 shadow-2xs">
+                              <span className="w-8 h-8 sm:w-9 sm:h-9 rounded-[10px] sm:rounded-xl bg-white dark:bg-[#131F30] border border-[#DCEEE4] dark:border-slate-700 text-[#0F172A] group-hover:text-[#16A34A] dark:text-emerald-300 group-hover:bg-[#F0FAF4] dark:group-hover:bg-[#064E3B] group-hover:border-[#86EFAC] dark:group-hover:border-[#34D399]/60 flex items-center justify-center shrink-0 transition-[transform,background-color,border-color,color] duration-75 group-hover:translate-x-0.5">
                                 <ChevronRight className="w-4 h-4 stroke-[2.2]" />
                               </span>
                             </motion.div>
@@ -1589,13 +1617,13 @@ export const HomePage: React.FC<HomePageProps> = ({
                 return (
                 <>
                   {/* Minimal Sticky Top Header */}
-                  <div className="sticky top-0 sm:top-3 z-40 nt-web-bar -mx-3 sm:mx-0 rounded-none sm:rounded-2xl border-x-0 border-t-0 sm:border px-4 sm:px-5 pt-[max(0.65rem,env(safe-area-inset-top))] sm:pt-2.5 pb-2.5 flex flex-nowrap items-center justify-between gap-2 sm:gap-3">
+                  <div className="sticky top-0 sm:top-3 z-40 nt-web-bar w-full rounded-none sm:rounded-2xl border-x-0 border-t-0 sm:border px-3.5 sm:px-5 pt-[max(0.6rem,env(safe-area-inset-top))] sm:pt-2.5 pb-2.5 flex flex-nowrap items-center justify-between gap-2 sm:gap-3">
                     <button
                       type="button"
                       onClick={handleResetToAllBatches}
                       className="no-liquid flex items-center gap-2.5 sm:gap-3 min-w-0 cursor-pointer"
                     >
-                      <span className="w-9 h-9 sm:w-10 sm:h-10 rounded-[12px] sm:rounded-xl overflow-hidden border border-slate-200/80 dark:border-white/15 bg-slate-900 shrink-0 shadow-xs">
+                      <span className="w-9 h-9 sm:w-10 sm:h-10 rounded-[12px] sm:rounded-xl overflow-hidden border border-[#D4EFE0] dark:border-white/15 bg-slate-900 shrink-0 shadow-xs">
                         <img
                           src="/a_polished_high_contrast_futuristic_neon_gaming.png"
                           alt="StudyAlpha Pro"
@@ -1609,33 +1637,34 @@ export const HomePage: React.FC<HomePageProps> = ({
                           className="w-full h-full object-cover"
                         />
                       </span>
-                      <span className="text-[17px] sm:text-base font-extrabold text-[#0F172A] dark:text-white truncate tracking-tight">
-                        StudyAlpha <span className="text-[#059669] dark:text-emerald-400">Pro</span>
+                      <span className="text-[16px] sm:text-base font-extrabold text-[#0F172A] dark:text-white truncate tracking-tight">
+                        StudyAlpha <span className="text-[#16A34A] dark:text-emerald-400">Pro</span>
                       </span>
                     </button>
 
                     <button
                       type="button"
                       onClick={handleBackOneBatchLevel}
-                      className="no-liquid inline-flex items-center gap-1.5 rounded-full bg-white/80 hover:bg-white dark:bg-slate-800 dark:hover:bg-emerald-500/20 border border-slate-200/85 hover:border-emerald-300 dark:border-white/15 h-9 px-3.5 sm:px-4 text-[13px] font-semibold sm:font-bold text-slate-700 hover:text-emerald-700 dark:text-white cursor-pointer transition-colors whitespace-nowrap shrink-0 shadow-xs"
+                      className="no-liquid nt-glow-btn-soft inline-flex items-center gap-1.5 rounded-full h-9 px-3.5 sm:px-4 text-[13px] font-bold cursor-pointer whitespace-nowrap shrink-0"
                     >
-                      <ArrowLeft className="w-3.5 h-3.5 text-[#059669] dark:text-emerald-400 shrink-0" />
+                      <ArrowLeft className="w-3.5 h-3.5 shrink-0" />
                       <span>All Batches</span>
                     </button>
                   </div>
 
-                  {/* Crisp Translucent Course Header Box Card */}
-                  <div className="nt-web-panel rounded-[22px] sm:rounded-2xl px-4 py-4 sm:px-6 sm:py-5 space-y-2 sm:space-y-1.5">
-                    <div className="inline-flex items-center gap-1.5 text-[12px] sm:text-[13px] font-medium text-slate-500 dark:text-slate-400">
+                  <div className="px-3 sm:px-0 space-y-4 sm:space-y-5">
+                  {/* Crisp White Course Header Card matching Reference Video */}
+                  <div className="nt-web-panel rounded-[22px] sm:rounded-2xl px-4 py-4 sm:px-6 sm:py-5 space-y-2.5 sm:space-y-2">
+                    <div className="inline-flex items-center gap-1.5 rounded-full bg-[#ECFDF5] border border-[#D1FAE5] px-3 py-1 text-[12px] font-medium text-[#475569] dark:bg-emerald-950/60 dark:border-emerald-500/30 dark:text-slate-300">
                       <button
                         type="button"
                         onClick={handleBackOneBatchLevel}
-                        className="no-liquid hover:text-[#059669] dark:hover:text-emerald-400 transition-colors cursor-pointer"
+                        className="no-liquid hover:text-[#15803D] dark:hover:text-emerald-400 transition-colors cursor-pointer"
                       >
                         View Course
                       </button>
-                      <ChevronRight className="w-3.5 h-3.5 opacity-55 shrink-0" />
-                      <span className="font-semibold text-slate-900 dark:text-slate-200">Details</span>
+                      <ChevronRight className="w-3.5 h-3.5 opacity-60 shrink-0" />
+                      <span className="font-bold text-[#16A34A] dark:text-emerald-300">Details</span>
                     </div>
                     <h1 className="text-[21px] sm:text-[26px] font-extrabold text-[#0F172A] dark:text-white tracking-[-0.02em] sm:tracking-tight leading-[1.22] sm:leading-snug text-balance">
                       {courseFullTitle}
@@ -1659,6 +1688,7 @@ export const HomePage: React.FC<HomePageProps> = ({
                     liveMaterials={[]}
                     contentSlot={ntContentSlot}
                   />
+                  </div>
                 </>
                 );
               })()}
@@ -1674,7 +1704,7 @@ export const HomePage: React.FC<HomePageProps> = ({
             >
               <div className="relative z-10 space-y-4 sm:space-y-5 pb-10">
                 {/* Sticky Portal Header Bar */}
-                <div className="sticky top-0 sm:top-3 z-40 sapro-web-bar -mx-3 sm:mx-0 rounded-none sm:rounded-2xl border-x-0 border-t-0 sm:border px-4 sm:px-5 pt-[max(0.65rem,env(safe-area-inset-top))] sm:pt-2.5 pb-2.5 flex flex-nowrap items-center justify-between gap-2 sm:gap-3">
+                <div className="sticky top-0 sm:top-3 z-40 sapro-web-bar w-full rounded-none sm:rounded-2xl border-x-0 border-t-0 sm:border px-3.5 sm:px-5 pt-[max(0.6rem,env(safe-area-inset-top))] sm:pt-2.5 pb-2.5 flex flex-nowrap items-center justify-between gap-2 sm:gap-3">
                   <button
                     type="button"
                     onClick={handleResetToAllBatches}
@@ -1731,6 +1761,7 @@ export const HomePage: React.FC<HomePageProps> = ({
                   </button>
                 </div>
 
+                <div className="px-3 sm:px-0 space-y-4 sm:space-y-5">
                 {/* Compact Search & Category Filter Bar (only shown when subjects or categories are present) */}
                 {(() => {
                   const showBatchSearch =
@@ -1940,6 +1971,7 @@ export const HomePage: React.FC<HomePageProps> = ({
                     )}
                   </>
                 )}
+                </div>
               </div>
             </motion.div>
           )}

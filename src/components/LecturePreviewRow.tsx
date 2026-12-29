@@ -135,12 +135,12 @@ const LecturePreviewRowInner: React.FC<LecturePreviewRowProps> = ({
             <div className="absolute inset-0 bg-black/10 group-hover:bg-black/5 transition-opacity duration-75" />
           )}
           <span
-            className={`relative z-10 w-7 h-7 sm:w-8 sm:h-8 rounded-full text-white flex items-center justify-center transition-transform duration-75 group-hover:scale-105 ${
+            className={`relative z-10 w-8 h-8 sm:w-9 sm:h-9 rounded-full text-white flex items-center justify-center transition-transform duration-75 group-hover:scale-105 ${
               isBlueStorm
                 ? 'bg-gradient-to-r from-sky-500 to-blue-600 shadow-[0_4px_14px_rgba(56,189,248,0.48)]'
                 : isBluePortal
                 ? 'bg-[#2563EB] shadow-[0_4px_12px_rgba(37,99,235,0.42)]'
-                : 'bg-[#059669] shadow-[0_4px_12px_rgba(5,150,105,0.42)]'
+                : 'nt-glow-btn'
             }`}
           >
             <Play className="w-3 h-3 sm:w-3.5 sm:h-3.5 fill-current ml-0.5" />
@@ -204,7 +204,7 @@ const LecturePreviewRowInner: React.FC<LecturePreviewRowProps> = ({
                   ? 'bg-[#0B152B] border border-sky-400/35 text-sky-300 shadow-[0_1px_4px_rgba(2,6,23,0.35)]'
                   : isBluePortal
                   ? 'bg-[#EFF6FF] border border-[#93C5FD] text-[#1D4ED8] shadow-[0_1px_2px_rgba(37,99,235,0.12)]'
-                  : 'bg-white/85 dark:bg-[#064E3B] border border-slate-200/85 dark:border-[#34D399]/75 text-slate-700 dark:text-[#ECFDF5] shadow-2xs'
+                  : 'bg-[#ECFDF5] dark:bg-[#064E3B] border border-[#BBF7D0] dark:border-[#34D399]/75 text-[#15803D] dark:text-[#ECFDF5]'
               }`}
             >
               {formattedDuration ? (
@@ -336,7 +336,7 @@ const LecturePreviewRowInner: React.FC<LecturePreviewRowProps> = ({
               : isBluePortal
               ? 'bg-white border border-[#CFE3FD] text-[#2563EB] group-hover:bg-[#EFF6FF] group-hover:border-[#93C5FD] group-hover:translate-x-0.5 shadow-[0_1px_4px_rgba(37,99,235,0.10)]'
               : isNextToppersLight
-              ? 'bg-white dark:bg-[#131F30] border border-[#E5ECE8] dark:border-slate-700 text-[#059669] dark:text-emerald-300 group-hover:bg-[#EAF8F0] dark:group-hover:bg-[#064E3B] group-hover:border-[#A7F3D0] dark:group-hover:border-[#34D399]/60 group-hover:translate-x-0.5'
+              ? 'bg-white dark:bg-[#131F30] border border-[#DCEEE4] dark:border-slate-700 text-[#0F172A] group-hover:text-[#16A34A] dark:text-emerald-300 group-hover:bg-[#F0FAF4] dark:group-hover:bg-[#064E3B] group-hover:border-[#86EFAC] dark:group-hover:border-[#34D399]/60 group-hover:translate-x-0.5'
               : isOld
               ? 'bg-white/[0.06] border border-white/12 text-slate-300 group-hover:border-sky-400/50 group-hover:bg-sky-500/15 group-hover:text-sky-300'
               : isSudharshan

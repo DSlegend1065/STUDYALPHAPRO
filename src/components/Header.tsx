@@ -161,7 +161,7 @@ export const Header: React.FC<HeaderProps> = ({
   return (
     <header className="sticky top-0 z-50 w-full pointer-events-none bg-transparent md:pt-[max(0.65rem,env(safe-area-inset-top))] md:pb-2 md:px-6 select-none">
       <div className="mx-auto max-w-5xl">
-        <div className="pointer-events-auto bg-white/82 backdrop-blur-xl border-b md:border border-slate-200/80 md:shadow-[0_10px_30px_-14px_rgba(15,23,42,0.14)] shadow-[0_4px_16px_-8px_rgba(15,23,42,0.08)] rounded-none md:rounded-full px-3.5 sm:px-4 pt-[max(0.625rem,env(safe-area-inset-top))] md:pt-2 pb-2.5 md:pb-2 transition-shadow duration-200">
+        <div className="pointer-events-auto bg-white/88 backdrop-blur-xl border-b md:border border-slate-200/80 md:shadow-[0_10px_30px_-14px_rgba(15,23,42,0.14)] shadow-[0_4px_16px_-8px_rgba(15,23,42,0.08)] rounded-none md:rounded-full px-3.5 sm:px-4 pt-[max(0.625rem,env(safe-area-inset-top))] md:pt-2 pb-2.5 md:pb-2 transition-shadow duration-200">
           {/* Desktop Single-Row Floating Bar */}
           <div className="hidden md:flex items-center justify-between gap-4">
             <div className="flex items-center gap-2.5 shrink-0 pl-1">
@@ -183,10 +183,19 @@ export const Header: React.FC<HeaderProps> = ({
                   handleBackToBatches();
                   setActiveNavTab('explore');
                 }}
-                className="text-[14px] lg:text-[15px] font-extrabold tracking-tight whitespace-nowrap shrink-0 cursor-pointer text-slate-900 hover:opacity-85 transition-opacity"
+                className="no-liquid flex items-center gap-2.5 cursor-pointer group"
               >
-                <span>Study Alpha</span>{' '}
-                <span className="text-blue-600">Pro</span>
+                <span className="w-8 h-8 rounded-xl overflow-hidden border border-sky-200/90 bg-slate-900 shrink-0 shadow-xs">
+                  <img
+                    src="/a_polished_high_contrast_futuristic_neon_gaming.png"
+                    alt="Study Alpha Pro"
+                    className="w-full h-full object-cover"
+                  />
+                </span>
+                <span className="text-[14px] lg:text-[15px] font-extrabold tracking-tight whitespace-nowrap shrink-0 text-slate-900 group-hover:opacity-85 transition-opacity">
+                  <span>Study Alpha</span>{' '}
+                  <span className="text-blue-600">Pro</span>
+                </span>
               </button>
             </div>
 
@@ -267,10 +276,19 @@ export const Header: React.FC<HeaderProps> = ({
                   handleBackToBatches();
                   setActiveNavTab('explore');
                 }}
-                className="text-[13px] xs:text-[14px] font-extrabold tracking-tight truncate cursor-pointer text-left text-slate-900"
+                className="no-liquid flex items-center gap-2 min-w-0 cursor-pointer text-left"
               >
-                <span>Study Alpha</span>{' '}
-                <span className="text-blue-600">Pro</span>
+                <span className="w-7 h-7 rounded-lg overflow-hidden border border-sky-200/90 bg-slate-900 shrink-0 shadow-xs">
+                  <img
+                    src="/a_polished_high_contrast_futuristic_neon_gaming.png"
+                    alt="Study Alpha Pro"
+                    className="w-full h-full object-cover"
+                  />
+                </span>
+                <span className="text-[13px] xs:text-[14px] font-extrabold tracking-tight truncate text-slate-900">
+                  <span>Study Alpha</span>{' '}
+                  <span className="text-blue-600">Pro</span>
+                </span>
               </button>
             </div>
 
