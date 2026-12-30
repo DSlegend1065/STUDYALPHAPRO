@@ -88,6 +88,7 @@ import { MobilePdfCanvasViewer } from './MobilePdfCanvasViewer';
 import { ProtonDriveDirectPanel } from './ProtonDriveDirectPanel';
 import { LectureEngagementBar } from './LectureEngagementBar';
 import { LectureCommentsDrawer } from './LectureCommentsDrawer';
+import { LectureAdBanner } from './LectureAdBanner';
 import { HybridEngineSwitcher } from './HybridEngineSwitcher';
 import { useLectureEngagement } from '../hooks/useLectureEngagement';
 import { formatCompactCount } from '../services/lectureEngagementService';
@@ -8301,42 +8302,45 @@ export const LecturePlayerModal: React.FC<LecturePlayerModalProps> = ({
               </div>
             )}
             {!isFullscreen && !isRotatedLandscape && (
-              <LectureEngagementBar
-                title={material.title}
-                description={material.description}
-                chapter={material.chapter}
-                uploadedAt={material.createdAt}
-                channelDpUrl={folderDpOverrides?.['next_toppers']}
-                stats={engagement.stats}
-                myReaction={engagement.myReaction}
-                comments={engagement.comments}
-                subscriberCount={engagement.subscriberCount}
-                isSubscribed={engagement.isSubscribed}
-                isReacting={engagement.isReacting}
-                isSubscribing={engagement.isSubscribing}
-                soundEnabled={soundEnabled}
-                hapticsEnabled={hapticsEnabled}
-                onReact={engagement.handleReact}
-                onToggleSubscribe={engagement.handleToggleSubscribe}
-                onOpenComments={() => setCommentsDrawerOpen(true)}
-                onShare={() => {
-                  const websiteUrl =
-                    typeof window !== 'undefined' && window.location.origin
-                      ? window.location.origin
-                      : '';
-                  if (!websiteUrl) return;
-                  if (typeof navigator !== 'undefined' && navigator.share) {
-                    void navigator
-                      .share({ url: websiteUrl })
-                      .catch(() => {});
-                  } else if (typeof navigator !== 'undefined' && navigator.clipboard) {
-                    void navigator.clipboard
-                      .writeText(websiteUrl)
-                      .then(() => showToast('Website link copied!', 'success'))
-                      .catch(() => showToast('Could not copy website link', 'error'));
-                  }
-                }}
-              />
+              <>
+                <LectureEngagementBar
+                  title={material.title}
+                  description={material.description}
+                  chapter={material.chapter}
+                  uploadedAt={material.createdAt}
+                  channelDpUrl={folderDpOverrides?.['next_toppers']}
+                  stats={engagement.stats}
+                  myReaction={engagement.myReaction}
+                  comments={engagement.comments}
+                  subscriberCount={engagement.subscriberCount}
+                  isSubscribed={engagement.isSubscribed}
+                  isReacting={engagement.isReacting}
+                  isSubscribing={engagement.isSubscribing}
+                  soundEnabled={soundEnabled}
+                  hapticsEnabled={hapticsEnabled}
+                  onReact={engagement.handleReact}
+                  onToggleSubscribe={engagement.handleToggleSubscribe}
+                  onOpenComments={() => setCommentsDrawerOpen(true)}
+                  onShare={() => {
+                    const websiteUrl =
+                      typeof window !== 'undefined' && window.location.origin
+                        ? window.location.origin
+                        : '';
+                    if (!websiteUrl) return;
+                    if (typeof navigator !== 'undefined' && navigator.share) {
+                      void navigator
+                        .share({ url: websiteUrl })
+                        .catch(() => {});
+                    } else if (typeof navigator !== 'undefined' && navigator.clipboard) {
+                      void navigator.clipboard
+                        .writeText(websiteUrl)
+                        .then(() => showToast('Website link copied!', 'success'))
+                        .catch(() => showToast('Could not copy website link', 'error'));
+                    }
+                  }}
+                />
+                <LectureAdBanner materialId={material.id} />
+              </>
             )}
           </div>
         ) : (
