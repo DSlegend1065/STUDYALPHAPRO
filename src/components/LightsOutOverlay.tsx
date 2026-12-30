@@ -452,7 +452,7 @@ export const LightsOutOverlay: React.FC<LightsOutOverlayProps> = ({
           {/* Primary Violet Gear — Bottom-Left (8 curved teeth, CW 3 turns / 24s) */}
           <div
             aria-hidden="true"
-            className="absolute pointer-events-none"
+            className="absolute pointer-events-none drop-shadow-[0_4px_14px_rgba(124,92,255,0.42)]"
             style={{
               left: '35.1262%',
               top: '63.5284%',
@@ -464,7 +464,7 @@ export const LightsOutOverlay: React.FC<LightsOutOverlayProps> = ({
             <svg
               viewBox="-30 -30 60 60"
               fill="none"
-              className="w-full h-full block drop-shadow-[0_4px_14px_rgba(124,92,255,0.42)]"
+              className="w-full h-full block sapro-gear-drive-cw"
             >
               <defs>
                 <radialGradient id="sapro-violet-face" cx="0" cy="0" r="25.5" gradientUnits="userSpaceOnUse">
@@ -472,6 +472,20 @@ export const LightsOutOverlay: React.FC<LightsOutOverlayProps> = ({
                   <stop offset="72%" stopColor="#7A5AF8" />
                   <stop offset="100%" stopColor="#6B48EC" />
                 </radialGradient>
+              </defs>
+              <g transform={`rotate(${PRIMARY_GEAR_PHASE_DEG})`}>
+                <path d={PRIMARY_GEAR_OUTER_PATH} fill="#5C38DE" fillRule="evenodd" />
+                <path d={PRIMARY_GEAR_INNER_PATH} fill="url(#sapro-violet-face)" fillRule="evenodd" />
+              </g>
+            </svg>
+
+            {/* Stationary 3D sunken recess + raised pearl-white collar ring */}
+            <svg
+              viewBox="-30 -30 60 60"
+              fill="none"
+              className="absolute inset-0 w-full h-full block pointer-events-none"
+            >
+              <defs>
                 <linearGradient id="sapro-violet-well" x1="-12" y1="-12" x2="12" y2="12" gradientUnits="userSpaceOnUse">
                   <stop offset="0%" stopColor="#4626BA" />
                   <stop offset="55%" stopColor="#5C3CE0" />
@@ -483,15 +497,6 @@ export const LightsOutOverlay: React.FC<LightsOutOverlayProps> = ({
                   <stop offset="100%" stopColor="#C9BFE8" />
                 </linearGradient>
               </defs>
-
-              <g className="sapro-gear-drive-cw">
-                <g transform={`rotate(${PRIMARY_GEAR_PHASE_DEG})`}>
-                  <path d={PRIMARY_GEAR_OUTER_PATH} fill="#5C38DE" fillRule="evenodd" />
-                  <path d={PRIMARY_GEAR_INNER_PATH} fill="url(#sapro-violet-face)" fillRule="evenodd" />
-                </g>
-              </g>
-
-              {/* Stationary 3D sunken recess + raised pearl-white collar ring */}
               <path d={PRIMARY_GEAR_WELL_PATH} fill="url(#sapro-violet-well)" fillRule="evenodd" />
               <circle cx="0" cy="0" r="15.1" stroke="#3F21AD" strokeWidth="0.8" strokeOpacity="0.45" />
               <path d={PRIMARY_GEAR_COLLAR_PATH} fill="url(#sapro-pearl-collar)" fillRule="evenodd" />
@@ -502,7 +507,7 @@ export const LightsOutOverlay: React.FC<LightsOutOverlayProps> = ({
           {/* Secondary Pearl-Lavender Gear — Top-Right (6 curved teeth, CCW 4 turns / 24s) */}
           <div
             aria-hidden="true"
-            className="absolute pointer-events-none"
+            className="absolute pointer-events-none drop-shadow-[0_4px_10px_rgba(15,23,42,0.5)]"
             style={{
               left: '72.1641%',
               top: '28.9020%',
@@ -514,7 +519,7 @@ export const LightsOutOverlay: React.FC<LightsOutOverlayProps> = ({
             <svg
               viewBox="-24 -24 48 48"
               fill="none"
-              className="w-full h-full block drop-shadow-[0_4px_10px_rgba(15,23,42,0.5)]"
+              className="w-full h-full block sapro-gear-pinion-ccw"
             >
               <defs>
                 <radialGradient id="sapro-pearl-face" cx="0" cy="0" r="20" gradientUnits="userSpaceOnUse">
@@ -522,6 +527,20 @@ export const LightsOutOverlay: React.FC<LightsOutOverlayProps> = ({
                   <stop offset="72%" stopColor="#ECE6FA" />
                   <stop offset="100%" stopColor="#DCD2F4" />
                 </radialGradient>
+              </defs>
+              <g transform={`rotate(${SECONDARY_GEAR_PHASE_DEG})`}>
+                <path d={SECONDARY_GEAR_OUTER_PATH} fill="#C2B5E4" fillRule="evenodd" />
+                <path d={SECONDARY_GEAR_INNER_PATH} fill="url(#sapro-pearl-face)" fillRule="evenodd" />
+              </g>
+            </svg>
+
+            {/* Stationary 3D sunken recess + raised violet collar ring */}
+            <svg
+              viewBox="-24 -24 48 48"
+              fill="none"
+              className="absolute inset-0 w-full h-full block pointer-events-none"
+            >
+              <defs>
                 <linearGradient id="sapro-pearl-well" x1="-8" y1="-8" x2="8" y2="8" gradientUnits="userSpaceOnUse">
                   <stop offset="0%" stopColor="#B4A6DB" />
                   <stop offset="55%" stopColor="#D3C8EE" />
@@ -533,15 +552,6 @@ export const LightsOutOverlay: React.FC<LightsOutOverlayProps> = ({
                   <stop offset="100%" stopColor="#5534D1" />
                 </linearGradient>
               </defs>
-
-              <g className="sapro-gear-pinion-ccw">
-                <g transform={`rotate(${SECONDARY_GEAR_PHASE_DEG})`}>
-                  <path d={SECONDARY_GEAR_OUTER_PATH} fill="#C2B5E4" fillRule="evenodd" />
-                  <path d={SECONDARY_GEAR_INNER_PATH} fill="url(#sapro-pearl-face)" fillRule="evenodd" />
-                </g>
-              </g>
-
-              {/* Stationary 3D sunken recess + raised violet collar ring */}
               <path d={SECONDARY_GEAR_WELL_PATH} fill="url(#sapro-pearl-well)" fillRule="evenodd" />
               <circle cx="0" cy="0" r="10.35" stroke="#9F90CC" strokeWidth="0.65" strokeOpacity="0.45" />
               <path d={SECONDARY_GEAR_COLLAR_PATH} fill="url(#sapro-violet-collar)" fillRule="evenodd" />

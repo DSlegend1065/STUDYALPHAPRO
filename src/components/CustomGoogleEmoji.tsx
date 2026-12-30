@@ -388,6 +388,22 @@ const SUBJECT_FOLDER_THEMES: Record<string, SubjectFolderEmojiTheme> = {
     glyphColor: '#78350F',
     tag: 'SKT'
   },
+  sanskrit_shemushi: {
+    backColor: '#B45309',
+    frontColor: '#FDE68A',
+    paperColor: '#FFFBEB',
+    strokeColor: '#92400E',
+    glyphColor: '#78350F',
+    tag: 'SKT-S'
+  },
+  sanskrit_manika: {
+    backColor: '#C2410C',
+    frontColor: '#FED7AA',
+    paperColor: '#FFF7ED',
+    strokeColor: '#9A3412',
+    glyphColor: '#7C2D12',
+    tag: 'SKT-M'
+  },
   it: {
     backColor: '#0891B2',
     frontColor: '#67E8F9',
@@ -430,7 +446,9 @@ export function normalizeSubjectEmojiKey(subjectId: string, title?: string): str
   if (t.includes('hindi b') || t.includes('hindi-b')) return 'hindi_b';
   if (t.includes('hindi a') || t.includes('hindi-a')) return 'hindi_a';
   if (t.includes('hindi')) return 'hindi';
-  if (t.includes('sanskrit')) return 'sanskrit';
+  if (t.includes('shemushi') || t.includes('शेमुषी')) return 'sanskrit_shemushi';
+  if (t.includes('manika') || t.includes('मणिका')) return 'sanskrit_manika';
+  if (t.includes('sanskrit') || t.includes('संस्कृत')) return 'sanskrit';
   if (t.includes('it') || t.includes('computer') || t.includes('info')) return 'it';
   if (t.includes('marathon') || t.includes('one shot')) return 'marathon';
   return 'default';

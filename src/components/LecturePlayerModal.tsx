@@ -5698,6 +5698,7 @@ export const LecturePlayerModal: React.FC<LecturePlayerModalProps> = ({
               <YouTubeAmbientGlow
                 videoRef={videoRef}
                 variant="portrait"
+                allowCssBlur
                 active={ambientModeEnabled && !isFullscreen && !isRotatedLandscape}
                 streamKey={`${material.id}-${directVideoSrc || ''}`}
               />
@@ -5731,6 +5732,7 @@ export const LecturePlayerModal: React.FC<LecturePlayerModalProps> = ({
                 <YouTubeAmbientGlow
                   videoRef={videoRef}
                   variant="fullscreen"
+                  allowCssBlur={!isRotatedLandscape}
                   active={ambientModeEnabled}
                   streamKey={`${material.id}-${directVideoSrc || ''}`}
                   onAmbientColorChange={setAmbientLineColor}
@@ -7529,17 +7531,17 @@ export const LecturePlayerModal: React.FC<LecturePlayerModalProps> = ({
                         }}
                       >
                         {/* Left Controls (left to right): Play/Pause, Forward, Backward, Mute Icon, Time */}
-                        <div className="flex items-center gap-0.5 sm:gap-1 shrink-0">
+                        <div className="flex items-center gap-0.5 sm:gap-1.5 md:gap-2 shrink-0">
                           <button
                             type="button"
                             onClick={handleTogglePlay}
                             aria-label={isPlaying ? 'Pause' : 'Play'}
-                            className="no-liquid w-7 h-7 sm:w-9 sm:h-9 rounded-full hover:bg-white/12 text-white flex items-center justify-center cursor-pointer shrink-0 transition-colors"
+                            className="no-liquid w-8 h-8 sm:w-9 sm:h-9 md:w-10 md:h-10 lg:w-11 lg:h-11 rounded-full hover:bg-white/12 text-white flex items-center justify-center cursor-pointer shrink-0 transition-colors"
                           >
                             {isPlaying ? (
-                              <Pause className="w-[15px] h-[15px] sm:w-[18px] sm:h-[18px] fill-current" />
+                              <Pause className="w-[16px] h-[16px] sm:w-[18px] sm:h-[18px] md:w-5 md:h-5 fill-current" />
                             ) : (
-                              <Play className="w-[15px] h-[15px] sm:w-[18px] sm:h-[18px] fill-current ml-0.5" />
+                              <Play className="w-[16px] h-[16px] sm:w-[18px] sm:h-[18px] md:w-5 md:h-5 fill-current ml-0.5" />
                             )}
                           </button>
 
@@ -7550,13 +7552,13 @@ export const LecturePlayerModal: React.FC<LecturePlayerModalProps> = ({
                               disabled={!nextLecture}
                               aria-label={nextLecture ? `Forward: ${nextLecture.title}` : 'No next lecture'}
                               title={nextLecture ? `Forward: ${nextLecture.title}` : 'No next lecture'}
-                              className={`no-liquid w-7 h-7 sm:w-9 sm:h-9 rounded-full flex items-center justify-center shrink-0 transition-colors ${
+                              className={`no-liquid w-8 h-8 sm:w-9 sm:h-9 md:w-10 md:h-10 lg:w-11 lg:h-11 rounded-full flex items-center justify-center shrink-0 transition-colors ${
                                 nextLecture
                                   ? 'hover:bg-white/12 text-white cursor-pointer'
                                   : 'text-white/30 cursor-not-allowed'
                               }`}
                             >
-                              <SkipForward className="w-[15px] h-[15px] sm:w-[18px] sm:h-[18px]" />
+                              <SkipForward className="w-[16px] h-[16px] sm:w-[18px] sm:h-[18px] md:w-5 md:h-5" />
                             </button>
                           )}
 
@@ -7567,13 +7569,13 @@ export const LecturePlayerModal: React.FC<LecturePlayerModalProps> = ({
                               disabled={!previousLecture}
                               aria-label={previousLecture ? `Backward: ${previousLecture.title}` : 'No previous lecture'}
                               title={previousLecture ? `Backward: ${previousLecture.title}` : 'No previous lecture'}
-                              className={`no-liquid w-7 h-7 sm:w-9 sm:h-9 rounded-full flex items-center justify-center shrink-0 transition-colors ${
+                              className={`no-liquid w-8 h-8 sm:w-9 sm:h-9 md:w-10 md:h-10 lg:w-11 lg:h-11 rounded-full flex items-center justify-center shrink-0 transition-colors ${
                                 previousLecture
                                   ? 'hover:bg-white/12 text-white cursor-pointer'
                                   : 'text-white/30 cursor-not-allowed'
                               }`}
                             >
-                              <SkipBack className="w-[15px] h-[15px] sm:w-[18px] sm:h-[18px]" />
+                              <SkipBack className="w-[16px] h-[16px] sm:w-[18px] sm:h-[18px] md:w-5 md:h-5" />
                             </button>
                           )}
 
@@ -7581,16 +7583,16 @@ export const LecturePlayerModal: React.FC<LecturePlayerModalProps> = ({
                             type="button"
                             onClick={handleToggleMute}
                             aria-label={isMuted ? 'Unmute' : 'Mute'}
-                            className="no-liquid w-7 h-7 sm:w-9 sm:h-9 rounded-full hover:bg-white/12 text-white flex items-center justify-center cursor-pointer shrink-0 transition-colors"
+                            className="no-liquid w-8 h-8 sm:w-9 sm:h-9 md:w-10 md:h-10 lg:w-11 lg:h-11 rounded-full hover:bg-white/12 text-white flex items-center justify-center cursor-pointer shrink-0 transition-colors"
                           >
                             {isMuted || volume === 0 ? (
-                              <VolumeX className="w-[15px] h-[15px] sm:w-[18px] sm:h-[18px]" />
+                              <VolumeX className="w-[16px] h-[16px] sm:w-[18px] sm:h-[18px] md:w-5 md:h-5" />
                             ) : (
-                              <Volume2 className="w-[15px] h-[15px] sm:w-[18px] sm:h-[18px]" />
+                              <Volume2 className="w-[16px] h-[16px] sm:w-[18px] sm:h-[18px] md:w-5 md:h-5" />
                             )}
                           </button>
 
-                          <span className="pl-0.5 sm:pl-1.5 text-[10px] sm:text-xs font-medium text-white tabular-nums whitespace-nowrap shrink-0">
+                          <span className="pl-0.5 sm:pl-1.5 text-[11px] sm:text-xs md:text-[13px] font-medium text-white tabular-nums whitespace-nowrap shrink-0">
                             {formatTime(effectiveTime)}
                             <span className="text-white/50 mx-0.5 sm:mx-1">/</span>
                             <span className="text-white/80">{formatTime(effectiveTotalDuration)}</span>
@@ -7598,7 +7600,7 @@ export const LecturePlayerModal: React.FC<LecturePlayerModalProps> = ({
                         </div>
 
                         {/* Right Controls: Fullscreen Reactions, Cast/Screen Share, 3-Dots Settings, PiP, Fullscreen */}
-                        <div className="flex items-center gap-0.5 sm:gap-1 shrink-0">
+                        <div className="flex items-center gap-0.5 sm:gap-1.5 md:gap-2 shrink-0">
                           {(isFullscreen || isRotatedLandscape) && (
                             <>
                               <button
@@ -7611,19 +7613,19 @@ export const LecturePlayerModal: React.FC<LecturePlayerModalProps> = ({
                                 aria-label="Like lecture"
                                 aria-pressed={engagement.myReaction === 'like'}
                                 title="Like"
-                                className={`no-liquid h-7 sm:h-9 px-2 rounded-full inline-flex items-center gap-1 cursor-pointer shrink-0 transition-colors tabular-nums ${
+                                className={`no-liquid h-8 sm:h-9 md:h-10 lg:h-11 px-2.5 sm:px-3 md:px-3.5 rounded-full inline-flex items-center gap-1.5 cursor-pointer shrink-0 transition-colors tabular-nums ${
                                   engagement.myReaction === 'like'
                                     ? 'bg-white text-black'
                                     : 'text-white hover:bg-white/12'
                                 }`}
                               >
                                 <ThumbsUp
-                                  className={`w-[14px] h-[14px] sm:w-[16px] sm:h-[16px] shrink-0 ${
+                                  className={`w-[15px] h-[15px] sm:w-[17px] sm:h-[17px] md:w-[18px] md:h-[18px] shrink-0 ${
                                     engagement.myReaction === 'like' ? 'fill-current' : ''
                                   }`}
                                 />
                                 {engagement.stats.likeCount > 0 && (
-                                  <span className="text-[10.5px] sm:text-[11px] font-semibold">
+                                  <span className="text-[11px] sm:text-xs md:text-[13px] font-semibold">
                                     {formatCompactCount(engagement.stats.likeCount)}
                                   </span>
                                 )}
@@ -7639,14 +7641,14 @@ export const LecturePlayerModal: React.FC<LecturePlayerModalProps> = ({
                                 aria-label="Dislike lecture"
                                 aria-pressed={engagement.myReaction === 'dislike'}
                                 title="Dislike"
-                                className={`no-liquid w-7 h-7 sm:w-9 sm:h-9 rounded-full inline-flex items-center justify-center cursor-pointer shrink-0 transition-colors ${
+                                className={`no-liquid w-8 h-8 sm:w-9 sm:h-9 md:w-10 md:h-10 lg:w-11 lg:h-11 rounded-full inline-flex items-center justify-center cursor-pointer shrink-0 transition-colors ${
                                   engagement.myReaction === 'dislike'
                                     ? 'bg-white text-black'
                                     : 'text-white hover:bg-white/12'
                                 }`}
                               >
                                 <ThumbsDown
-                                  className={`w-[14px] h-[14px] sm:w-[16px] sm:h-[16px] shrink-0 ${
+                                  className={`w-[15px] h-[15px] sm:w-[17px] sm:h-[17px] md:w-[18px] md:h-[18px] shrink-0 ${
                                     engagement.myReaction === 'dislike' ? 'fill-current' : ''
                                   }`}
                                 />
@@ -7663,15 +7665,15 @@ export const LecturePlayerModal: React.FC<LecturePlayerModalProps> = ({
                                 aria-label="Toggle comments panel"
                                 aria-expanded={commentsDrawerOpen}
                                 title="Comments"
-                                className={`no-liquid h-7 sm:h-9 px-2 rounded-full inline-flex items-center gap-1 cursor-pointer shrink-0 transition-colors tabular-nums ${
+                                className={`no-liquid h-8 sm:h-9 md:h-10 lg:h-11 px-2.5 sm:px-3 md:px-3.5 rounded-full inline-flex items-center gap-1.5 cursor-pointer shrink-0 transition-colors tabular-nums ${
                                   commentsDrawerOpen
                                     ? 'bg-white text-black'
                                     : 'text-white hover:bg-white/12'
                                 }`}
                               >
-                                <MessageSquare className="w-[14px] h-[14px] sm:w-[16px] sm:h-[16px] shrink-0" />
+                                <MessageSquare className="w-[15px] h-[15px] sm:w-[17px] sm:h-[17px] md:w-[18px] md:h-[18px] shrink-0" />
                                 {engagement.stats.commentCount > 0 && (
-                                  <span className="text-[10.5px] sm:text-[11px] font-semibold">
+                                  <span className="text-[11px] sm:text-xs md:text-[13px] font-semibold">
                                     {formatCompactCount(engagement.stats.commentCount)}
                                   </span>
                                 )}
@@ -7685,9 +7687,9 @@ export const LecturePlayerModal: React.FC<LecturePlayerModalProps> = ({
                             onClick={() => void handleCastOrShareScreen()}
                             aria-label="Cast or Share Screen"
                             title="Cast / Share screen"
-                            className="no-liquid w-7 h-7 sm:w-9 sm:h-9 rounded-full hover:bg-white/12 text-white flex items-center justify-center cursor-pointer shrink-0 transition-colors"
+                            className="no-liquid w-8 h-8 sm:w-9 sm:h-9 md:w-10 md:h-10 lg:w-11 lg:h-11 rounded-full hover:bg-white/12 text-white flex items-center justify-center cursor-pointer shrink-0 transition-colors"
                           >
-                            <Cast className="w-[15px] h-[15px] sm:w-[17px] sm:h-[17px]" />
+                            <Cast className="w-[16px] h-[16px] sm:w-[18px] sm:h-[18px] md:w-[19px] md:h-[19px]" />
                           </button>
 
                           {/* 3-Dots Settings Toggle (opens minimal row strip below video in portrait or floating bar in fullscreen) */}
@@ -7702,13 +7704,13 @@ export const LecturePlayerModal: React.FC<LecturePlayerModalProps> = ({
                             aria-label="More settings"
                             aria-expanded={moreMenuView !== null}
                             title="Settings"
-                            className={`no-liquid w-7 h-7 sm:w-9 sm:h-9 rounded-full flex items-center justify-center cursor-pointer transition-colors shrink-0 ${
+                            className={`no-liquid w-8 h-8 sm:w-9 sm:h-9 md:w-10 md:h-10 lg:w-11 lg:h-11 rounded-full flex items-center justify-center cursor-pointer transition-colors shrink-0 ${
                               moreMenuView !== null
                                 ? 'bg-emerald-500 text-white'
                                 : 'hover:bg-white/12 text-white'
                             }`}
                           >
-                            <MoreVertical className="w-[15px] h-[15px] sm:w-[17px] sm:h-[17px]" />
+                            <MoreVertical className="w-[16px] h-[16px] sm:w-[18px] sm:h-[18px] md:w-[19px] md:h-[19px]" />
                           </button>
 
                           {typeof document !== 'undefined' && 'pictureInPictureEnabled' in document && (
@@ -7717,9 +7719,9 @@ export const LecturePlayerModal: React.FC<LecturePlayerModalProps> = ({
                               onClick={handleTogglePiP}
                               aria-label="Picture in Picture"
                               title="Picture in Picture"
-                              className="no-liquid w-7 h-7 sm:w-9 sm:h-9 rounded-full hover:bg-white/12 text-white flex items-center justify-center cursor-pointer shrink-0 transition-colors"
+                              className="no-liquid w-8 h-8 sm:w-9 sm:h-9 md:w-10 md:h-10 lg:w-11 lg:h-11 rounded-full hover:bg-white/12 text-white flex items-center justify-center cursor-pointer shrink-0 transition-colors"
                             >
-                              <PictureInPicture2 className="w-[15px] h-[15px] sm:w-[17px] sm:h-[17px]" />
+                              <PictureInPicture2 className="w-[16px] h-[16px] sm:w-[18px] sm:h-[18px] md:w-[19px] md:h-[19px]" />
                             </button>
                           )}
 
@@ -7728,12 +7730,12 @@ export const LecturePlayerModal: React.FC<LecturePlayerModalProps> = ({
                             onClick={handleToggleFullscreen}
                             aria-label="Fullscreen"
                             title="Fullscreen"
-                            className="no-liquid w-7 h-7 sm:w-9 sm:h-9 rounded-full hover:bg-white/12 text-white flex items-center justify-center cursor-pointer shrink-0 transition-colors"
+                            className="no-liquid w-8 h-8 sm:w-9 sm:h-9 md:w-10 md:h-10 lg:w-11 lg:h-11 rounded-full hover:bg-white/12 text-white flex items-center justify-center cursor-pointer shrink-0 transition-colors"
                           >
                             {isFullscreen || isRotatedLandscape ? (
-                              <Minimize className="w-[15px] h-[15px] sm:w-[17px] sm:h-[17px]" />
+                              <Minimize className="w-[16px] h-[16px] sm:w-[18px] sm:h-[18px] md:w-[19px] md:h-[19px]" />
                             ) : (
-                              <Maximize className="w-[15px] h-[15px] sm:w-[17px] sm:h-[17px]" />
+                              <Maximize className="w-[16px] h-[16px] sm:w-[18px] sm:h-[18px] md:w-[19px] md:h-[19px]" />
                             )}
                           </button>
                         </div>
@@ -7904,43 +7906,43 @@ export const LecturePlayerModal: React.FC<LecturePlayerModalProps> = ({
               )}
               </div>
             </div>
-            {/* Portrait Minimal Row Settings Bar (Zero Clipping on Android/Smartphones!) */}
+            {/* Portrait Minimal Row Settings Bar (Zero Clipping on Android/Smartphones & spacious on Tablet/PC) */}
             {!isFullscreen && !isRotatedLandscape && moreMenuView !== null && (
               <div
                 data-hud-control="true"
                 onPointerDown={(e) => e.stopPropagation()}
                 onClick={(e) => e.stopPropagation()}
-                className="relative z-10 shrink-0 w-full bg-[#161a22]/90 backdrop-blur-md border-b border-white/10 px-3 py-2.5 text-white"
+                className="relative z-10 shrink-0 w-full max-w-[1280px] mx-auto bg-[#161a22]/90 backdrop-blur-md border-b border-white/10 px-3.5 sm:px-5 md:px-7 py-2.5 md:py-3 text-white"
               >
                 {moreMenuView === 'root' && (
-                  <div className="flex items-center gap-2 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+                  <div className="flex items-center gap-2 md:gap-2.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
                     <button
                       type="button"
                       onClick={handleToggleAmbientMode}
-                      className={`no-liquid h-8 px-3 rounded-full text-xs font-semibold inline-flex items-center gap-1.5 shrink-0 cursor-pointer border transition-colors ${
+                      className={`no-liquid h-8 sm:h-9 md:h-10 px-3 sm:px-4 rounded-full text-xs sm:text-[13px] font-semibold inline-flex items-center gap-1.5 shrink-0 cursor-pointer border transition-colors ${
                         ambientModeEnabled
                           ? 'bg-emerald-500/20 border-emerald-400/45 text-emerald-200'
                           : 'bg-white/8 border-white/12 text-white/85 hover:bg-white/15'
                       }`}
                     >
-                      <Sparkles className="w-3.5 h-3.5 shrink-0" />
+                      <Sparkles className="w-3.5 h-3.5 md:w-4 md:h-4 shrink-0" />
                       <span>Ambient</span>
                     </button>
                     <button
                       type="button"
                       onClick={() => setMoreMenuView('speed')}
-                      className="no-liquid h-8 px-3 rounded-full bg-white/8 hover:bg-white/15 border border-white/12 text-white text-xs font-semibold inline-flex items-center gap-1.5 shrink-0 cursor-pointer transition-colors tabular-nums"
+                      className="no-liquid h-8 sm:h-9 md:h-10 px-3 sm:px-4 rounded-full bg-white/8 hover:bg-white/15 border border-white/12 text-white text-xs sm:text-[13px] font-semibold inline-flex items-center gap-1.5 shrink-0 cursor-pointer transition-colors tabular-nums"
                     >
-                      <Gauge className="w-3.5 h-3.5 shrink-0" />
+                      <Gauge className="w-3.5 h-3.5 md:w-4 md:h-4 shrink-0" />
                       <span>Speed: {playbackRate === 1 ? '1x' : `${playbackRate}x`}</span>
                     </button>
                     {canSelectQuality && (
                       <button
                         type="button"
                         onClick={() => setMoreMenuView('quality')}
-                        className="no-liquid h-8 px-3 rounded-full bg-white/8 hover:bg-white/15 border border-white/12 text-white text-xs font-semibold inline-flex items-center gap-1.5 shrink-0 cursor-pointer transition-colors tabular-nums"
+                        className="no-liquid h-8 sm:h-9 md:h-10 px-3 sm:px-4 rounded-full bg-white/8 hover:bg-white/15 border border-white/12 text-white text-xs sm:text-[13px] font-semibold inline-flex items-center gap-1.5 shrink-0 cursor-pointer transition-colors tabular-nums"
                       >
-                        <SlidersHorizontal className="w-3.5 h-3.5 shrink-0" />
+                        <SlidersHorizontal className="w-3.5 h-3.5 md:w-4 md:h-4 shrink-0" />
                         <span>
                           Quality:{' '}
                           {(useHlsMode || useDashMode) && adaptiveQualities.length > 1
@@ -7953,9 +7955,9 @@ export const LecturePlayerModal: React.FC<LecturePlayerModalProps> = ({
                       <button
                         type="button"
                         onClick={() => setMoreMenuView('audio')}
-                        className="no-liquid h-8 px-3 rounded-full bg-white/8 hover:bg-white/15 border border-white/12 text-white text-xs font-semibold inline-flex items-center gap-1.5 shrink-0 cursor-pointer transition-colors"
+                        className="no-liquid h-8 sm:h-9 md:h-10 px-3 sm:px-4 rounded-full bg-white/8 hover:bg-white/15 border border-white/12 text-white text-xs sm:text-[13px] font-semibold inline-flex items-center gap-1.5 shrink-0 cursor-pointer transition-colors"
                       >
-                        <Headphones className="w-3.5 h-3.5 shrink-0" />
+                        <Headphones className="w-3.5 h-3.5 md:w-4 md:h-4 shrink-0" />
                         <span>Audio</span>
                       </button>
                     )}
@@ -7966,9 +7968,9 @@ export const LecturePlayerModal: React.FC<LecturePlayerModalProps> = ({
                           void handleTogglePiP();
                           setMoreMenuView(null);
                         }}
-                        className="no-liquid h-8 px-3 rounded-full bg-white/8 hover:bg-white/15 border border-white/12 text-white text-xs font-semibold inline-flex items-center gap-1.5 shrink-0 cursor-pointer transition-colors"
+                        className="no-liquid h-8 sm:h-9 md:h-10 px-3 sm:px-4 rounded-full bg-white/8 hover:bg-white/15 border border-white/12 text-white text-xs sm:text-[13px] font-semibold inline-flex items-center gap-1.5 shrink-0 cursor-pointer transition-colors"
                       >
-                        <PictureInPicture2 className="w-3.5 h-3.5 shrink-0" />
+                        <PictureInPicture2 className="w-3.5 h-3.5 md:w-4 md:h-4 shrink-0" />
                         <span>PiP</span>
                       </button>
                     )}
@@ -7976,9 +7978,9 @@ export const LecturePlayerModal: React.FC<LecturePlayerModalProps> = ({
                       type="button"
                       onClick={() => setMoreMenuView(null)}
                       aria-label="Close settings"
-                      className="no-liquid ml-auto w-7 h-7 rounded-full bg-white/10 hover:bg-white/20 text-white/80 flex items-center justify-center shrink-0 cursor-pointer transition-colors"
+                      className="no-liquid ml-auto w-8 h-8 md:w-9 md:h-9 rounded-full bg-white/10 hover:bg-white/20 text-white/80 flex items-center justify-center shrink-0 cursor-pointer transition-colors"
                     >
-                      <X className="w-3.5 h-3.5" />
+                      <X className="w-3.5 h-3.5 md:w-4 md:h-4" />
                     </button>
                   </div>
                 )}
@@ -8152,7 +8154,7 @@ export const LecturePlayerModal: React.FC<LecturePlayerModalProps> = ({
               <div
                 data-hud-control="true"
                 onPointerDown={(e) => e.stopPropagation()}
-                className="relative z-10 w-full shrink-0 bg-transparent border-b border-white/[0.08] px-3.5 sm:px-4 py-2 flex items-center justify-between gap-2"
+                className="relative z-10 w-full max-w-[1280px] mx-auto shrink-0 bg-transparent border-b border-white/[0.08] px-3.5 sm:px-5 md:px-7 lg:px-8 py-2 md:py-2.5 flex items-center justify-between gap-2 md:gap-3"
               >
                 <button
                   type="button"
@@ -8160,13 +8162,13 @@ export const LecturePlayerModal: React.FC<LecturePlayerModalProps> = ({
                   disabled={!previousLecture}
                   aria-label={previousLecture ? `Previous lecture: ${previousLecture.title}` : 'No previous lecture'}
                   title={previousLecture ? `Previous: ${previousLecture.title}` : 'No previous lecture'}
-                  className={`no-liquid flex-1 min-w-0 h-9 px-3 rounded-xl border inline-flex items-center justify-start gap-2 text-xs font-semibold transition-colors ${
+                  className={`no-liquid flex-1 min-w-0 h-9 sm:h-10 md:h-11 px-3 sm:px-4 rounded-xl border inline-flex items-center justify-start gap-2 text-xs sm:text-[13px] md:text-sm font-semibold transition-colors ${
                     previousLecture
                       ? 'bg-white/[0.08] hover:bg-white/[0.14] border-white/12 text-white cursor-pointer backdrop-blur-sm'
                       : 'bg-white/[0.03] border-white/[0.06] text-white/35 cursor-not-allowed'
                   }`}
                 >
-                  <SkipBack className="w-3.5 h-3.5 shrink-0" />
+                  <SkipBack className="w-3.5 h-3.5 md:w-4 md:h-4 shrink-0" />
                   <span className="truncate">
                     {previousLecture ? `Prev: ${previousLecture.title}` : 'Previous Lecture'}
                   </span>
@@ -8177,7 +8179,7 @@ export const LecturePlayerModal: React.FC<LecturePlayerModalProps> = ({
                   disabled={!nextLecture}
                   aria-label={nextLecture ? `Next lecture: ${nextLecture.title}` : 'No next lecture'}
                   title={nextLecture ? `Next: ${nextLecture.title}` : 'No next lecture'}
-                  className={`no-liquid flex-1 min-w-0 h-9 px-3 rounded-xl border inline-flex items-center justify-end gap-2 text-xs font-semibold transition-colors ${
+                  className={`no-liquid flex-1 min-w-0 h-9 sm:h-10 md:h-11 px-3 sm:px-4 rounded-xl border inline-flex items-center justify-end gap-2 text-xs sm:text-[13px] md:text-sm font-semibold transition-colors ${
                     nextLecture
                       ? 'bg-white/[0.08] hover:bg-white/[0.14] border-white/12 text-white cursor-pointer backdrop-blur-sm'
                       : 'bg-white/[0.03] border-white/[0.06] text-white/35 cursor-not-allowed'
@@ -8186,7 +8188,7 @@ export const LecturePlayerModal: React.FC<LecturePlayerModalProps> = ({
                   <span className="truncate text-right">
                     {nextLecture ? `Next: ${nextLecture.title}` : 'Next Lecture'}
                   </span>
-                  <SkipForward className="w-3.5 h-3.5 shrink-0" />
+                  <SkipForward className="w-3.5 h-3.5 md:w-4 md:h-4 shrink-0" />
                 </button>
               </div>
             )}

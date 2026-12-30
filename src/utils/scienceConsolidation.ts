@@ -89,25 +89,31 @@ export function isSeparateScienceBranch(rawValue: string | undefined | null): bo
   return hasSubDiscipline && tokens.every((t) => scienceSubTokens.has(t));
 }
 
-const BATCH_LANGUAGE_TARGET_BY_PARENT: Record<string, Record<'hindi' | 'english', string>> = {
-  aarambh: { hindi: 'hindi', english: 'english' },
-  next_toppers: { hindi: 'hindi', english: 'english' },
-  abhay_26: { hindi: 'abhay_hindi', english: 'abhay_english' },
-  udaan_10: { hindi: 'udaan_hindi', english: 'udaan_english' },
-  project_45: { hindi: 'p45_hindi', english: 'p45_english' }
+const BATCH_LANGUAGE_TARGET_BY_PARENT: Record<string, Record<'hindi' | 'english' | 'sanskrit', string>> = {
+  aarambh: { hindi: 'hindi', english: 'english', sanskrit: 'sanskrit' },
+  next_toppers: { hindi: 'hindi', english: 'english', sanskrit: 'sanskrit' },
+  abhay_26: { hindi: 'abhay_hindi', english: 'abhay_english', sanskrit: 'abhay_sanskrit' },
+  udaan_10: { hindi: 'udaan_hindi', english: 'udaan_english', sanskrit: 'udaan_sanskrit' },
+  project_45: { hindi: 'p45_hindi', english: 'p45_english', sanskrit: 'p45_sanskrit' }
 };
 
-export type LanguageCourseTrackId = 'hindi_a' | 'hindi_b' | 'english_a' | 'english_b';
+export type LanguageCourseTrackId =
+  | 'hindi_a'
+  | 'hindi_b'
+  | 'english_a'
+  | 'english_b'
+  | 'sanskrit_shemushi'
+  | 'sanskrit_manika';
 
 export interface LanguageCourseTrackMeta {
   id: LanguageCourseTrackId;
-  parentBaseKey: 'hindi' | 'english';
+  parentBaseKey: 'hindi' | 'english' | 'sanskrit';
   title: string;
   code: string;
   subtitle: string;
 }
 
-const LANGUAGE_TRACKS_BY_PARENT: Record<'hindi' | 'english', LanguageCourseTrackMeta[]> = {
+const LANGUAGE_TRACKS_BY_PARENT: Record<'hindi' | 'english' | 'sanskrit', LanguageCourseTrackMeta[]> = {
   hindi: [
     {
       id: 'hindi_a',
@@ -139,6 +145,22 @@ const LANGUAGE_TRACKS_BY_PARENT: Record<'hindi' | 'english', LanguageCourseTrack
       code: 'ENG-B',
       subtitle: 'Course B · Footprints, Writing Skills & Practice'
     }
+  ],
+  sanskrit: [
+    {
+      id: 'sanskrit_shemushi',
+      parentBaseKey: 'sanskrit',
+      title: 'शेमुषी',
+      code: 'SKT-SHEMUSHI',
+      subtitle: 'Shemushi · शेमुषी पाठ, व्याकरण & प्रश्नोत्तर'
+    },
+    {
+      id: 'sanskrit_manika',
+      parentBaseKey: 'sanskrit',
+      title: 'मणिका',
+      code: 'SKT-MANIKA',
+      subtitle: 'Manika · मणिका पाठ, व्याकरण & प्रश्नोत्तर'
+    }
   ]
 };
 
@@ -146,6 +168,9 @@ function normalizePhraseForLanguageCheck(rawValue: string | undefined | null): s
   const raw = (rawValue || '')
     .replace(/[\u200B-\u200D\uFEFF]/g, '')
     .replace(/(?:हिन्दी|हिंदी)/g, 'hindi')
+    .replace(/संस्कृत/g, 'sanskrit')
+    .replace(/(?:शेमुषी|सेमुषी|शैमुषी)/g, 'shemushi')
+    .replace(/(?:मणिका|मानिका)/g, 'manika')
     .trim()
     .toLowerCase();
   if (!raw) return '';
@@ -164,7 +189,7 @@ function normalizePhraseForLanguageCheck(rawValue: string | undefined | null): s
       .replace(/^(?:subject|sub_batch|batch|custom|folder|nt|class10|class_10|10th|class_10th)[_-]/, '')
       .trim();
   }
-  if (!/_(?:course|hindi|english|batch|notes|a|b)$/i.test(unwrapped)) {
+  if (!/_(?:course|hindi|english|sanskrit|shemushi|manika|batch|notes|a|b)$/i.test(unwrapped)) {
     unwrapped = unwrapped
       .replace(/_[a-z0-9]{4,}$/, '')
       .trim();
@@ -187,18 +212,26 @@ const LANGUAGE_TRACK_PATTERNS = {
   englishB:
     /\benglish\s+(?:(?:class\s*)?(?:10|10th|2026|2027|cbse|new|old)\s+)*(?:course\s+b|b\s+course|b)\b|\bcourse\s+b\s+english\b/,
   englishCourseGeneric:
-    /\benglish\s+(?:[a-z0-9]+\s+){0,3}course\b|\bcourse\s+(?:a|b)\b.*\benglish\b/
+    /\benglish\s+(?:[a-z0-9]+\s+){0,3}course\b|\bcourse\s+(?:a|b)\b.*\benglish\b/,
+  sanskritShemushi: /\bshemushi\b/,
+  sanskritManika: /\bmanika\b/
 };
 
 /**
  * Matches standalone separated language course folders such as
  * "Hindi Course A", "Hindi Course A (Class 10)", "Hindi A", "Hindi B", "Hindi Course B",
- * "English A", "English Course A", etc.
- * Deliberately returns false for the unified "Hindi" and "English" parent folders.
+ * "English A", "English Course A", "Sanskrit Shemushi", "Sanskrit Manika", etc.
+ * Deliberately returns false for the unified "Hindi", "English", and "Sanskrit" parent folders.
  */
 export function isSeparateLanguageCourseFolder(rawValue: string | undefined | null): boolean {
   const normalized = normalizePhraseForLanguageCheck(rawValue);
-  if (!normalized || normalized === 'hindi' || normalized === 'english' || normalized === 'hinglish') {
+  if (
+    !normalized ||
+    normalized === 'hindi' ||
+    normalized === 'english' ||
+    normalized === 'hinglish' ||
+    normalized === 'sanskrit'
+  ) {
     return false;
   }
   return (
@@ -207,13 +240,15 @@ export function isSeparateLanguageCourseFolder(rawValue: string | undefined | nu
     LANGUAGE_TRACK_PATTERNS.hindiCourseGeneric.test(normalized) ||
     LANGUAGE_TRACK_PATTERNS.englishA.test(normalized) ||
     LANGUAGE_TRACK_PATTERNS.englishB.test(normalized) ||
-    LANGUAGE_TRACK_PATTERNS.englishCourseGeneric.test(normalized)
+    LANGUAGE_TRACK_PATTERNS.englishCourseGeneric.test(normalized) ||
+    LANGUAGE_TRACK_PATTERNS.sanskritShemushi.test(normalized) ||
+    LANGUAGE_TRACK_PATTERNS.sanskritManika.test(normalized)
   );
 }
 
 export function getLanguageCourseParentSubjectKey(
   rawValue: string | undefined | null
-): 'hindi' | 'english' | null {
+): 'hindi' | 'english' | 'sanskrit' | null {
   const normalized = normalizePhraseForLanguageCheck(rawValue);
   if (!normalized) return null;
   if (
@@ -231,6 +266,13 @@ export function getLanguageCourseParentSubjectKey(
     LANGUAGE_TRACK_PATTERNS.englishCourseGeneric.test(normalized)
   ) {
     return 'english';
+  }
+  if (
+    normalized === 'sanskrit' ||
+    LANGUAGE_TRACK_PATTERNS.sanskritShemushi.test(normalized) ||
+    LANGUAGE_TRACK_PATTERNS.sanskritManika.test(normalized)
+  ) {
+    return 'sanskrit';
   }
   return null;
 }
@@ -259,6 +301,12 @@ export function detectExplicitLanguageCourseTrack(
   if (LANGUAGE_TRACK_PATTERNS.englishA.test(normalized)) {
     return 'english_a';
   }
+  if (LANGUAGE_TRACK_PATTERNS.sanskritShemushi.test(normalized)) {
+    return 'sanskrit_shemushi';
+  }
+  if (LANGUAGE_TRACK_PATTERNS.sanskritManika.test(normalized)) {
+    return 'sanskrit_manika';
+  }
   return null;
 }
 
@@ -268,6 +316,7 @@ export function getLanguageCourseTracksForSubject(
   const base = getNormalizedSubjectBase(rawSubjectId);
   if (base === 'hindi') return LANGUAGE_TRACKS_BY_PARENT.hindi;
   if (base === 'english') return LANGUAGE_TRACKS_BY_PARENT.english;
+  if (base === 'sanskrit') return LANGUAGE_TRACKS_BY_PARENT.sanskrit;
   return [];
 }
 
@@ -310,6 +359,12 @@ export function resolveMaterialLanguageCourseTrack(
   if (parentKey === 'english' && (explicitCat === 'english_a' || explicitCat === 'english_b')) {
     return explicitCat;
   }
+  if (
+    parentKey === 'sanskrit' &&
+    (explicitCat === 'sanskrit_shemushi' || explicitCat === 'sanskrit_manika')
+  ) {
+    return explicitCat;
+  }
 
   const fromSubjectId = detectExplicitLanguageCourseTrack(subjLower);
   if (fromSubjectId && fromSubjectId.startsWith(parentKey)) {
@@ -327,7 +382,9 @@ export function resolveMaterialLanguageCourseTrack(
     return fromText;
   }
 
-  return parentKey === 'hindi' ? 'hindi_a' : 'english_a';
+  if (parentKey === 'hindi') return 'hindi_a';
+  if (parentKey === 'sanskrit') return 'sanskrit_shemushi';
+  return 'english_a';
 }
 
 export function resolveConsolidatedScienceSubjectId(
@@ -463,6 +520,9 @@ export function doesMaterialBelongToSubject(
   }
   if (targetBase === 'english') {
     return matBase === 'english';
+  }
+  if (targetBase === 'sanskrit') {
+    return matBase === 'sanskrit';
   }
 
   return matBase === targetBase;

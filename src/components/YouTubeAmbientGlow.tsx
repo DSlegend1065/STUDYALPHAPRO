@@ -4,13 +4,14 @@ interface YouTubeAmbientGlowProps {
   videoRef: React.RefObject<HTMLVideoElement | null>;
   active: boolean;
   variant?: 'portrait' | 'fullscreen';
+  allowCssBlur?: boolean;
   streamKey?: string;
   onAmbientColorChange?: (rgb: string | null) => void;
 }
 
 /**
  * Fast 2-pass separable box blur over a small RGBA buffer (48x27 = 1,296 px).
- * Two box-blur passes approximate a true Gaussian blur with zero CSS filter()
+ * Multiple passes approximate a true Gaussian blur with zero CSS filter()
  * GPU tile dropouts inside rotated mobile fullscreen layers.
  */
 function boxBlurRgba(
@@ -92,7 +93,7 @@ function liftPixelForAmbient(r: number, g: number, b: number): [number, number, 
 
   // Lift dim backgrounds gently into visible cinema glow range
   if (maxC < 175) {
-    const targetPeak = Math.min(185, maxC * 2.15 + 48);
+    const targetPeak = Math.min(192, maxC * 2.2 + 50);
     const scale = targetPeak / maxC;
     nr *= scale;
     ng *= scale;
@@ -101,15 +102,15 @@ function liftPixelForAmbient(r: number, g: number, b: number): [number, number, 
 
   // Subtle saturation lift so colors feel alive like YouTube Ambient Mode
   const avg = (nr + ng + nb) / 3;
-  const satBoost = maxC - minC < 16 ? 1.15 : 1.38;
+  const satBoost = maxC - minC < 16 ? 1.18 : 1.44;
   nr = Math.max(0, Math.min(255, avg + (nr - avg) * satBoost));
   ng = Math.max(0, Math.min(255, avg + (ng - avg) * satBoost));
   nb = Math.max(0, Math.min(255, avg + (nb - avg) * satBoost));
 
   return [
-    Math.round(Math.pow(nr / 255, 0.86) * 255),
-    Math.round(Math.pow(ng / 255, 0.86) * 255),
-    Math.round(Math.pow(nb / 255, 0.86) * 255)
+    Math.round(Math.pow(nr / 255, 0.85) * 255),
+    Math.round(Math.pow(ng / 255, 0.85) * 255),
+    Math.round(Math.pow(nb / 255, 0.85) * 255)
   ];
 }
 
@@ -118,20 +119,23 @@ const SAMPLE_H = 27;
 
 /**
  * Real YouTube Ambient Mode:
- * Draws live video frames onto a 48x27 canvas, runs a true multi-pass 2D Gaussian
- * blur across the actual spatial video colors (no static CSS gradient strips),
- * and smoothly fades out past the frame edges.
+ * Draws live video frames onto a 48x27 canvas, runs multi-pass Gaussian blur
+ * (3-pass separable box blur for CORS streams, multi-step mipmap pyramid for
+ * cross-origin streams + hardware CSS Gaussian blur when non-rotated),
+ * and smoothly diffuses down to the top of the Comments section in portrait mode.
  */
 export const YouTubeAmbientGlow: React.FC<YouTubeAmbientGlowProps> = ({
   videoRef,
   active,
   variant = 'portrait',
+  allowCssBlur = true,
   streamKey,
   onAmbientColorChange
 }) => {
   const sampleCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const displayCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const midCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const tinyCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const onAmbientColorChangeRef = useRef(onAmbientColorChange);
   onAmbientColorChangeRef.current = onAmbientColorChange;
 
@@ -162,9 +166,15 @@ export const YouTubeAmbientGlow: React.FC<YouTubeAmbientGlowProps> = ({
     }
     if (!midCanvasRef.current && typeof document !== 'undefined') {
       const mc = document.createElement('canvas');
-      mc.width = 18;
-      mc.height = 10;
+      mc.width = 20;
+      mc.height = 11;
       midCanvasRef.current = mc;
+    }
+    if (!tinyCanvasRef.current && typeof document !== 'undefined') {
+      const tc = document.createElement('canvas');
+      tc.width = 9;
+      tc.height = 5;
+      tinyCanvasRef.current = tc;
     }
 
     let stopped = false;
@@ -176,58 +186,62 @@ export const YouTubeAmbientGlow: React.FC<YouTubeAmbientGlowProps> = ({
     const paintTaintedBlur = (vid: HTMLVideoElement) => {
       const dc = displayCanvasRef.current;
       const mc = midCanvasRef.current;
+      const tc = tinyCanvasRef.current;
       if (!dc || vid.readyState < 2 || vid.videoWidth <= 0 || vid.videoHeight <= 0) return;
       const dCtx = dc.getContext('2d');
       if (!dCtx) return;
 
       try {
-        // Draw at 48x27 with luminance lift via 'screen' + real 2D canvas filter blur when supported
-        dCtx.save();
-        dCtx.imageSmoothingEnabled = true;
-        dCtx.imageSmoothingQuality = 'high';
-        dCtx.globalCompositeOperation = 'source-over';
-        dCtx.globalAlpha = 1;
-        dCtx.clearRect(0, 0, dc.width, dc.height);
-        dCtx.drawImage(vid, 0, 0, dc.width, dc.height);
-
-        dCtx.globalCompositeOperation = 'screen';
-        for (let pass = 0; pass < 3; pass++) {
-          dCtx.globalAlpha = 0.85;
-          dCtx.drawImage(vid, 0, 0, dc.width, dc.height);
-        }
-
-        // Apply multi-pass 18x10 -> 48x27 soft blur in 2D canvas (+ ctx.filter if available)
-        if (mc) {
+        // Multi-step mipmap pyramid (video -> 20x11 -> 9x5 -> 20x11 -> 48x27)
+        // Guarantees silky spatial color diffusion on 100% of browsers (even iOS Safari where ctx.filter is ignored)
+        if (mc && tc) {
           const mCtx = mc.getContext('2d');
-          if (mCtx) {
+          const tCtx = tc.getContext('2d');
+          if (mCtx && tCtx) {
             mCtx.imageSmoothingEnabled = true;
             mCtx.imageSmoothingQuality = 'high';
-            mCtx.clearRect(0, 0, mc.width, mc.height);
-            try {
-              if ('filter' in mCtx) {
-                (mCtx as CanvasRenderingContext2D & { filter: string }).filter =
-                  'blur(2px) saturate(1.35)';
-              }
-            } catch {}
-            mCtx.drawImage(dc, 0, 0, mc.width, mc.height);
-            try {
-              if ('filter' in mCtx) {
-                (mCtx as CanvasRenderingContext2D & { filter: string }).filter = 'none';
-              }
-            } catch {}
+            tCtx.imageSmoothingEnabled = true;
+            tCtx.imageSmoothingQuality = 'high';
 
+            mCtx.clearRect(0, 0, mc.width, mc.height);
+            mCtx.drawImage(vid, 0, 0, mc.width, mc.height);
+
+            tCtx.clearRect(0, 0, tc.width, tc.height);
+            tCtx.drawImage(mc, 0, 0, tc.width, tc.height);
+
+            mCtx.clearRect(0, 0, mc.width, mc.height);
+            mCtx.drawImage(tc, 0, 0, mc.width, mc.height);
+
+            dCtx.save();
+            dCtx.imageSmoothingEnabled = true;
+            dCtx.imageSmoothingQuality = 'high';
             dCtx.globalCompositeOperation = 'source-over';
             dCtx.globalAlpha = 1;
             dCtx.clearRect(0, 0, dc.width, dc.height);
             try {
               if ('filter' in dCtx) {
                 (dCtx as CanvasRenderingContext2D & { filter: string }).filter =
-                  'blur(4px) saturate(1.25)';
+                  'blur(3px) saturate(1.4) brightness(1.22)';
               }
             } catch {}
             dCtx.drawImage(mc, 0, 0, dc.width, dc.height);
+            try {
+              if ('filter' in dCtx) {
+                (dCtx as CanvasRenderingContext2D & { filter: string }).filter = 'none';
+              }
+            } catch {}
+            dCtx.restore();
+            hasPaintedRef.current = true;
+            setHasFrame(true);
+            return;
           }
         }
+
+        dCtx.save();
+        dCtx.imageSmoothingEnabled = true;
+        dCtx.imageSmoothingQuality = 'high';
+        dCtx.clearRect(0, 0, dc.width, dc.height);
+        dCtx.drawImage(vid, 0, 0, dc.width, dc.height);
         dCtx.restore();
         hasPaintedRef.current = true;
         setHasFrame(true);
@@ -275,11 +289,12 @@ export const YouTubeAmbientGlow: React.FC<YouTubeAmbientGlowProps> = ({
           avgN++;
         }
 
-        // True 2-pass separable Gaussian-like blur directly on the 48x27 pixel buffer
-        const pass1 = boxBlurRgba(data, SAMPLE_W, SAMPLE_H, 4);
-        const pass2 = boxBlurRgba(pass1, SAMPLE_W, SAMPLE_H, 3);
+        // True 3-pass separable Gaussian blur directly on the 48x27 pixel buffer
+        const pass1 = boxBlurRgba(data, SAMPLE_W, SAMPLE_H, 5);
+        const pass2 = boxBlurRgba(pass1, SAMPLE_W, SAMPLE_H, 4);
+        const pass3 = boxBlurRgba(pass2, SAMPLE_W, SAMPLE_H, 3);
         const outImg = new ImageData(
-          new Uint8ClampedArray(pass2),
+          new Uint8ClampedArray(pass3),
           SAMPLE_W,
           SAMPLE_H
         );
@@ -301,7 +316,7 @@ export const YouTubeAmbientGlow: React.FC<YouTubeAmbientGlowProps> = ({
         hasPaintedRef.current = true;
         setHasFrame(true);
       } catch {
-        // Cross-origin video without CORS headers -> switch to tainted 2D blur mode
+        // Cross-origin video without CORS headers -> switch to mipmap-pyramid tainted blur mode
         taintedMode = true;
         paintTaintedBlur(vid);
       }
@@ -367,7 +382,7 @@ export const YouTubeAmbientGlow: React.FC<YouTubeAmbientGlowProps> = ({
       className={
         variant === 'fullscreen'
           ? 'pointer-events-none absolute inset-0 z-0 overflow-hidden select-none'
-          : 'pointer-events-none absolute -top-6 -inset-x-6 -bottom-36 z-0 overflow-visible select-none'
+          : 'pointer-events-none absolute -top-3 inset-x-0 -bottom-[170px] md:-bottom-[192px] z-0 overflow-hidden select-none'
       }
     >
       <canvas
@@ -378,7 +393,7 @@ export const YouTubeAmbientGlow: React.FC<YouTubeAmbientGlowProps> = ({
           hasFrame
             ? variant === 'fullscreen'
               ? 'opacity-82'
-              : 'opacity-72'
+              : 'opacity-80'
             : 'opacity-0'
         }`}
         style={
@@ -390,6 +405,8 @@ export const YouTubeAmbientGlow: React.FC<YouTubeAmbientGlowProps> = ({
                 width: '120%',
                 height: '120%',
                 imageRendering: 'auto',
+                filter: allowCssBlur ? 'blur(34px) saturate(1.45)' : undefined,
+                transform: allowCssBlur ? 'translateZ(0)' : undefined,
                 WebkitMaskImage:
                   'radial-gradient(ellipse 96% 96% at 50% 50%, #000 58%, rgba(0,0,0,0.45) 84%, transparent 100%)',
                 maskImage:
@@ -398,19 +415,28 @@ export const YouTubeAmbientGlow: React.FC<YouTubeAmbientGlowProps> = ({
               }
             : {
                 position: 'absolute',
-                top: '-8%',
-                left: '-10%',
-                width: '120%',
-                height: '132%',
+                top: '-2%',
+                left: '-6%',
+                width: '112%',
+                height: '100%',
                 imageRendering: 'auto',
-                WebkitMaskImage:
-                  'radial-gradient(ellipse 92% 84% at 50% 34%, #000 32%, rgba(0,0,0,0.52) 64%, transparent 98%)',
-                maskImage:
-                  'radial-gradient(ellipse 92% 84% at 50% 34%, #000 32%, rgba(0,0,0,0.52) 64%, transparent 98%)',
+                filter: allowCssBlur ? 'blur(44px) saturate(1.55) brightness(1.18)' : undefined,
+                transform: allowCssBlur ? 'translateZ(0)' : undefined,
                 willChange: 'opacity'
               }
         }
       />
+      {/* Height-independent bottom fade anchored directly to the bleed zone so it touches the Comments card cleanly on every viewport */}
+      {variant === 'portrait' && (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-0 bottom-0 h-[176px] md:h-[198px]"
+          style={{
+            background:
+              'linear-gradient(to bottom, transparent 0%, rgba(15, 15, 15, 0.16) 28%, rgba(15, 15, 15, 0.52) 60%, rgba(15, 15, 15, 0.86) 84%, #0f0f0f 100%)'
+          }}
+        />
+      )}
     </div>
   );
 };

@@ -246,6 +246,18 @@ const FADED_SUBJECT_PALETTES: Record<string, FadedSubjectPalette> = {
     lightBase: '#FBF3E4',
     darkBase: '#211A11'
   },
+  sanskrit_shemushi: {
+    lightWash: 'rgba(252, 243, 224, 0.84)',
+    darkWash: 'rgba(52, 39, 22, 0.82)',
+    lightBase: '#FBF3E4',
+    darkBase: '#211A11'
+  },
+  sanskrit_manika: {
+    lightWash: 'rgba(254, 236, 220, 0.84)',
+    darkWash: 'rgba(54, 34, 20, 0.82)',
+    lightBase: '#FCEFE4',
+    darkBase: '#231710'
+  },
   it: {
     lightWash: 'rgba(224, 244, 250, 0.84)',
     darkWash: 'rgba(20, 46, 54, 0.82)',
@@ -376,6 +388,8 @@ export const FolderIcon: React.FC<FolderIconProps> = ({
       case 'hindi_b':
         return Languages;
       case 'sanskrit':
+      case 'sanskrit_shemushi':
+      case 'sanskrit_manika':
         return BookOpen;
       case 'sst':
         return Globe2;

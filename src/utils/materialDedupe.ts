@@ -232,7 +232,9 @@ export function getMaterialCanonicalKeys(mat: DedupeCandidateLike): CanonicalMat
     rawTrack === 'hindi_a' ||
     rawTrack === 'hindi_b' ||
     rawTrack === 'english_a' ||
-    rawTrack === 'english_b'
+    rawTrack === 'english_b' ||
+    rawTrack === 'sanskrit_shemushi' ||
+    rawTrack === 'sanskrit_manika'
       ? rawTrack
       : '';
   const subFolderKey = normalizeDedupeSubFolderKey(mat.subFolderId, mat.type, primaryUrl);
