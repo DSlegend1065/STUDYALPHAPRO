@@ -179,6 +179,7 @@ const MainAppContent: React.FC = () => {
   const preLectureUrlRef = useRef<string | null>(null);
   const defaultDocTitleRef = useRef<string | null>(null);
   const wasLectureOpenRef = useRef<boolean>(false);
+  const enteredViaLectureDeepLinkRef = useRef<boolean>(false);
 
   // Restore cached selectedSubjectId and selectedSubFolderId on initial mount
   useEffect(() => {
@@ -250,6 +251,7 @@ const MainAppContent: React.FC = () => {
     }
 
     lectureDeepLinkHandledRef.current = true;
+    enteredViaLectureDeepLinkRef.current = true;
     markIntroPlayedThisSession();
     markDeviceWelcomeAnimationsSeen();
     setBootStage('done');
@@ -260,7 +262,7 @@ const MainAppContent: React.FC = () => {
     setActivePreviewMaterial(target);
   }, [studyMaterials, lightsOutEnabled, isAdmin, setActivePreviewMaterial]);
 
-  // Keep the browser top address bar (/lecture/<id>) and tab title synced with the open lecture
+  // Keep every in-app lecture on the unified /lecture URL (preserving /lecture/<id> only for direct deep-link entries)
   useEffect(() => {
     if (typeof window === 'undefined' || typeof document === 'undefined') return;
     const isLectureModalOpen = Boolean(
@@ -276,13 +278,16 @@ const MainAppContent: React.FC = () => {
       document.title = `${activePreviewMaterial.title} | Study Alpha pro`;
 
       const currentIsLectureUrl =
+        window.location.pathname === '/lecture' ||
         /^\/lecture\//.test(window.location.pathname) ||
         new URLSearchParams(window.location.search).has('lecture');
       if (!currentIsLectureUrl && preLectureUrlRef.current === null) {
         preLectureUrlRef.current = `${window.location.pathname}${window.location.search}${window.location.hash}`;
       }
 
-      const targetPath = `/lecture/${encodeURIComponent(activePreviewMaterial.id)}`;
+      const targetPath = enteredViaLectureDeepLinkRef.current
+        ? `/lecture/${encodeURIComponent(activePreviewMaterial.id)}`
+        : '/lecture';
       if (`${window.location.pathname}${window.location.search}` !== targetPath) {
         window.history.replaceState(null, '', targetPath);
       }
@@ -292,11 +297,13 @@ const MainAppContent: React.FC = () => {
 
     if (wasLectureOpenRef.current) {
       wasLectureOpenRef.current = false;
+      enteredViaLectureDeepLinkRef.current = false;
       if (defaultDocTitleRef.current !== null) {
         document.title = defaultDocTitleRef.current;
         defaultDocTitleRef.current = null;
       }
       if (
+        window.location.pathname === '/lecture' ||
         /^\/lecture\//.test(window.location.pathname) ||
         new URLSearchParams(window.location.search).has('lecture')
       ) {

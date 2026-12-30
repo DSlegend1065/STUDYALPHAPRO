@@ -7661,6 +7661,45 @@ async function startServer() {
       });
     });
 
+    app.get('/lecture', (req, res) => {
+      const indexHtmlPath = path.join(distPath, 'index.html');
+      if (!fs.existsSync(indexHtmlPath)) {
+        res.status(404).send('Build output not found');
+        return;
+      }
+      let html = fs.readFileSync(indexHtmlPath, 'utf8');
+      try {
+        const origin = resolveSeoBaseOrigin(req);
+        const pageUrl = `${origin}/lecture`;
+        const pageTitle = 'Video Lectures — Aarambh & Abhay Batch | Study Alpha pro';
+        const desc = 'Watch video lectures from Aarambh and Abhay batches on Study Alpha pro.';
+        const safeTitle = escapeXml(pageTitle);
+        const safeDesc = escapeXml(desc);
+        const safeUrl = escapeXml(pageUrl);
+        html = html
+          .replace(/<title>[\s\S]*?<\/title>/i, `<title>${safeTitle}</title>`)
+          .replace(
+            /<meta name="description" content="[^"]*"\s*\/?>/i,
+            `<meta name="description" content="${safeDesc}" />`
+          )
+          .replace(
+            /<meta property="og:title" content="[^"]*"\s*\/?>/i,
+            `<meta property="og:title" content="${safeTitle}" />`
+          )
+          .replace(
+            /<meta property="og:description" content="[^"]*"\s*\/?>/i,
+            `<meta property="og:description" content="${safeDesc}" />`
+          )
+          .replace(
+            '</head>',
+            `  <link rel="canonical" href="${safeUrl}" />\n    <meta property="og:url" content="${safeUrl}" />\n  </head>`
+          );
+      } catch {}
+      res.setHeader('Content-Type', 'text/html; charset=utf-8');
+      res.setHeader('Cache-Control', 'no-cache');
+      res.status(200).send(html);
+    });
+
     app.get('/lecture/:materialId', async (req, res) => {
       const indexHtmlPath = path.join(distPath, 'index.html');
       if (!fs.existsSync(indexHtmlPath)) {
