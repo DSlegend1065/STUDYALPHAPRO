@@ -7149,7 +7149,18 @@ async function startServer() {
   });
 
   const resolveSeoBaseOrigin = (req: express.Request): string => {
-    const fallbackOrigin = 'https://ais-pre-jcm5j7yfiwqrbp37btgim3-484179140346.asia-southeast1.run.app';
+    const fallbackOrigin = 'https://studyalphapro.wasmer.app';
+    const reqOrigin = getRequestPublicOrigin(req);
+    if (reqOrigin) {
+      try {
+        const parsed = new URL(reqOrigin);
+        const host = parsed.hostname.toLowerCase();
+        const isLocal = host === 'localhost' || host === '127.0.0.1' || host === '0.0.0.0';
+        if (!isLocal && (parsed.protocol === 'https:' || parsed.protocol === 'http:')) {
+          return parsed.origin;
+        }
+      } catch {}
+    }
     const rawEnvOrigin = String(process.env.APP_URL || '').trim();
     if (rawEnvOrigin) {
       try {
@@ -7159,16 +7170,7 @@ async function startServer() {
         }
       } catch {}
     }
-    const reqOrigin = getRequestPublicOrigin(req);
-    if (reqOrigin) {
-      try {
-        const parsed = new URL(reqOrigin);
-        if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
-          return parsed.origin;
-        }
-      } catch {}
-    }
-    return fallbackOrigin;
+    return reqOrigin || fallbackOrigin;
   };
 
   const escapeXml = (val: string): string =>

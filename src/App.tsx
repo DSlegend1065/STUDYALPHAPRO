@@ -176,6 +176,9 @@ const MainAppContent: React.FC = () => {
   const [homeEnterPulse, setHomeEnterPulse] = useState<number>(0);
   const prevModeSwitchRef = useRef<typeof modeSwitchTransition>(modeSwitchTransition);
   const lectureDeepLinkHandledRef = useRef<boolean>(false);
+  const preLectureUrlRef = useRef<string | null>(null);
+  const defaultDocTitleRef = useRef<string | null>(null);
+  const wasLectureOpenRef = useRef<boolean>(false);
 
   // Restore cached selectedSubjectId and selectedSubFolderId on initial mount
   useEffect(() => {
@@ -256,6 +259,52 @@ const MainAppContent: React.FC = () => {
     setIsTelegramModalOpen(false);
     setActivePreviewMaterial(target);
   }, [studyMaterials, lightsOutEnabled, isAdmin, setActivePreviewMaterial]);
+
+  // Keep the browser top address bar (/lecture/<id>) and tab title synced with the open lecture
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof document === 'undefined') return;
+    const isLectureModalOpen = Boolean(
+      activePreviewMaterial &&
+        activePreviewMaterial.type !== 'photo' &&
+        activePreviewMaterial.subFolderId !== 'photos'
+    );
+
+    if (isLectureModalOpen && activePreviewMaterial) {
+      if (defaultDocTitleRef.current === null) {
+        defaultDocTitleRef.current = document.title;
+      }
+      document.title = `${activePreviewMaterial.title} | Study Alpha pro`;
+
+      const currentIsLectureUrl =
+        /^\/lecture\//.test(window.location.pathname) ||
+        new URLSearchParams(window.location.search).has('lecture');
+      if (!currentIsLectureUrl && preLectureUrlRef.current === null) {
+        preLectureUrlRef.current = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+      }
+
+      const targetPath = `/lecture/${encodeURIComponent(activePreviewMaterial.id)}`;
+      if (`${window.location.pathname}${window.location.search}` !== targetPath) {
+        window.history.replaceState(null, '', targetPath);
+      }
+      wasLectureOpenRef.current = true;
+      return;
+    }
+
+    if (wasLectureOpenRef.current) {
+      wasLectureOpenRef.current = false;
+      if (defaultDocTitleRef.current !== null) {
+        document.title = defaultDocTitleRef.current;
+        defaultDocTitleRef.current = null;
+      }
+      if (
+        /^\/lecture\//.test(window.location.pathname) ||
+        new URLSearchParams(window.location.search).has('lecture')
+      ) {
+        window.history.replaceState(null, '', preLectureUrlRef.current || '/');
+      }
+      preLectureUrlRef.current = null;
+    }
+  }, [activePreviewMaterial]);
 
   useEffect(() => {
     if (modeSwitchTransition) {
@@ -807,25 +856,11 @@ const MainAppContent: React.FC = () => {
               emitCrispBlurTransition('micro');
               setPreservePlayerFullscreen(Boolean(keepFs));
               setActivePreviewMaterial(nextMat);
-              if (
-                typeof window !== 'undefined' &&
-                (/^\/lecture\//.test(window.location.pathname) ||
-                  new URLSearchParams(window.location.search).has('lecture'))
-              ) {
-                window.history.replaceState(null, '', `/lecture/${encodeURIComponent(nextMat.id)}`);
-              }
             }}
             onClose={() => {
               emitCrispBlurTransition('micro');
               setPreservePlayerFullscreen(false);
               setActivePreviewMaterial(null);
-              if (
-                typeof window !== 'undefined' &&
-                (/^\/lecture\//.test(window.location.pathname) ||
-                  new URLSearchParams(window.location.search).has('lecture'))
-              ) {
-                window.history.replaceState(null, '', '/');
-              }
             }}
           />
         ) : null}
