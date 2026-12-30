@@ -8,6 +8,17 @@ import dns from 'node:dns/promises';
 import { Readable } from 'node:stream';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { initializeApp, getApps } from 'firebase/app';
+import {
+  getFirestore,
+  collection,
+  doc,
+  getDoc,
+  getDocs,
+  query,
+  limit,
+  startAfter
+} from 'firebase/firestore';
 import {
   GeminiManagerError,
   diagnoseGlitchDualGemini,
@@ -7256,6 +7267,8 @@ async function startServer() {
   let firebaseClientConfigCache: {
     projectId: string;
     apiKey: string;
+    authDomain?: string;
+    appId?: string;
     firestoreDatabaseId: string;
   } | null | undefined = undefined;
 
@@ -7267,6 +7280,7 @@ async function startServer() {
         const parsed = JSON.parse(fs.readFileSync(cfgPath, 'utf8'));
         if (parsed?.projectId && parsed?.apiKey && parsed?.firestoreDatabaseId) {
           firebaseClientConfigCache = {
+            ...parsed,
             projectId: String(parsed.projectId),
             apiKey: String(parsed.apiKey),
             firestoreDatabaseId: String(parsed.firestoreDatabaseId)
@@ -7279,16 +7293,9 @@ async function startServer() {
     return null;
   };
 
-  const readFirestoreString = (fields: Record<string, any>, key: string): string => {
-    const val = fields?.[key];
-    if (!val || typeof val !== 'object') return '';
-    if (typeof val.stringValue === 'string') return val.stringValue.trim();
-    if (typeof val.timestampValue === 'string') return val.timestampValue.trim();
-    return '';
-  };
-
-  const readFirestoreBool = (fields: Record<string, any>, key: string): boolean => {
-    return Boolean(fields?.[key]?.booleanValue === true);
+  const readDocString = (data: Record<string, any>, key: string): string => {
+    const val = data?.[key];
+    return typeof val === 'string' ? val.trim() : '';
   };
 
   const extractYtIdForSitemap = (rawUrl: string): string => {
@@ -7307,32 +7314,36 @@ async function startServer() {
     return match ? match[1] : '';
   };
 
-  const fetchFirestoreCollectionDocs = async (collectionName: string, maxPages = 6): Promise<any[]> => {
+  const getSitemapFirestoreDb = () => {
     const cfg = getFirebaseClientConfig();
-    if (!cfg) return [];
-    const docs: any[] = [];
-    let pageToken = '';
+    if (!cfg) return null;
+    const appName = 'server-sitemap-reader';
+    const app = getApps().find((a) => a.name === appName) || initializeApp(cfg, appName);
+    return getFirestore(app, cfg.firestoreDatabaseId);
+  };
+
+  const fetchFirestoreCollectionDocs = async (
+    collectionName: string,
+    maxPages = 6
+  ): Promise<Array<{ docId: string; data: Record<string, any> }>> => {
+    const db = getSitemapFirestoreDb();
+    if (!db) return [];
+    const rows: Array<{ docId: string; data: Record<string, any> }> = [];
+    let lastSnap: any = null;
+    const pageSize = 300;
     for (let page = 0; page < maxPages; page++) {
-      const params = new URLSearchParams({
-        key: cfg.apiKey,
-        pageSize: '300'
-      });
-      if (pageToken) params.set('pageToken', pageToken);
-      const url = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(
-        cfg.projectId
-      )}/databases/${encodeURIComponent(
-        cfg.firestoreDatabaseId
-      )}/documents/${encodeURIComponent(collectionName)}?${params.toString()}`;
-      const resp = await fetch(url, { signal: AbortSignal.timeout(8000) });
-      if (!resp.ok) break;
-      const json: any = await resp.json();
-      if (Array.isArray(json?.documents)) {
-        docs.push(...json.documents);
+      const q = lastSnap
+        ? query(collection(db, collectionName), startAfter(lastSnap), limit(pageSize))
+        : query(collection(db, collectionName), limit(pageSize));
+      const snap = await getDocs(q);
+      if (snap.empty) break;
+      for (const d of snap.docs) {
+        rows.push({ docId: d.id, data: d.data() });
       }
-      if (!json?.nextPageToken) break;
-      pageToken = String(json.nextPageToken);
+      if (snap.size < pageSize) break;
+      lastSnap = snap.docs[snap.docs.length - 1];
     }
-    return docs;
+    return rows;
   };
 
   const LECTURE_SITEMAP_CACHE_TTL_MS = 30 * 60 * 1000;
@@ -7348,18 +7359,22 @@ async function startServer() {
 
     lectureSitemapInflight = (async () => {
       try {
-        const [materialDocs, folderDocs] = await Promise.all([
+        const db = getSitemapFirestoreDb();
+        const [materialDocs, customFolderSnap] = await Promise.all([
           fetchFirestoreCollectionDocs('studyMaterials', 8),
-          fetchFirestoreCollectionDocs('customFolders', 2)
+          db ? getDoc(doc(db, 'liveMaterialsConfig', 'customFolders')).catch(() => null) : Promise.resolve(null)
         ]);
 
         const folderParentMap = new Map<string, string>();
-        for (const doc of folderDocs) {
-          const fields = doc?.fields || {};
-          const docId = String(doc?.name || '').split('/').pop() || '';
-          const id = readFirestoreString(fields, 'id') || docId;
-          const parentId = readFirestoreString(fields, 'parentId').toLowerCase();
-          if (id && parentId) folderParentMap.set(id.toLowerCase(), parentId);
+        const customFolderList = customFolderSnap?.exists()
+          ? customFolderSnap.data()?.folders
+          : [];
+        if (Array.isArray(customFolderList)) {
+          for (const cf of customFolderList) {
+            const id = readDocString(cf, 'id');
+            const parentId = readDocString(cf, 'parentId').toLowerCase();
+            if (id && parentId) folderParentMap.set(id.toLowerCase(), parentId);
+          }
         }
 
         const resolveBatch = (subjectId: string): 'Aarambh' | 'Abhay' | null => {
@@ -7393,23 +7408,20 @@ async function startServer() {
         const seenIds = new Set<string>();
         const results: SitemapVideoLecture[] = [];
 
-        for (const doc of materialDocs) {
-          const fields = doc?.fields || {};
-          const docId = String(doc?.name || '').split('/').pop() || '';
-          const id = (readFirestoreString(fields, 'id') || docId).trim();
+        for (const { docId, data } of materialDocs) {
+          const id = (readDocString(data, 'id') || docId).trim();
           if (!id || seenIds.has(id)) continue;
-          if (readFirestoreBool(fields, 'isDeleted') || readFirestoreBool(fields, 'deleted')) {
+          if (data?.isDeleted === true || data?.deleted === true) {
             continue;
           }
 
-          const subjectId = readFirestoreString(fields, 'subjectId');
+          const subjectId = readDocString(data, 'subjectId');
           const batch = resolveBatch(subjectId);
           if (!batch) continue;
 
-          const rawType = readFirestoreString(fields, 'type').toLowerCase();
-          const rawSub = readFirestoreString(fields, 'subFolderId').toLowerCase();
-          const rawUrl =
-            readFirestoreString(fields, 'driveUrl') || readFirestoreString(fields, 'pdfUrl');
+          const rawType = readDocString(data, 'type').toLowerCase();
+          const rawSub = readDocString(data, 'subFolderId').toLowerCase();
+          const rawUrl = readDocString(data, 'driveUrl') || readDocString(data, 'pdfUrl');
           if (!rawUrl || !/^https?:\/\//i.test(rawUrl)) continue;
 
           const ytId = extractYtIdForSitemap(rawUrl);
@@ -7425,15 +7437,15 @@ async function startServer() {
             continue;
           }
 
-          const title = readFirestoreString(fields, 'title') || 'Video Lecture';
-          const chapter = readFirestoreString(fields, 'chapter');
-          const rawDesc = readFirestoreString(fields, 'description');
+          const title = readDocString(data, 'title') || 'Video Lecture';
+          const chapter = readDocString(data, 'chapter');
+          const rawDesc = readDocString(data, 'description');
           const description = (
             rawDesc ||
-            `Watch ${title}${chapter ? ` (${chapter})` : ''} from ${batch} Batch on Study Alpha pro.`
+            `Watch ${title}${chapter ? ` (${chapter})` : ''} from ${batch} Batch on Study Alpha Pro.`
           ).slice(0, 1800);
 
-          const rawThumb = readFirestoreString(fields, 'thumbnailUrl');
+          const rawThumb = readDocString(data, 'thumbnailUrl');
           const fallbackCover =
             SUBJECT_COVER_PATHS[subjectId.toLowerCase()] ||
             (batch === 'Abhay' ? '/covers/nt/abhay_science.jpg' : '/covers/nt/aarambh_science.jpg');
@@ -7460,7 +7472,7 @@ async function startServer() {
             }
           }
 
-          const rawCreated = readFirestoreString(fields, 'createdAt') || String(doc?.updateTime || '');
+          const rawCreated = readDocString(data, 'createdAt') || readDocString(data, 'updatedAt');
           const parsedDate = rawCreated ? new Date(rawCreated) : new Date();
           const pubDateIso = Number.isNaN(parsedDate.getTime())
             ? new Date().toISOString()

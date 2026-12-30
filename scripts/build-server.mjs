@@ -41,5 +41,13 @@ await build({
   logLevel: 'info'
 });
 
+import { generateStaticLecturesSitemap } from './generate-lectures-sitemap.mjs';
+
 const sizeKb = (fs.statSync(outFile).size / 1024).toFixed(1);
 console.log(`Built production Express server bundle: dist/server.mjs (${sizeKb} KB)`);
+
+try {
+  await generateStaticLecturesSitemap();
+} catch (err) {
+  console.warn('Skipped build-time lectures-sitemap.xml refresh:', err?.message || err);
+}

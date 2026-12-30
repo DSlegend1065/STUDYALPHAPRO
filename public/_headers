@@ -11,5 +11,13 @@
 /manifest.json
   Cache-Control: public, max-age=3600
 
+/sitemap.xml
+  Content-Type: application/xml; charset=utf-8
+  Cache-Control: public, max-age=1800
+
+/lectures-sitemap.xml
+  Content-Type: application/xml; charset=utf-8
+  Cache-Control: public, max-age=1800
+
 /assets/*
   Cache-Control: public, max-age=31536000, immutable
