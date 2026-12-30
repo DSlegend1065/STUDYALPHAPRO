@@ -2539,9 +2539,12 @@ html[data-ui-mode="sudharshan"] .solid-liquid-glass-dock,
 }
 
 @media (any-hover: hover) {
+  .dark .nt-web-card:not(.sapro-hover-scope > *):hover,
+  .old-ui-active .nt-web-card:not(.sapro-hover-scope > *):hover {
+    transform: translate3d(0, -1px, 0);
+  }
   .dark .nt-web-card:hover,
   .old-ui-active .nt-web-card:hover {
-    transform: translate3d(0, -1px, 0);
     border-color: #10b981;
     box-shadow: 0 8px 22px -10px rgba(16, 185, 129, 0.28);
   }

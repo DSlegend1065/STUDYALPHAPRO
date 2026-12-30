@@ -19,6 +19,7 @@ import {
   resolveMaterialCategoryFolderId
 } from '../utils/scienceConsolidation';
 import { auth, db, handleFirestoreError, OperationType } from '../firebase/config';
+import { notifyNewLectureAlert } from '../utils/liveClassroomService';
 import { verifyAdminPortalPassword } from '../services/adminPasswordService';
 import {
   clearAdminBearerToken,
@@ -1870,6 +1871,8 @@ export const StudyProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const inFlightDeleteIdsRef = useRef<Set<string>>(new Set());
   const autoPurgedIdsRef = useRef<Set<string>>(new Set());
   const lastMaterialsSigRef = useRef<string>('');
+  const knownLectureIdsRef = useRef<Set<string>>(new Set());
+  const lectureAlertsPrimedRef = useRef<boolean>(false);
   const lastServerIndexSigRef = useRef<string>('');
   const serverOverlayMaterialsRef = useRef<StudyMaterial[]>([]);
   const serverDeletedIdsRef = useRef<Set<string>>(new Set());
@@ -2449,6 +2452,41 @@ export const StudyProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       );
 
       const awaitingFullDrain = needsRemainingPages && !didDrainRemainingPagesRef.current;
+
+      if (!isFromCache && !awaitingFullDrain) {
+        if (!lectureAlertsPrimedRef.current) {
+          incoming.forEach((m) => {
+            if (m?.id) knownLectureIdsRef.current.add(m.id);
+          });
+          lectureAlertsPrimedRef.current = true;
+        } else {
+          const freshLectures = incoming.filter(
+            (m) =>
+              m?.id &&
+              !knownLectureIdsRef.current.has(m.id) &&
+              !inFlightUploadIdsRef.current.has(m.id) &&
+              (m.type === 'video' || (m.subFolderId || '').toLowerCase() === 'lecture')
+          );
+          incoming.forEach((m) => {
+            if (m?.id) knownLectureIdsRef.current.add(m.id);
+          });
+          if (freshLectures.length > 0) {
+            const newest = freshLectures[0];
+            const subjectLabel =
+              INITIAL_SUBJECTS.find(
+                (s) => s.id.toLowerCase() === (newest.subjectId || '').toLowerCase()
+              )?.title ||
+              newest.subjectId ||
+              'Study Alpha Pro';
+            void notifyNewLectureAlert({
+              id: newest.id,
+              title: newest.title,
+              subjectName: subjectLabel,
+              thumbnailUrl: newest.thumbnailUrl
+            });
+          }
+        }
+      }
 
       setMaterials((curr) => {
         const inFlightLocal = curr.filter(

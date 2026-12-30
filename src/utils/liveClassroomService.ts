@@ -122,6 +122,49 @@ if (typeof window !== 'undefined' && 'serviceWorker' in navigator) {
   });
 }
 
+const LECTURE_ALERTS_SUB_KEY = 'sapro_lecture_alerts_subscribed';
+const NOTIFIED_LECTURE_IDS_KEY = 'sapro_notified_lecture_ids_v1';
+
+export function isLectureAlertsSubscribed(): boolean {
+  if (typeof window === 'undefined') return false;
+  try {
+    return localStorage.getItem(LECTURE_ALERTS_SUB_KEY) === 'true';
+  } catch {
+    return false;
+  }
+}
+
+export function setLectureAlertsSubscribed(enabled: boolean): void {
+  if (typeof window === 'undefined') return;
+  try {
+    localStorage.setItem(LECTURE_ALERTS_SUB_KEY, enabled ? 'true' : 'false');
+  } catch {}
+}
+
+function hasNotifiedLectureId(lectureId: string): boolean {
+  try {
+    const raw = localStorage.getItem(NOTIFIED_LECTURE_IDS_KEY);
+    if (!raw) return false;
+    const list = JSON.parse(raw);
+    return Array.isArray(list) && list.includes(lectureId);
+  } catch {
+    return false;
+  }
+}
+
+function markLectureIdNotified(lectureId: string): void {
+  try {
+    const raw = localStorage.getItem(NOTIFIED_LECTURE_IDS_KEY);
+    const prev = raw ? JSON.parse(raw) : [];
+    const next = Array.isArray(prev) ? prev.filter((x: unknown) => typeof x === 'string') : [];
+    if (!next.includes(lectureId)) {
+      next.push(lectureId);
+      if (next.length > 200) next.splice(0, next.length - 200);
+      localStorage.setItem(NOTIFIED_LECTURE_IDS_KEY, JSON.stringify(next));
+    }
+  } catch {}
+}
+
 /**
  * Check browser notification permission status
  */
@@ -133,22 +176,53 @@ export function getNotificationPermissionStatus(): NotificationPermission {
 }
 
 /**
+ * Prompt Chrome/browser notification permission directly inside a user click gesture
+ * before any awaited async calls so browsers reliably show the permission dialog.
+ */
+export function requestBrowserNotificationPermissionSync(): Promise<NotificationPermission> {
+  if (typeof window === 'undefined' || !('Notification' in window)) {
+    return Promise.resolve('denied');
+  }
+  if (Notification.permission === 'granted') {
+    return Promise.resolve('granted');
+  }
+  if (Notification.permission === 'denied') {
+    return Promise.resolve('denied');
+  }
+  try {
+    const maybePromise = Notification.requestPermission();
+    void registerServiceWorker().catch(() => {});
+    if (maybePromise && typeof maybePromise.then === 'function') {
+      return maybePromise.catch(() => 'denied');
+    }
+    return Promise.resolve(Notification.permission);
+  } catch {
+    return Promise.resolve('denied');
+  }
+}
+
+/**
  * Request browser push notification access from user
  */
-export async function requestLiveNotificationPermission(): Promise<NotificationPermission> {
+export async function requestLiveNotificationPermission(options?: {
+  welcomeTitle?: string;
+  welcomeBody?: string;
+}): Promise<NotificationPermission> {
   if (typeof window === 'undefined' || !('Notification' in window)) {
     return 'denied';
   }
   try {
-    await registerServiceWorker();
-    const permission = await Notification.requestPermission();
+    const permission = await requestBrowserNotificationPermissionSync();
+    await registerServiceWorker().catch(() => {});
     if (permission === 'granted') {
-      triggerNativeNotification({
+      await triggerNativeNotification({
         id: 'welcome_' + Date.now(),
-        title: 'Live Class Alerts Active',
-        body: 'You will receive real-time notifications on this device when teachers start a live class.',
+        title: options?.welcomeTitle || 'Live Class Alerts Active',
+        body:
+          options?.welcomeBody ||
+          'You will receive real-time notifications on this device when teachers start a live class.',
         subjectName: 'Study Alpha pro',
-        customImageUrl: '/thunder-logo.svg',
+        customImageUrl: '/a_polished_high_contrast_futuristic_neon_gaming.png',
         timestamp: Date.now()
       });
     }
@@ -157,6 +231,33 @@ export async function requestLiveNotificationPermission(): Promise<NotificationP
     console.warn('Failed to request notification permission:', e);
     return 'denied';
   }
+}
+
+/**
+ * Trigger a browser notification when a new lecture is added live (for subscribed users).
+ */
+export async function notifyNewLectureAlert(params: {
+  id: string;
+  title: string;
+  subjectName: string;
+  thumbnailUrl?: string;
+}): Promise<void> {
+  if (!params.id || !params.title) return;
+  if (!isLectureAlertsSubscribed()) return;
+  if (typeof window === 'undefined' || !('Notification' in window)) return;
+  if (Notification.permission !== 'granted') return;
+  if (hasNotifiedLectureId(params.id)) return;
+
+  markLectureIdNotified(params.id);
+  await triggerNativeNotification({
+    id: `lecture_${params.id}`,
+    title: `New Lecture · ${params.subjectName}`,
+    body: params.title,
+    subjectName: params.subjectName,
+    customImageUrl: params.thumbnailUrl || '/a_polished_high_contrast_futuristic_neon_gaming.png',
+    classroomUrl: '/',
+    timestamp: Date.now()
+  });
 }
 
 /**

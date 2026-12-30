@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { motion } from 'framer-motion';
+import React, { useRef, useState } from 'react';
+import { AnimatePresence, LayoutGroup, motion } from 'framer-motion';
 import { Calendar, ChevronRight, Clock, Play, Radio, X } from 'lucide-react';
 import { EXTRA_BATCH_DPS } from '../data/initialData';
 import { emitCrispBlurTransition } from '../context/MotionBlurContext';
@@ -136,78 +136,105 @@ export const NextToppersBatchCourseTabs: React.FC<NextToppersBatchCourseTabsProp
     { id: 'live', label: 'Live', dot: true }
   ];
 
+  const activeIndex = Math.max(
+    0,
+    tabItems.findIndex((t) => t.id === activeTab)
+  );
+  const prevIndexRef = useRef<number>(activeIndex);
+  const slideDirection = activeIndex >= prevIndexRef.current ? 1 : -1;
+  prevIndexRef.current = activeIndex;
+
   const hasLiveSessions = liveMaterials.length > 0;
 
   return (
     <div className="space-y-4 sm:space-y-5 text-[#0F172A] dark:text-slate-100">
-      {/* Frosted Translucent White Tab Bar with Solid Glowing Emerald Active Pill */}
-      <div
-        role="tablist"
-        aria-label="Course sections"
-        className="nt-web-panel w-full flex items-center gap-1 sm:gap-1.5 dark:bg-[#0F1623] dark:border-[#243247] rounded-[18px] sm:rounded-2xl p-1.5 sm:px-2 sm:py-1.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-      >
-        {tabItems.map((tab) => {
-          const isActive = activeTab === tab.id;
-          return (
-            <button
-              key={tab.id}
-              type="button"
-              role="tab"
-              aria-selected={isActive}
-              onClick={() => {
-                if (activeTab !== tab.id) {
-                  emitCrispBlurTransition('micro');
-                  onTabChange(tab.id);
-                }
-              }}
-              className={`no-liquid relative flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 h-9 sm:h-10 px-3 sm:px-5 rounded-[13px] sm:rounded-xl text-[12px] sm:text-sm transition-all duration-150 cursor-pointer whitespace-nowrap shrink-0 ${
-                isActive
-                  ? 'nt-glow-btn text-white font-bold shadow-sm'
-                  : 'text-[#334155] sm:text-[#4B5563] hover:text-[#15803D] hover:bg-[#F0FAF4]/80 font-semibold dark:text-slate-400 dark:hover:text-white dark:hover:bg-white/[0.06]'
-              }`}
+      {/* Frosted Translucent White Tab Bar with Smooth Spring Sliding Emerald Pill */}
+      <LayoutGroup id={`nt-course-tabs-${batchId}`}>
+        <div
+          role="tablist"
+          aria-label="Course sections"
+          className="nt-web-panel w-full grid grid-cols-[1fr_1.22fr_1fr_0.82fr] sm:flex sm:items-center gap-0.5 sm:gap-1.5 dark:bg-[#0F1623] dark:border-[#243247] rounded-[18px] sm:rounded-2xl p-1 sm:px-2 sm:py-1.5"
+        >
+          {tabItems.map((tab) => {
+            const isActive = activeTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                role="tab"
+                aria-selected={isActive}
+                onClick={() => {
+                  if (activeTab !== tab.id) {
+                    onTabChange(tab.id);
+                  }
+                }}
+                className={`no-liquid relative isolate min-w-0 sm:flex-none inline-flex items-center justify-center gap-1 sm:gap-1.5 h-9 sm:h-10 px-1 sm:px-5 rounded-[13px] sm:rounded-xl text-[11px] min-[375px]:text-[12px] sm:text-sm transition-colors duration-200 cursor-pointer whitespace-nowrap ${
+                  isActive
+                    ? 'text-white font-bold'
+                    : 'text-[#334155] sm:text-[#4B5563] hover:text-[#15803D] font-semibold dark:text-slate-400 dark:hover:text-white'
+                }`}
+              >
+                {isActive && (
+                  <motion.span
+                    layoutId="nt-course-tab-active-pill"
+                    aria-hidden="true"
+                    transition={{
+                      type: 'spring',
+                      stiffness: 440,
+                      damping: 34,
+                      mass: 0.78
+                    }}
+                    className="nt-glow-btn pointer-events-none absolute inset-0 rounded-[13px] sm:rounded-xl -z-10"
+                  />
+                )}
+                <span className="relative z-10">{tab.label}</span>
+                {tab.dot && (
+                  <span
+                    aria-hidden="true"
+                    className={`relative z-10 w-1.5 h-1.5 sm:w-2 sm:h-2 rounded-full shrink-0 transition-colors duration-200 ${
+                      isActive
+                        ? hasLiveSessions
+                          ? 'bg-white animate-pulse'
+                          : 'bg-white/90'
+                        : hasLiveSessions
+                        ? 'bg-red-500 animate-pulse shadow-[0_0_8px_rgba(239,68,68,0.65)]'
+                        : 'bg-red-500'
+                    }`}
+                  />
+                )}
+              </button>
+            );
+          })}
+        </div>
+      </LayoutGroup>
+
+      {/* Directional Sliding Tab Content with negative-margin bleed so card borders, shadows & hover scale never clip */}
+      <div className="relative -mx-3 px-3 sm:-mx-6 sm:px-6 -my-2 py-2 overflow-x-clip">
+        <AnimatePresence mode="wait" initial={false}>
+          {/* TAB: CONTENT */}
+          {activeTab === 'content' && (
+            <motion.div
+              key="nt-tab-content"
+              initial={{ opacity: 0, x: slideDirection * 24 }}
+              animate={{ opacity: 1, x: 0 }}
+              exit={{ opacity: 0, x: slideDirection * -18 }}
+              transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+              className="space-y-3.5 will-change-transform"
             >
-              <span>{tab.label}</span>
-              {tab.dot && (
-                <span
-                  aria-hidden="true"
-                  className={`w-1.5 h-1.5 sm:w-2 sm:h-2 rounded-full shrink-0 ${
-                    isActive
-                      ? hasLiveSessions
-                        ? 'bg-white animate-pulse'
-                        : 'bg-white/90'
-                      : hasLiveSessions
-                      ? 'bg-red-500 animate-pulse shadow-[0_0_8px_rgba(239,68,68,0.65)]'
-                      : 'bg-red-500'
-                  }`}
-                />
-              )}
-            </button>
-          );
-        })}
-      </div>
+              {contentSlot}
+            </motion.div>
+          )}
 
-      {/* TAB: CONTENT */}
-      {activeTab === 'content' && (
-        <motion.div
-          key="nt-tab-content"
-          initial={{ opacity: 0, y: 4 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.12, ease: [0.2, 0.9, 0.25, 1] }}
-          className="space-y-3.5"
-        >
-          {contentSlot}
-        </motion.div>
-      )}
-
-      {/* TAB: OVERVIEW (Side-by-side title & 16:9 poster + clean description list) */}
-      {activeTab === 'overview' && (
-        <motion.div
-          key="nt-tab-overview"
-          initial={{ opacity: 0, y: 5 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.1, ease: [0.2, 0.9, 0.25, 1] }}
-          className="nt-web-panel rounded-2xl overflow-hidden"
-        >
+          {/* TAB: OVERVIEW (Side-by-side title & 16:9 poster + clean description list) */}
+          {activeTab === 'overview' && (
+            <motion.div
+              key="nt-tab-overview"
+              initial={{ opacity: 0, x: slideDirection * 24 }}
+              animate={{ opacity: 1, x: 0 }}
+              exit={{ opacity: 0, x: slideDirection * -18 }}
+              transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+              className="nt-web-panel rounded-2xl overflow-hidden will-change-transform"
+            >
           <div className="p-5 sm:p-7 flex flex-col md:flex-row md:items-center gap-5 md:gap-8">
             <div className="flex-1 min-w-0 space-y-3.5">
               <h2 className="text-xl sm:text-2xl font-extrabold text-[#0F172A] dark:text-white leading-snug tracking-tight text-balance">
@@ -261,14 +288,16 @@ export const NextToppersBatchCourseTabs: React.FC<NextToppersBatchCourseTabsProp
         </motion.div>
       )}
 
-      {/* TAB: TIME TABLE */}
-      {activeTab === 'timetable' && (
-        <motion.div
-          key="nt-tab-timetable"
-          initial={{ opacity: 0, y: 5 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.1, ease: [0.2, 0.9, 0.25, 1] }}
-        >
+          {/* TAB: TIME TABLE */}
+          {activeTab === 'timetable' && (
+            <motion.div
+              key="nt-tab-timetable"
+              initial={{ opacity: 0, x: slideDirection * 24 }}
+              animate={{ opacity: 1, x: 0 }}
+              exit={{ opacity: 0, x: slideDirection * -18 }}
+              transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+              className="will-change-transform"
+            >
           {isAbhay ? (
             <div className="space-y-3">
               <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
@@ -328,15 +357,16 @@ export const NextToppersBatchCourseTabs: React.FC<NextToppersBatchCourseTabsProp
         </motion.div>
       )}
 
-      {/* TAB: LIVE (Shows real live/scheduled items only — zero fake streams) */}
-      {activeTab === 'live' && (
-        <motion.div
-          key="nt-tab-live"
-          initial={{ opacity: 0, y: 5 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.1, ease: [0.2, 0.9, 0.25, 1] }}
-          className="sapro-hover-scope space-y-3"
-        >
+          {/* TAB: LIVE (Shows real live/scheduled items only — zero fake streams) */}
+          {activeTab === 'live' && (
+            <motion.div
+              key="nt-tab-live"
+              initial={{ opacity: 0, x: slideDirection * 24 }}
+              animate={{ opacity: 1, x: 0 }}
+              exit={{ opacity: 0, x: slideDirection * -18 }}
+              transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+              className="sapro-hover-scope space-y-3 will-change-transform"
+            >
           {hasLiveSessions ? (
             liveMaterials.map((mat) => (
               <button
@@ -407,6 +437,8 @@ export const NextToppersBatchCourseTabs: React.FC<NextToppersBatchCourseTabsProp
           )}
         </motion.div>
       )}
+        </AnimatePresence>
+      </div>
 
       {/* Fullscreen Lightbox for Timetable Image */}
       {zoomedImage && (

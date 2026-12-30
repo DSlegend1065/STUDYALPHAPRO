@@ -1077,7 +1077,7 @@ export const SubjectMaterialsPage: React.FC<SubjectMaterialsPageProps> = ({
                       {track.title}
                     </h4>
                     <p
-                      className={`text-[12px] sm:text-[12.5px] font-normal sm:font-medium tabular-nums line-clamp-2 sm:truncate ${
+                      className={`text-[12px] sm:text-[12.5px] font-normal sm:font-medium tabular-nums leading-snug break-words ${
                         isPwBatchSubject ? 'text-slate-300' : 'text-[#6B7280] dark:text-slate-400'
                       }`}
                     >
@@ -1151,7 +1151,7 @@ export const SubjectMaterialsPage: React.FC<SubjectMaterialsPageProps> = ({
                       {section.title}
                     </h4>
                     <p
-                      className={`text-[12px] sm:text-[12.5px] font-normal sm:font-medium tabular-nums line-clamp-2 sm:truncate ${
+                      className={`text-[12px] sm:text-[12.5px] font-normal sm:font-medium tabular-nums leading-snug break-words ${
                         isPwBatchSubject ? 'text-slate-300' : 'text-[#6B7280] dark:text-slate-400'
                       }`}
                     >

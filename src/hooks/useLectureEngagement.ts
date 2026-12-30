@@ -22,6 +22,12 @@ import {
 import { getPublicDeviceProfileIdentity } from '../services/deviceProfileService';
 import { detectDeviceMetadata } from '../utils/deviceKeyVerification';
 import { playSound, triggerHaptic } from '../utils/soundAndHaptics';
+import {
+  getNotificationPermissionStatus,
+  requestBrowserNotificationPermissionSync,
+  setLectureAlertsSubscribed,
+  triggerNativeNotification
+} from '../utils/liveClassroomService';
 
 export const DEFAULT_CHANNEL_ID = 'next_toppers';
 export const DEFAULT_CHANNEL_NAME = 'Next Toppers';
@@ -94,7 +100,10 @@ export function useLectureEngagement({
   useEffect(() => {
     if (!enabled || !channelId) return;
     const unsubSubCount = subscribeToChannelStats(channelId, setSubscriberCount);
-    const unsubMySub = subscribeToDeviceSubscription(channelId, setIsSubscribed);
+    const unsubMySub = subscribeToDeviceSubscription(channelId, (subbed) => {
+      setIsSubscribed(subbed);
+      setLectureAlertsSubscribed(subbed);
+    });
     return () => {
       unsubSubCount();
       unsubMySub();
@@ -124,19 +133,54 @@ export function useLectureEngagement({
     setIsSubscribing(true);
     playSound('click', soundEnabled);
     triggerHaptic('medium', hapticsEnabled);
+
+    const willAttemptSubscribe = !isSubscribed;
+    // Call browser Notification.requestPermission() immediately inside the user click gesture
+    // before any awaited network/Firestore calls so Chrome reliably displays the prompt.
+    const permissionPromise = willAttemptSubscribe
+      ? requestBrowserNotificationPermissionSync()
+      : null;
+
     try {
-      const next = await toggleChannelSubscription(channelId);
+      const [next, permission] = await Promise.all([
+        toggleChannelSubscription(channelId),
+        permissionPromise ?? Promise.resolve(getNotificationPermissionStatus())
+      ]);
       setIsSubscribed(next);
-      onShowToast?.(
-        next ? `Subscribed to ${DEFAULT_CHANNEL_NAME}` : `Unsubscribed from ${DEFAULT_CHANNEL_NAME}`,
-        'success'
-      );
+      setLectureAlertsSubscribed(next);
+
+      if (next) {
+        if (permission === 'granted') {
+          void triggerNativeNotification({
+            id: `sub_ok_${Date.now()}`,
+            title: `Subscribed to ${DEFAULT_CHANNEL_NAME}`,
+            body: 'Notifications are ON. You will be alerted whenever a new lecture is added live.',
+            subjectName: DEFAULT_CHANNEL_NAME,
+            customImageUrl: '/a_polished_high_contrast_futuristic_neon_gaming.png',
+            classroomUrl: '/',
+            timestamp: Date.now()
+          });
+          onShowToast?.(
+            `Subscribed to ${DEFAULT_CHANNEL_NAME} · Live lecture alerts enabled!`,
+            'success'
+          );
+        } else if (permission === 'denied') {
+          onShowToast?.(
+            `Subscribed! Allow notifications in Chrome site settings to get new lecture alerts.`,
+            'info'
+          );
+        } else {
+          onShowToast?.(`Subscribed to ${DEFAULT_CHANNEL_NAME}`, 'success');
+        }
+      } else {
+        onShowToast?.(`Unsubscribed from ${DEFAULT_CHANNEL_NAME}`, 'success');
+      }
     } catch {
       onShowToast?.('Could not update subscription right now.', 'error');
     } finally {
       setIsSubscribing(false);
     }
-  }, [channelId, enabled, hapticsEnabled, isSubscribing, onShowToast, soundEnabled]);
+  }, [channelId, enabled, hapticsEnabled, isSubscribed, isSubscribing, onShowToast, soundEnabled]);
 
   const handlePostComment = useCallback(
     async (rawText: string, videoTimestampSec?: number | null): Promise<boolean> => {

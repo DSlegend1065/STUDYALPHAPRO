@@ -162,22 +162,26 @@ self.addEventListener('message', (event) => {
   if (!event.data) return;
 
   if (event.data.type === 'SHOW_NOTIFICATION' && event.data.payload) {
-    const { title, body, customImageUrl, meetUrl, id } = event.data.payload;
+    const { title, body, customImageUrl, meetUrl, classroomUrl, id } = event.data.payload;
+    const isLectureAlert = typeof id === 'string' && id.startsWith('lecture_');
+    const isWelcomeAlert = typeof id === 'string' && (id.startsWith('sub_ok_') || id.startsWith('welcome_'));
     const options = {
       body: body || 'Live class started! Tap to join.',
       icon: customImageUrl || '/thunder-logo.svg',
       badge: '/thunder-logo.svg',
       tag: id || 'live_class_' + Date.now(),
-      requireInteraction: true,
+      requireInteraction: !isWelcomeAlert,
       renotify: true,
       vibrate: [200, 100, 200],
-      data: { meetUrl: meetUrl || '/', id },
-      actions: [
-        { action: 'open', title: '📹 Join Lecture' },
-        { action: 'dismiss', title: 'Dismiss' }
-      ]
+      data: { meetUrl: classroomUrl || meetUrl || '/', id },
+      actions: isWelcomeAlert
+        ? [{ action: 'open', title: 'Open App' }]
+        : [
+            { action: 'open', title: isLectureAlert ? 'Watch Lecture' : 'Join Lecture' },
+            { action: 'dismiss', title: 'Dismiss' }
+          ]
     };
 
-    self.registration.showNotification(title || '🔴 LIVE NOW', options);
+    self.registration.showNotification(title || 'LIVE NOW', options);
   }
 });

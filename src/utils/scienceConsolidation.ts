@@ -268,9 +268,14 @@ function normalizePhraseForLanguageCheck(rawValue: string | undefined | null): s
     .replace(/लखनवी\s*अंदा[जज़]/g, 'lakhnavi andaz')
     .replace(/एक\s*कहानी\s*यह\s*भी/g, 'ek kahani yah bhi')
     .replace(/नौबतखाने/g, 'naubatkhane')
-    .replace(/माता\s*का\s*अंचल/g, 'mata ka anchal')
-    .replace(/साना\s*साना\s*हाथ\s*जो[डड़]ी/g, 'sana sana hath jodi')
-    .replace(/मैं\s*क्यों\s*लिखता/g, 'main kyon likhta')
+    .replace(/माता\s*क[ाी]\s*[आअऑ][ँं़]?\s*चल/g, 'mata ka aanchal')
+    .replace(/शिवपूजन(?:\s*सहाय)?/g, 'shivpujan sahay')
+    .replace(/साना\s*[-–—]?\s*साना\s*हाथ\s*जो[डड़][िी]?/g, 'sana sana hath jodi')
+    .replace(/मधु\s*कांकरिया/g, 'madhu kankariya')
+    .replace(/मैं\s*क्यों\s*लिखता(?:\s*हूँ|\s*हूं)?/g, 'main kyon likhta')
+    .replace(/अज्ञेय/g, 'agyeya')
+    .replace(/ज[ॉा]र्ज\s*पंचम/g, 'george pancham')
+    .replace(/एही\s*ठैय[ाँां]*/g, 'ehi thaiya')
     .replace(/हरिहर\s*काका/g, 'harihar kaka')
     .replace(/सपनों\s*के\s*से\s*दिन/g, 'sapno ke se din')
     .replace(/टोपी\s*शुक्ला/g, 'topi shukla')
@@ -399,13 +404,15 @@ export function detectExplicitLanguageCourseTrack(
 
   if (
     LANGUAGE_TRACK_PATTERNS.hindiB.test(normalized) ||
-    /\b(sparsh|sanchayan)\b/.test(normalized)
+    /\b(sparsh|sanchayan)\b/.test(normalized) ||
+    HINDI_B_SANCHAYAN_CHAPTER_PATTERN.test(normalized)
   ) {
     return 'hindi_b';
   }
   if (
     LANGUAGE_TRACK_PATTERNS.hindiA.test(normalized) ||
-    /\b(kshitij|kritika)\b/.test(normalized)
+    /\b(kshitij|kritika)\b/.test(normalized) ||
+    HINDI_A_KRITIKA_CHAPTER_PATTERN.test(normalized)
   ) {
     return 'hindi_a';
   }
@@ -509,7 +516,7 @@ const HINDI_GRAMMAR_PATTERN =
   /\b(grammar|vyakaran|writing|apathit|unseen|passage|kavyansh|gadyansh|vigyapan|anucched|sandesh|suchna|swavritt|laghukatha|email|letter|patra|vachya|padbandh|pad\s+parichay|alankar|ras|samas|muhavare|vakya|nibandh)\b/;
 
 const HINDI_A_KRITIKA_CHAPTER_PATTERN =
-  /\b(kritika|mata\s+ka\s+a?nchal|sana\s+sana\s+hath|main\s+kyon\s+likhta|george\s+pancham|ehi\s+thaiya)\b/;
+  /\b(kritika|maa?ta\s+k[ai]\s+a{1,2}n?ch[aeo]{1,2}l|shiv\s*pujan|saa?na\s+saa?na\s+haa?th|madhu\s+kankariya|mai?n?\s+ky(?:on|u)n?\s+likhta|agyeya|george\s+pancham|jorj\s+pancham|ehi\s+thaiyaa?)\b/;
 
 const HINDI_A_KSHITIJ_CHAPTER_PATTERN =
   /\b(kshitij|surdas|tulsidas|ram\s+lakshman|parshuram|atmakathya|utsah|at\s+nahi\s+rahi|yah\s+danturit|fasal|sangatkar|netaji\s+ka\s+chashma|balgobin\s+bhagat|lakhnavi\s+andaz|ek\s+kahani\s+yah\s+bhi|naubatkhane|sanskriti)\b/;
@@ -619,10 +626,21 @@ export function resolveMaterialCourseSection(
     return null;
   }
 
+  const combinedText = `${mat.title || ''} ${mat.chapter || ''} ${mat.description || ''}`;
   const explicitCat = (mat.categoryFolderId || '').trim().toLowerCase();
   const validSections = COURSE_SECTIONS_BY_TRACK[parentTrack] || [];
   const exactSec = validSections.find((s) => s.id === explicitCat);
   if (exactSec) {
+    if (parentTrack === 'hindi_a' && exactSec.id === 'hindi_a_kshitij') {
+      const normalizedText = normalizePhraseForLanguageCheck(combinedText);
+      if (
+        normalizedText &&
+        !/\bkshitij\b/.test(normalizedText) &&
+        HINDI_A_KRITIKA_CHAPTER_PATTERN.test(normalizedText)
+      ) {
+        return 'hindi_a_kritika';
+      }
+    }
     return exactSec.id;
   }
 
@@ -637,7 +655,6 @@ export function resolveMaterialCourseSection(
   const fromCustomTitle = detectExplicitLanguageCourseSection(matchingCustom?.title, parentTrack);
   if (fromCustomTitle) return fromCustomTitle;
 
-  const combinedText = `${mat.title || ''} ${mat.chapter || ''} ${mat.description || ''}`;
   const fromText = detectExplicitLanguageCourseSection(combinedText, parentTrack);
   if (fromText) return fromText;
 

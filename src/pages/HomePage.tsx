@@ -1630,9 +1630,9 @@ export const HomePage: React.FC<HomePageProps> = ({
                               {...getFolderPopMotion(idx)}
                               data-cursor-target="card"
                               onClick={() => handleSelectSubject(s.id)}
-                              className="nt-web-card group w-full rounded-[18px] sm:rounded-2xl px-3 py-2.5 sm:p-3.5 flex items-center gap-3 sm:gap-4 cursor-pointer"
+                              className="nt-web-card group w-full min-w-0 rounded-[18px] sm:rounded-2xl p-3 sm:p-3.5 md:p-4 flex items-center gap-3 sm:gap-4 cursor-pointer"
                             >
-                              <div className="relative w-[72px] h-[46px] sm:w-[114px] sm:h-auto sm:aspect-[3/2] overflow-hidden rounded-[12px] sm:rounded-xl border border-[#E2F2E8] dark:border-white/15 bg-[#F0FAF4] shrink-0 shadow-xs">
+                              <div className="relative w-[78px] aspect-[3/2] sm:w-[114px] overflow-hidden rounded-[12px] sm:rounded-xl border border-[#E2F2E8] dark:border-white/15 bg-[#F0FAF4] shrink-0 shadow-xs">
                                 <ProgressiveFolderImage
                                   src={dpImage}
                                   alt={s.title}
@@ -1642,12 +1642,18 @@ export const HomePage: React.FC<HomePageProps> = ({
                                 />
                               </div>
 
-                              <div className="min-w-0 flex-1 space-y-0.5 sm:space-y-1">
-                                <h4 className="text-[14.5px] sm:text-[16px] font-bold text-[#0F172A] dark:text-white group-hover:text-[#16A34A] dark:group-hover:text-emerald-300 transition-colors duration-75 leading-snug line-clamp-2 sm:truncate">
+                              <div className="min-w-0 flex-1 space-y-1">
+                                <h4 className="text-[14.5px] sm:text-[16px] font-bold text-[#0F172A] dark:text-white group-hover:text-[#16A34A] dark:group-hover:text-emerald-300 transition-colors duration-75 leading-snug break-words">
                                   {s.title}
                                 </h4>
-                                <p className="text-[12px] sm:text-[12.5px] font-normal sm:font-medium text-[#64748B] dark:text-slate-400 leading-snug tabular-nums line-clamp-2 sm:truncate">
-                                  {statsSummary}
+                                <p
+                                  aria-label={statsSummary}
+                                  className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11.5px] sm:text-[12.5px] font-medium text-[#64748B] dark:text-slate-400 leading-snug tabular-nums"
+                                >
+                                  <span>Folders: {stats.folders}</span>
+                                  <span>PDFs: {stats.docs}</span>
+                                  <span>Videos: {stats.lectures}</span>
+                                  <span>Tests: {stats.tests}</span>
                                 </p>
                               </div>
 
@@ -1964,10 +1970,10 @@ export const HomePage: React.FC<HomePageProps> = ({
                               {...getFolderPopMotion(idx)}
                               data-cursor-target="card"
                               onClick={() => handleSelectSubject(s.id)}
-                              className="sapro-web-card group w-full rounded-[18px] sm:rounded-2xl px-3 py-2.5 sm:p-3.5 flex items-center gap-3 sm:gap-4 cursor-pointer"
+                              className="sapro-web-card group w-full min-w-0 rounded-[18px] sm:rounded-2xl p-3 sm:p-3.5 md:p-4 flex items-center gap-3 sm:gap-4 cursor-pointer"
                             >
                               <div
-                                className={`relative w-[72px] h-[46px] sm:w-[114px] sm:h-auto sm:aspect-[3/2] overflow-hidden rounded-[12px] sm:rounded-xl border shrink-0 shadow-xs ${
+                                className={`relative w-[78px] aspect-[3/2] sm:w-[114px] overflow-hidden rounded-[12px] sm:rounded-xl border shrink-0 shadow-xs ${
                                   isPwStormView
                                     ? 'border-sky-400/25 bg-[#071124]'
                                     : 'border-[#CFE3FD] bg-[#EFF6FF]'
@@ -1989,9 +1995,9 @@ export const HomePage: React.FC<HomePageProps> = ({
                                 )}
                               </div>
 
-                              <div className="min-w-0 flex-1 space-y-0.5 sm:space-y-1">
+                              <div className="min-w-0 flex-1 space-y-1">
                                 <h4
-                                  className={`text-[14.5px] sm:text-[16px] font-bold transition-colors duration-75 leading-snug line-clamp-2 sm:truncate ${
+                                  className={`text-[14.5px] sm:text-[16px] font-bold transition-colors duration-75 leading-snug break-words ${
                                     isPwStormView
                                       ? 'text-white group-hover:text-sky-300'
                                       : 'text-[#0F172A] dark:text-white group-hover:text-[#2563EB]'
@@ -2000,11 +2006,15 @@ export const HomePage: React.FC<HomePageProps> = ({
                                   {s.title}
                                 </h4>
                                 <p
-                                  className={`text-[12px] sm:text-[12.5px] font-normal sm:font-medium leading-snug tabular-nums line-clamp-2 sm:truncate ${
+                                  aria-label={statsSummary}
+                                  className={`flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11.5px] sm:text-[12.5px] font-medium leading-snug tabular-nums ${
                                     isPwStormView ? 'text-slate-300' : 'text-[#64748B]'
                                   }`}
                                 >
-                                  {statsSummary}
+                                  <span>Folders: {stats.folders}</span>
+                                  <span>PDFs: {stats.docs}</span>
+                                  <span>Videos: {stats.lectures}</span>
+                                  <span>Tests: {stats.tests}</span>
                                 </p>
                               </div>
 

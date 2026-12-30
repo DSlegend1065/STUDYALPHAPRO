@@ -1810,6 +1810,22 @@ export const LecturePlayerModal: React.FC<LecturePlayerModalProps> = ({
         nextSrc = '';
       } else if (inspectedUrlMeta?.detectedKind === 'html' && !inspectedUrlMeta?.mediaUrl) {
         nextSrc = '';
+      } else if (
+        videoQuality !== 'auto' &&
+        isSameOriginDriveBackendLikelyAvailable() &&
+        inspectedUrlMeta?.detectedKind !== 'html'
+      ) {
+        const vParams = new URLSearchParams({
+          url: effectiveMaterialUrl,
+          quality: videoQuality,
+          format: preferredQualityFormat,
+          ss: String(Math.max(0, Math.floor(qualitySeekSec))),
+          sid: playerSessionIdRef.current,
+          qgen: String(qualitySwitchGen)
+        });
+        if (useLowNetFlag) vParams.set('lowNet', '1');
+        if (streamReloadNonce > 0) vParams.set('retry', String(streamReloadNonce));
+        nextSrc = `/api/video/stream?${vParams.toString()}`;
       } else {
         // External direct CDN/video URLs without literal .mp4 extension (do not send unverified webpages to ffmpeg)
         nextSrc =
@@ -2346,6 +2362,75 @@ export const LecturePlayerModal: React.FC<LecturePlayerModalProps> = ({
     useMpegTsMseMode
   ]);
 
+  // Helper to resolve clean human-readable adaptive quality labels without ever fabricating "1 kbps"
+  const buildAdaptiveQualityOptions = useCallback(
+    (
+      rawItems: Array<{
+        id: number;
+        height?: number;
+        bitrate?: number;
+        resolutionAttr?: string;
+        name?: string;
+      }>,
+      fallbackVideoHeight = 0
+    ): HybridQualityOption[] => {
+      const resolved: HybridQualityOption[] = [];
+      for (const item of rawItems) {
+        let height = Number.isFinite(item.height) && (item.height || 0) > 0 ? Math.round(item.height!) : 0;
+        if (!height && item.resolutionAttr) {
+          const match = String(item.resolutionAttr).match(/(\d{2,5})\s*[xX]\s*(\d{2,5})/);
+          if (match) height = Number(match[2]) || 0;
+        }
+        if (!height && item.name) {
+          const match = String(item.name).match(/(\d{3,4})p\b/i);
+          if (match) height = Number(match[1]) || 0;
+        }
+        if (!height && rawItems.length === 1 && fallbackVideoHeight > 0) {
+          height = Math.round(fallbackVideoHeight);
+        }
+
+        const bitrate = Number.isFinite(item.bitrate) && (item.bitrate || 0) > 0 ? item.bitrate! : 0;
+        const kbps = Math.round(bitrate / 1000);
+
+        let label = '';
+        if (height > 0) {
+          label = `${height}p`;
+        } else if (kbps >= 15) {
+          label = kbps >= 1000 ? `${(kbps / 1000).toFixed(1)} Mbps` : `${kbps} kbps`;
+        } else {
+          // Skip metadata-less entries so the player never displays a bogus "1 kbps" option
+          continue;
+        }
+
+        resolved.push({
+          id: item.id,
+          height: height || undefined,
+          bitrate: bitrate || undefined,
+          label
+        });
+      }
+
+      // Deduplicate by label keeping the highest-bitrate variant for each resolution
+      const bestByLabel = new Map<string, HybridQualityOption>();
+      for (const opt of resolved) {
+        const existing = bestByLabel.get(opt.label);
+        if (!existing || (opt.bitrate || 0) > (existing.bitrate || 0)) {
+          bestByLabel.set(opt.label, opt);
+        }
+      }
+
+      const uniqueLevels = Array.from(bestByLabel.values());
+      uniqueLevels.sort((a, b) => {
+        const hDiff = (b.height || 0) - (a.height || 0);
+        if (hDiff !== 0) return hDiff;
+        return (b.bitrate || 0) - (a.bitrate || 0);
+      });
+
+      return [{ id: -1, label: 'Auto' }, ...uniqueLevels];
+    },
+    []
+  );
+
   // HLS (.m3u8) adaptive streaming player via hls.js (quality switching, audio tracks & automatic Proxy -> Iframe fallback)
   useEffect(() => {
     if (!useHlsMode || !directVideoSrc) {
@@ -2354,6 +2439,10 @@ export const LecturePlayerModal: React.FC<LecturePlayerModalProps> = ({
           hlsPlayerRef.current.destroy();
         } catch {}
         hlsPlayerRef.current = null;
+      }
+      if (!useDashMode) {
+        setAdaptiveQualities([]);
+        setSelectedAdaptiveQuality(-1);
       }
       return;
     }
@@ -2379,20 +2468,21 @@ export const LecturePlayerModal: React.FC<LecturePlayerModalProps> = ({
       hls.attachMedia(vid);
 
       const syncHlsTracks = () => {
-        const levels: HybridQualityOption[] = (hls.levels || []).map((lvl, idx) => ({
-          id: idx,
-          height: lvl.height,
-          bitrate: lvl.bitrate,
-          label: lvl.height
-            ? `${lvl.height}p`
-            : `${Math.max(1, Math.round((lvl.bitrate || 0) / 1000))} kbps`
-        }));
-        const uniqueLevels = levels.filter(
-          (lvl, idx, arr) => arr.findIndex((x) => x.label === lvl.label) === idx
+        const options = buildAdaptiveQualityOptions(
+          (hls.levels || []).map((lvl, idx) => ({
+            id: idx,
+            height: lvl.height,
+            bitrate: lvl.bitrate,
+            resolutionAttr: (lvl.attrs as Record<string, string> | undefined)?.RESOLUTION,
+            name: (lvl as { name?: string }).name
+          })),
+          vid.videoHeight || 0
         );
-        uniqueLevels.sort((a, b) => (b.height || 0) - (a.height || 0));
-        setAdaptiveQualities([{ id: -1, label: 'Auto' }, ...uniqueLevels]);
-        setSelectedAdaptiveQuality(hls.currentLevel >= 0 ? hls.currentLevel : -1);
+        setAdaptiveQualities(options);
+        const currentLvl = hls.currentLevel >= 0 ? hls.currentLevel : -1;
+        setSelectedAdaptiveQuality(
+          options.some((o) => o.id === currentLvl) ? currentLvl : -1
+        );
 
         const aTracks: HybridAudioTrackOption[] = (hls.audioTracks || []).map((tr, idx) => ({
           id: idx,
@@ -2403,6 +2493,9 @@ export const LecturePlayerModal: React.FC<LecturePlayerModalProps> = ({
         setSelectedAudioTrack(hls.audioTrack >= 0 ? hls.audioTrack : 0);
       };
 
+      const onVideoMeta = () => syncHlsTracks();
+      vid.addEventListener('loadedmetadata', onVideoMeta);
+
       hls.on(Hls.Events.MANIFEST_PARSED, () => {
         syncHlsTracks();
         setVideoError(false);
@@ -2410,6 +2503,9 @@ export const LecturePlayerModal: React.FC<LecturePlayerModalProps> = ({
         void vid.play().catch(() => {});
       });
 
+      hls.on(Hls.Events.LEVEL_LOADED, syncHlsTracks);
+      hls.on(Hls.Events.LEVEL_UPDATED, syncHlsTracks);
+      hls.on(Hls.Events.LEVEL_SWITCHED, syncHlsTracks);
       hls.on(Hls.Events.AUDIO_TRACKS_UPDATED, syncHlsTracks);
 
       hls.on(Hls.Events.ERROR, (_event, data) => {
@@ -2448,6 +2544,7 @@ export const LecturePlayerModal: React.FC<LecturePlayerModalProps> = ({
       });
 
       return () => {
+        vid.removeEventListener('loadedmetadata', onVideoMeta);
         try {
           hls.destroy();
         } catch {}
@@ -2456,11 +2553,13 @@ export const LecturePlayerModal: React.FC<LecturePlayerModalProps> = ({
     }
 
     // Native HLS fallback (Safari / iOS)
+    setAdaptiveQualities([]);
+    setSelectedAdaptiveQuality(-1);
     if (vid.canPlayType('application/vnd.apple.mpegurl')) {
       vid.src = directVideoSrc;
       void vid.play().catch(() => {});
     }
-  }, [useHlsMode, directVideoSrc, useHlsProxyFallback, engineMode, hasConfiguredProxy, effectiveMaterialUrl]);
+  }, [useHlsMode, useDashMode, directVideoSrc, useHlsProxyFallback, engineMode, hasConfiguredProxy, effectiveMaterialUrl, buildAdaptiveQualityOptions]);
 
   // MPEG-DASH (.mpd) adaptive streaming player via lazy-loaded dash.js CDN
   useEffect(() => {
@@ -2472,6 +2571,10 @@ export const LecturePlayerModal: React.FC<LecturePlayerModalProps> = ({
         } catch {}
         dashPlayerRef.current = null;
         dashRawTracksRef.current = [];
+      }
+      if (!useHlsMode) {
+        setAdaptiveQualities([]);
+        setSelectedAdaptiveQuality(-1);
       }
       return;
     }
@@ -2505,16 +2608,15 @@ export const LecturePlayerModal: React.FC<LecturePlayerModalProps> = ({
         if (cancelled) return;
         try {
           const infos = player.getBitrateInfoListFor('video') || [];
-          const quals: HybridQualityOption[] = infos.map((info) => ({
-            id: info.qualityIndex,
-            height: info.height,
-            bitrate: info.bitrate,
-            label: info.height
-              ? `${info.height}p`
-              : `${Math.max(1, Math.round((info.bitrate || 0) / 1000))} kbps`
-          }));
-          quals.sort((a, b) => (b.height || 0) - (a.height || 0));
-          setAdaptiveQualities([{ id: -1, label: 'Auto' }, ...quals]);
+          const quals = buildAdaptiveQualityOptions(
+            infos.map((info) => ({
+              id: info.qualityIndex,
+              height: info.height,
+              bitrate: info.bitrate
+            })),
+            vid.videoHeight || 0
+          );
+          setAdaptiveQualities(quals);
           setSelectedAdaptiveQuality(-1);
 
           const rawAudio = player.getTracksFor('audio') || [];
@@ -2568,7 +2670,7 @@ export const LecturePlayerModal: React.FC<LecturePlayerModalProps> = ({
         dashRawTracksRef.current = [];
       }
     };
-  }, [useDashMode, directVideoSrc, engineMode, useExternalMediaProxy, hasConfiguredProxy]);
+  }, [useDashMode, useHlsMode, directVideoSrc, engineMode, useExternalMediaProxy, hasConfiguredProxy, buildAdaptiveQualityOptions]);
 
   const handleSelectAdaptiveQuality = useCallback((qualityId: number) => {
     setSelectedAdaptiveQuality(qualityId);
@@ -4042,7 +4144,7 @@ export const LecturePlayerModal: React.FC<LecturePlayerModalProps> = ({
         Boolean(extractedDriveFileId) &&
         (Boolean(backendResolved?.streamUrl) || canSameOriginTranscode);
       const canTranscodeDirectExternal =
-        ((media.type === 'video' &&
+        (((media.type === 'video' || media.type === 'hls') &&
           Boolean(media.directStreamUrl) &&
           /^https?:\/\//i.test(media.directStreamUrl || '')) ||
           (media.type === 'external' && /^https?:\/\//i.test(rawMaterialUrl))) &&
@@ -7339,7 +7441,7 @@ export const LecturePlayerModal: React.FC<LecturePlayerModalProps> = ({
                                 >
                                   <SlidersHorizontal className="w-3.5 h-3.5 shrink-0" />
                                   <span>
-                                    {(useHlsMode || useDashMode) && adaptiveQualities.length > 1
+                                    {(useHlsMode || useDashMode) && adaptiveQualities.length > 2
                                       ? adaptiveQualities.find((q) => q.id === selectedAdaptiveQuality)?.label || 'Auto'
                                       : VIDEO_QUALITY_LABELS[videoQuality]}
                                   </span>
@@ -7439,7 +7541,7 @@ export const LecturePlayerModal: React.FC<LecturePlayerModalProps> = ({
                                 </button>
                               </div>
                               <div className="grid grid-cols-3 sm:grid-cols-6 gap-1.5">
-                                {(useHlsMode || useDashMode) && adaptiveQualities.length > 1
+                                {(useHlsMode || useDashMode) && adaptiveQualities.length > 2
                                   ? adaptiveQualities.map((q) => (
                                       <button
                                         key={q.id}
@@ -7522,220 +7624,226 @@ export const LecturePlayerModal: React.FC<LecturePlayerModalProps> = ({
                         </div>
                       )}
 
-                      {/* YouTube Glass Pill Control Row (compact & horizontally scrollable on narrow phones so zero buttons hide) */}
+                      {/* YouTube Glass Pill Control Row: compact on phones with Fullscreen pinned always visible, enlarged ONLY on PC (lg+) */}
                       <div
-                        className="flex items-center justify-between gap-1 sm:gap-2 rounded-full bg-black/58 border border-white/15 px-1 sm:px-2.5 py-0.5 sm:py-1 shadow-[0_8px_28px_rgba(0,0,0,0.45)] max-w-full overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+                        className="flex items-center justify-between gap-1 lg:gap-2.5 rounded-full bg-black/58 border border-white/15 px-1.5 py-0.5 lg:px-4 lg:py-2 shadow-[0_8px_28px_rgba(0,0,0,0.45)] max-w-full"
                         style={{
                           backdropFilter: 'blur(18px)',
                           WebkitBackdropFilter: 'blur(18px)'
                         }}
                       >
-                        {/* Left Controls (left to right): Play/Pause, Forward, Backward, Mute Icon, Time */}
-                        <div className="flex items-center gap-0.5 sm:gap-1.5 md:gap-2 shrink-0">
-                          <button
-                            type="button"
-                            onClick={handleTogglePlay}
-                            aria-label={isPlaying ? 'Pause' : 'Play'}
-                            className="no-liquid w-8 h-8 sm:w-9 sm:h-9 md:w-10 md:h-10 lg:w-11 lg:h-11 rounded-full hover:bg-white/12 text-white flex items-center justify-center cursor-pointer shrink-0 transition-colors"
-                          >
-                            {isPlaying ? (
-                              <Pause className="w-[16px] h-[16px] sm:w-[18px] sm:h-[18px] md:w-5 md:h-5 fill-current" />
-                            ) : (
-                              <Play className="w-[16px] h-[16px] sm:w-[18px] sm:h-[18px] md:w-5 md:h-5 fill-current ml-0.5" />
-                            )}
-                          </button>
-
-                          {(previousLecture || nextLecture) && (
+                        {/* Scrollable Left + Secondary Right Controls so Fullscreen NEVER gets pushed off-screen on portrait phones */}
+                        <div className="flex items-center justify-between gap-1 lg:gap-2.5 min-w-0 flex-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+                          {/* Left Controls (left to right): Play/Pause, Forward, Backward, Mute Icon, Time */}
+                          <div className="flex items-center gap-0.5 lg:gap-2 shrink-0">
                             <button
                               type="button"
-                              onClick={handleTransitionToNextLecture}
-                              disabled={!nextLecture}
-                              aria-label={nextLecture ? `Forward: ${nextLecture.title}` : 'No next lecture'}
-                              title={nextLecture ? `Forward: ${nextLecture.title}` : 'No next lecture'}
-                              className={`no-liquid w-8 h-8 sm:w-9 sm:h-9 md:w-10 md:h-10 lg:w-11 lg:h-11 rounded-full flex items-center justify-center shrink-0 transition-colors ${
-                                nextLecture
-                                  ? 'hover:bg-white/12 text-white cursor-pointer'
-                                  : 'text-white/30 cursor-not-allowed'
-                              }`}
+                              onClick={handleTogglePlay}
+                              aria-label={isPlaying ? 'Pause' : 'Play'}
+                              className="no-liquid w-8 h-8 lg:w-12 lg:h-12 rounded-full hover:bg-white/12 text-white flex items-center justify-center cursor-pointer shrink-0 transition-colors"
                             >
-                              <SkipForward className="w-[16px] h-[16px] sm:w-[18px] sm:h-[18px] md:w-5 md:h-5" />
+                              {isPlaying ? (
+                                <Pause className="w-[16px] h-[16px] lg:w-6 lg:h-6 fill-current" />
+                              ) : (
+                                <Play className="w-[16px] h-[16px] lg:w-6 lg:h-6 fill-current ml-0.5" />
+                              )}
                             </button>
-                          )}
 
-                          {(previousLecture || nextLecture) && (
+                            {(previousLecture || nextLecture) && (
+                              <button
+                                type="button"
+                                onClick={handleTransitionToNextLecture}
+                                disabled={!nextLecture}
+                                aria-label={nextLecture ? `Forward: ${nextLecture.title}` : 'No next lecture'}
+                                title={nextLecture ? `Forward: ${nextLecture.title}` : 'No next lecture'}
+                                className={`no-liquid w-8 h-8 lg:w-12 lg:h-12 rounded-full flex items-center justify-center shrink-0 transition-colors ${
+                                  nextLecture
+                                    ? 'hover:bg-white/12 text-white cursor-pointer'
+                                    : 'text-white/30 cursor-not-allowed'
+                                }`}
+                              >
+                                <SkipForward className="w-[16px] h-[16px] lg:w-6 lg:h-6" />
+                              </button>
+                            )}
+
+                            {(previousLecture || nextLecture) && (
+                              <button
+                                type="button"
+                                onClick={handleTransitionToPreviousLecture}
+                                disabled={!previousLecture}
+                                aria-label={previousLecture ? `Backward: ${previousLecture.title}` : 'No previous lecture'}
+                                title={previousLecture ? `Backward: ${previousLecture.title}` : 'No previous lecture'}
+                                className={`no-liquid w-8 h-8 lg:w-12 lg:h-12 rounded-full flex items-center justify-center shrink-0 transition-colors ${
+                                  previousLecture
+                                    ? 'hover:bg-white/12 text-white cursor-pointer'
+                                    : 'text-white/30 cursor-not-allowed'
+                                }`}
+                              >
+                                <SkipBack className="w-[16px] h-[16px] lg:w-6 lg:h-6" />
+                              </button>
+                            )}
+
                             <button
                               type="button"
-                              onClick={handleTransitionToPreviousLecture}
-                              disabled={!previousLecture}
-                              aria-label={previousLecture ? `Backward: ${previousLecture.title}` : 'No previous lecture'}
-                              title={previousLecture ? `Backward: ${previousLecture.title}` : 'No previous lecture'}
-                              className={`no-liquid w-8 h-8 sm:w-9 sm:h-9 md:w-10 md:h-10 lg:w-11 lg:h-11 rounded-full flex items-center justify-center shrink-0 transition-colors ${
-                                previousLecture
-                                  ? 'hover:bg-white/12 text-white cursor-pointer'
-                                  : 'text-white/30 cursor-not-allowed'
+                              onClick={handleToggleMute}
+                              aria-label={isMuted ? 'Unmute' : 'Mute'}
+                              className="no-liquid w-8 h-8 lg:w-12 lg:h-12 rounded-full hover:bg-white/12 text-white flex items-center justify-center cursor-pointer shrink-0 transition-colors"
+                            >
+                              {isMuted || volume === 0 ? (
+                                <VolumeX className="w-[16px] h-[16px] lg:w-[22px] lg:h-[22px]" />
+                              ) : (
+                                <Volume2 className="w-[16px] h-[16px] lg:w-[22px] lg:h-[22px]" />
+                              )}
+                            </button>
+
+                            <span className="pl-0.5 lg:pl-2 text-[11px] lg:text-[14px] font-medium text-white tabular-nums whitespace-nowrap shrink-0">
+                              {formatTime(effectiveTime)}
+                              <span className="text-white/50 mx-0.5 lg:mx-1">/</span>
+                              <span className="text-white/80">{formatTime(effectiveTotalDuration)}</span>
+                            </span>
+                          </div>
+
+                          {/* Right Controls: Fullscreen Reactions, Cast/Screen Share, 3-Dots Settings, PiP */}
+                          <div className="flex items-center gap-0.5 lg:gap-2 shrink-0">
+                            {(isFullscreen || isRotatedLandscape) && (
+                              <>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    void engagement.handleReact('like');
+                                    scheduleHideControls();
+                                  }}
+                                  disabled={engagement.isReacting}
+                                  aria-label="Like lecture"
+                                  aria-pressed={engagement.myReaction === 'like'}
+                                  title="Like"
+                                  className={`no-liquid h-8 lg:h-11 px-2.5 lg:px-4 rounded-full inline-flex items-center gap-1.5 cursor-pointer shrink-0 transition-colors tabular-nums ${
+                                    engagement.myReaction === 'like'
+                                      ? 'bg-white text-black'
+                                      : 'text-white hover:bg-white/12'
+                                  }`}
+                                >
+                                  <ThumbsUp
+                                    className={`w-[15px] h-[15px] lg:w-[19px] lg:h-[19px] shrink-0 ${
+                                      engagement.myReaction === 'like' ? 'fill-current' : ''
+                                    }`}
+                                  />
+                                  {engagement.stats.likeCount > 0 && (
+                                    <span className="text-[11px] lg:text-[13px] font-semibold">
+                                      {formatCompactCount(engagement.stats.likeCount)}
+                                    </span>
+                                  )}
+                                </button>
+
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    void engagement.handleReact('dislike');
+                                    scheduleHideControls();
+                                  }}
+                                  disabled={engagement.isReacting}
+                                  aria-label="Dislike lecture"
+                                  aria-pressed={engagement.myReaction === 'dislike'}
+                                  title="Dislike"
+                                  className={`no-liquid w-8 h-8 lg:w-11 lg:h-11 rounded-full inline-flex items-center justify-center cursor-pointer shrink-0 transition-colors ${
+                                    engagement.myReaction === 'dislike'
+                                      ? 'bg-white text-black'
+                                      : 'text-white hover:bg-white/12'
+                                  }`}
+                                >
+                                  <ThumbsDown
+                                    className={`w-[15px] h-[15px] lg:w-[19px] lg:h-[19px] shrink-0 ${
+                                      engagement.myReaction === 'dislike' ? 'fill-current' : ''
+                                    }`}
+                                  />
+                                </button>
+
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    playSound('click', soundEnabled);
+                                    triggerHaptic('light', hapticsEnabled);
+                                    setMoreMenuView(null);
+                                    setCommentsDrawerOpen((prev) => !prev);
+                                  }}
+                                  aria-label="Toggle comments panel"
+                                  aria-expanded={commentsDrawerOpen}
+                                  title="Comments"
+                                  className={`no-liquid h-8 lg:h-11 px-2.5 lg:px-4 rounded-full inline-flex items-center gap-1.5 cursor-pointer shrink-0 transition-colors tabular-nums ${
+                                    commentsDrawerOpen
+                                      ? 'bg-white text-black'
+                                      : 'text-white hover:bg-white/12'
+                                  }`}
+                                >
+                                  <MessageSquare className="w-[15px] h-[15px] lg:w-[19px] lg:h-[19px] shrink-0" />
+                                  {engagement.stats.commentCount > 0 && (
+                                    <span className="text-[11px] lg:text-[13px] font-semibold">
+                                      {formatCompactCount(engagement.stats.commentCount)}
+                                    </span>
+                                  )}
+                                </button>
+                              </>
+                            )}
+
+                            {/* Cast / Screen Share Button */}
+                            <button
+                              type="button"
+                              onClick={() => void handleCastOrShareScreen()}
+                              aria-label="Cast or Share Screen"
+                              title="Cast / Share screen"
+                              className="no-liquid w-8 h-8 lg:w-12 lg:h-12 rounded-full hover:bg-white/12 text-white flex items-center justify-center cursor-pointer shrink-0 transition-colors"
+                            >
+                              <Cast className="w-[16px] h-[16px] lg:w-[22px] lg:h-[22px]" />
+                            </button>
+
+                            {/* 3-Dots Settings Toggle */}
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setShowSpeedMenu(false);
+                                setShowQualityMenu(false);
+                                setShowAudioMenu(false);
+                                setMoreMenuView((prev) => (prev === null ? 'root' : null));
+                              }}
+                              aria-label="More settings"
+                              aria-expanded={moreMenuView !== null}
+                              title="Settings"
+                              className={`no-liquid w-8 h-8 lg:w-12 lg:h-12 rounded-full flex items-center justify-center cursor-pointer transition-colors shrink-0 ${
+                                moreMenuView !== null
+                                  ? 'bg-emerald-500 text-white'
+                                  : 'hover:bg-white/12 text-white'
                               }`}
                             >
-                              <SkipBack className="w-[16px] h-[16px] sm:w-[18px] sm:h-[18px] md:w-5 md:h-5" />
+                              <MoreVertical className="w-[16px] h-[16px] lg:w-[22px] lg:h-[22px]" />
                             </button>
-                          )}
 
-                          <button
-                            type="button"
-                            onClick={handleToggleMute}
-                            aria-label={isMuted ? 'Unmute' : 'Mute'}
-                            className="no-liquid w-8 h-8 sm:w-9 sm:h-9 md:w-10 md:h-10 lg:w-11 lg:h-11 rounded-full hover:bg-white/12 text-white flex items-center justify-center cursor-pointer shrink-0 transition-colors"
-                          >
-                            {isMuted || volume === 0 ? (
-                              <VolumeX className="w-[16px] h-[16px] sm:w-[18px] sm:h-[18px] md:w-5 md:h-5" />
-                            ) : (
-                              <Volume2 className="w-[16px] h-[16px] sm:w-[18px] sm:h-[18px] md:w-5 md:h-5" />
+                            {typeof document !== 'undefined' && 'pictureInPictureEnabled' in document && (
+                              <button
+                                type="button"
+                                onClick={handleTogglePiP}
+                                aria-label="Picture in Picture"
+                                title="Picture in Picture"
+                                className="no-liquid w-8 h-8 lg:w-12 lg:h-12 rounded-full hover:bg-white/12 text-white flex items-center justify-center cursor-pointer shrink-0 transition-colors"
+                              >
+                                <PictureInPicture2 className="w-[16px] h-[16px] lg:w-[22px] lg:h-[22px]" />
+                              </button>
                             )}
-                          </button>
-
-                          <span className="pl-0.5 sm:pl-1.5 text-[11px] sm:text-xs md:text-[13px] font-medium text-white tabular-nums whitespace-nowrap shrink-0">
-                            {formatTime(effectiveTime)}
-                            <span className="text-white/50 mx-0.5 sm:mx-1">/</span>
-                            <span className="text-white/80">{formatTime(effectiveTotalDuration)}</span>
-                          </span>
+                          </div>
                         </div>
 
-                        {/* Right Controls: Fullscreen Reactions, Cast/Screen Share, 3-Dots Settings, PiP, Fullscreen */}
-                        <div className="flex items-center gap-0.5 sm:gap-1.5 md:gap-2 shrink-0">
-                          {(isFullscreen || isRotatedLandscape) && (
-                            <>
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  void engagement.handleReact('like');
-                                  scheduleHideControls();
-                                }}
-                                disabled={engagement.isReacting}
-                                aria-label="Like lecture"
-                                aria-pressed={engagement.myReaction === 'like'}
-                                title="Like"
-                                className={`no-liquid h-8 sm:h-9 md:h-10 lg:h-11 px-2.5 sm:px-3 md:px-3.5 rounded-full inline-flex items-center gap-1.5 cursor-pointer shrink-0 transition-colors tabular-nums ${
-                                  engagement.myReaction === 'like'
-                                    ? 'bg-white text-black'
-                                    : 'text-white hover:bg-white/12'
-                                }`}
-                              >
-                                <ThumbsUp
-                                  className={`w-[15px] h-[15px] sm:w-[17px] sm:h-[17px] md:w-[18px] md:h-[18px] shrink-0 ${
-                                    engagement.myReaction === 'like' ? 'fill-current' : ''
-                                  }`}
-                                />
-                                {engagement.stats.likeCount > 0 && (
-                                  <span className="text-[11px] sm:text-xs md:text-[13px] font-semibold">
-                                    {formatCompactCount(engagement.stats.likeCount)}
-                                  </span>
-                                )}
-                              </button>
-
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  void engagement.handleReact('dislike');
-                                  scheduleHideControls();
-                                }}
-                                disabled={engagement.isReacting}
-                                aria-label="Dislike lecture"
-                                aria-pressed={engagement.myReaction === 'dislike'}
-                                title="Dislike"
-                                className={`no-liquid w-8 h-8 sm:w-9 sm:h-9 md:w-10 md:h-10 lg:w-11 lg:h-11 rounded-full inline-flex items-center justify-center cursor-pointer shrink-0 transition-colors ${
-                                  engagement.myReaction === 'dislike'
-                                    ? 'bg-white text-black'
-                                    : 'text-white hover:bg-white/12'
-                                }`}
-                              >
-                                <ThumbsDown
-                                  className={`w-[15px] h-[15px] sm:w-[17px] sm:h-[17px] md:w-[18px] md:h-[18px] shrink-0 ${
-                                    engagement.myReaction === 'dislike' ? 'fill-current' : ''
-                                  }`}
-                                />
-                              </button>
-
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  playSound('click', soundEnabled);
-                                  triggerHaptic('light', hapticsEnabled);
-                                  setMoreMenuView(null);
-                                  setCommentsDrawerOpen((prev) => !prev);
-                                }}
-                                aria-label="Toggle comments panel"
-                                aria-expanded={commentsDrawerOpen}
-                                title="Comments"
-                                className={`no-liquid h-8 sm:h-9 md:h-10 lg:h-11 px-2.5 sm:px-3 md:px-3.5 rounded-full inline-flex items-center gap-1.5 cursor-pointer shrink-0 transition-colors tabular-nums ${
-                                  commentsDrawerOpen
-                                    ? 'bg-white text-black'
-                                    : 'text-white hover:bg-white/12'
-                                }`}
-                              >
-                                <MessageSquare className="w-[15px] h-[15px] sm:w-[17px] sm:h-[17px] md:w-[18px] md:h-[18px] shrink-0" />
-                                {engagement.stats.commentCount > 0 && (
-                                  <span className="text-[11px] sm:text-xs md:text-[13px] font-semibold">
-                                    {formatCompactCount(engagement.stats.commentCount)}
-                                  </span>
-                                )}
-                              </button>
-                            </>
-                          )}
-
-                          {/* Cast / Screen Share Button */}
-                          <button
-                            type="button"
-                            onClick={() => void handleCastOrShareScreen()}
-                            aria-label="Cast or Share Screen"
-                            title="Cast / Share screen"
-                            className="no-liquid w-8 h-8 sm:w-9 sm:h-9 md:w-10 md:h-10 lg:w-11 lg:h-11 rounded-full hover:bg-white/12 text-white flex items-center justify-center cursor-pointer shrink-0 transition-colors"
-                          >
-                            <Cast className="w-[16px] h-[16px] sm:w-[18px] sm:h-[18px] md:w-[19px] md:h-[19px]" />
-                          </button>
-
-                          {/* 3-Dots Settings Toggle (opens minimal row strip below video in portrait or floating bar in fullscreen) */}
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setShowSpeedMenu(false);
-                              setShowQualityMenu(false);
-                              setShowAudioMenu(false);
-                              setMoreMenuView((prev) => (prev === null ? 'root' : null));
-                            }}
-                            aria-label="More settings"
-                            aria-expanded={moreMenuView !== null}
-                            title="Settings"
-                            className={`no-liquid w-8 h-8 sm:w-9 sm:h-9 md:w-10 md:h-10 lg:w-11 lg:h-11 rounded-full flex items-center justify-center cursor-pointer transition-colors shrink-0 ${
-                              moreMenuView !== null
-                                ? 'bg-emerald-500 text-white'
-                                : 'hover:bg-white/12 text-white'
-                            }`}
-                          >
-                            <MoreVertical className="w-[16px] h-[16px] sm:w-[18px] sm:h-[18px] md:w-[19px] md:h-[19px]" />
-                          </button>
-
-                          {typeof document !== 'undefined' && 'pictureInPictureEnabled' in document && (
-                            <button
-                              type="button"
-                              onClick={handleTogglePiP}
-                              aria-label="Picture in Picture"
-                              title="Picture in Picture"
-                              className="no-liquid w-8 h-8 sm:w-9 sm:h-9 md:w-10 md:h-10 lg:w-11 lg:h-11 rounded-full hover:bg-white/12 text-white flex items-center justify-center cursor-pointer shrink-0 transition-colors"
-                            >
-                              <PictureInPicture2 className="w-[16px] h-[16px] sm:w-[18px] sm:h-[18px] md:w-[19px] md:h-[19px]" />
-                            </button>
-                          )}
-
+                        {/* Pinned Fullscreen Button — ALWAYS visible without scrolling on portrait smartphones, enlarged on PC */}
+                        <div className="shrink-0 pl-1 ml-0.5 border-l border-white/15 lg:border-l-0 lg:pl-0 lg:ml-0 flex items-center">
                           <button
                             type="button"
                             onClick={handleToggleFullscreen}
-                            aria-label="Fullscreen"
-                            title="Fullscreen"
-                            className="no-liquid w-8 h-8 sm:w-9 sm:h-9 md:w-10 md:h-10 lg:w-11 lg:h-11 rounded-full hover:bg-white/12 text-white flex items-center justify-center cursor-pointer shrink-0 transition-colors"
+                            aria-label={isFullscreen || isRotatedLandscape ? 'Exit fullscreen' : 'Fullscreen'}
+                            title={isFullscreen || isRotatedLandscape ? 'Exit fullscreen' : 'Fullscreen'}
+                            className="no-liquid w-8 h-8 lg:w-12 lg:h-12 rounded-full bg-white/10 hover:bg-white/20 lg:bg-transparent lg:hover:bg-white/12 text-white flex items-center justify-center cursor-pointer shrink-0 transition-colors"
                           >
                             {isFullscreen || isRotatedLandscape ? (
-                              <Minimize className="w-[16px] h-[16px] sm:w-[18px] sm:h-[18px] md:w-[19px] md:h-[19px]" />
+                              <Minimize className="w-[16px] h-[16px] lg:w-[22px] lg:h-[22px]" />
                             ) : (
-                              <Maximize className="w-[16px] h-[16px] sm:w-[18px] sm:h-[18px] md:w-[19px] md:h-[19px]" />
+                              <Maximize className="w-[16px] h-[16px] lg:w-[22px] lg:h-[22px]" />
                             )}
                           </button>
                         </div>
@@ -7945,7 +8053,7 @@ export const LecturePlayerModal: React.FC<LecturePlayerModalProps> = ({
                         <SlidersHorizontal className="w-3.5 h-3.5 md:w-4 md:h-4 shrink-0" />
                         <span>
                           Quality:{' '}
-                          {(useHlsMode || useDashMode) && adaptiveQualities.length > 1
+                          {(useHlsMode || useDashMode) && adaptiveQualities.length > 2
                             ? adaptiveQualities.find((q) => q.id === selectedAdaptiveQuality)?.label || 'Auto'
                             : VIDEO_QUALITY_LABELS[videoQuality]}
                         </span>
@@ -8045,7 +8153,7 @@ export const LecturePlayerModal: React.FC<LecturePlayerModalProps> = ({
                       </button>
                     </div>
                     <div className="grid grid-cols-3 sm:grid-cols-6 gap-1.5">
-                      {(useHlsMode || useDashMode) && adaptiveQualities.length > 1
+                      {(useHlsMode || useDashMode) && adaptiveQualities.length > 2
                         ? adaptiveQualities.map((q) => (
                             <button
                               key={q.id}
