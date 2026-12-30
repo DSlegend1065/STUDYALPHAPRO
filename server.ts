@@ -7179,6 +7179,319 @@ async function startServer() {
       .replace(/"/g, '&quot;')
       .replace(/'/g, '&apos;');
 
+  const AARAMBH_BUILTIN_SUBJECT_IDS = new Set([
+    'next_chapter_talks',
+    'marathon',
+    'hindi',
+    'hindi_a',
+    'hindi_b',
+    'english',
+    'it_ai_doubt_test',
+    'nt_test',
+    'ai',
+    'it',
+    'science',
+    'physics',
+    'chemistry',
+    'biology',
+    'math',
+    'maths',
+    'sst',
+    'social',
+    'social_science',
+    'sanskrit'
+  ]);
+
+  const NON_VIDEO_SUBFOLDERS = new Set([
+    'notes',
+    'dpp',
+    'acp',
+    'module',
+    'qna',
+    'online_mcq',
+    'sample_papers',
+    'photos',
+    'test'
+  ]);
+
+  const SUBJECT_COVER_PATHS: Record<string, string> = {
+    science: '/covers/nt/aarambh_science.jpg',
+    physics: '/covers/nt/aarambh_science.jpg',
+    chemistry: '/covers/nt/aarambh_science.jpg',
+    biology: '/covers/nt/aarambh_science.jpg',
+    math: '/covers/nt/aarambh_math.jpg',
+    maths: '/covers/nt/aarambh_math.jpg',
+    sst: '/covers/nt/aarambh_sst.jpg',
+    english: '/covers/nt/aarambh_english.jpg',
+    hindi: '/covers/nt/aarambh_hindi.jpg',
+    sanskrit: '/covers/nt/aarambh_sanskrit.jpg',
+    it: '/covers/nt/aarambh_it_ai_doubt_test.jpg',
+    ai: '/covers/nt/aarambh_it_ai_doubt_test.jpg',
+    it_ai_doubt_test: '/covers/nt/aarambh_it_ai_doubt_test.jpg',
+    nt_test: '/covers/nt/aarambh_nt_test.jpg',
+    abhay_science: '/covers/nt/abhay_science.jpg',
+    abhay_math: '/covers/nt/abhay_math.jpg',
+    abhay_sst: '/covers/nt/abhay_sst.jpg',
+    abhay_english: '/covers/nt/abhay_english.jpg',
+    abhay_hindi: '/covers/nt/abhay_hindi.jpg',
+    abhay_sanskrit: '/covers/nt/abhay_sanskrit.jpg',
+    abhay_it: '/covers/nt/abhay_it.jpg'
+  };
+
+  interface SitemapVideoLecture {
+    id: string;
+    batch: 'Aarambh' | 'Abhay';
+    subjectId: string;
+    title: string;
+    description: string;
+    chapter: string;
+    thumbnailUrl: string;
+    contentLoc?: string;
+    playerLoc?: string;
+    pubDateIso: string;
+  }
+
+  let firebaseClientConfigCache: {
+    projectId: string;
+    apiKey: string;
+    firestoreDatabaseId: string;
+  } | null | undefined = undefined;
+
+  const getFirebaseClientConfig = () => {
+    if (firebaseClientConfigCache !== undefined) return firebaseClientConfigCache;
+    try {
+      const cfgPath = path.resolve(PROJECT_ROOT, 'firebase-applet-config.json');
+      if (fs.existsSync(cfgPath)) {
+        const parsed = JSON.parse(fs.readFileSync(cfgPath, 'utf8'));
+        if (parsed?.projectId && parsed?.apiKey && parsed?.firestoreDatabaseId) {
+          firebaseClientConfigCache = {
+            projectId: String(parsed.projectId),
+            apiKey: String(parsed.apiKey),
+            firestoreDatabaseId: String(parsed.firestoreDatabaseId)
+          };
+          return firebaseClientConfigCache;
+        }
+      }
+    } catch {}
+    firebaseClientConfigCache = null;
+    return null;
+  };
+
+  const readFirestoreString = (fields: Record<string, any>, key: string): string => {
+    const val = fields?.[key];
+    if (!val || typeof val !== 'object') return '';
+    if (typeof val.stringValue === 'string') return val.stringValue.trim();
+    if (typeof val.timestampValue === 'string') return val.timestampValue.trim();
+    return '';
+  };
+
+  const readFirestoreBool = (fields: Record<string, any>, key: string): boolean => {
+    return Boolean(fields?.[key]?.booleanValue === true);
+  };
+
+  const extractYtIdForSitemap = (rawUrl: string): string => {
+    if (!rawUrl) return '';
+    const match = rawUrl.match(
+      /(?:youtube\.com\/(?:watch\?(?:.*&)?v=|embed\/|live\/|shorts\/)|youtu\.be\/)([a-zA-Z0-9_-]{11})/
+    );
+    return match ? match[1] : '';
+  };
+
+  const extractDriveIdForSitemap = (rawUrl: string): string => {
+    if (!rawUrl || !/drive\.google\.com|docs\.google\.com/i.test(rawUrl)) return '';
+    const match =
+      rawUrl.match(/\/file\/d\/([a-zA-Z0-9_-]{15,})/) ||
+      rawUrl.match(/[?&]id=([a-zA-Z0-9_-]{15,})/);
+    return match ? match[1] : '';
+  };
+
+  const fetchFirestoreCollectionDocs = async (collectionName: string, maxPages = 6): Promise<any[]> => {
+    const cfg = getFirebaseClientConfig();
+    if (!cfg) return [];
+    const docs: any[] = [];
+    let pageToken = '';
+    for (let page = 0; page < maxPages; page++) {
+      const params = new URLSearchParams({
+        key: cfg.apiKey,
+        pageSize: '300'
+      });
+      if (pageToken) params.set('pageToken', pageToken);
+      const url = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(
+        cfg.projectId
+      )}/databases/${encodeURIComponent(
+        cfg.firestoreDatabaseId
+      )}/documents/${encodeURIComponent(collectionName)}?${params.toString()}`;
+      const resp = await fetch(url, { signal: AbortSignal.timeout(8000) });
+      if (!resp.ok) break;
+      const json: any = await resp.json();
+      if (Array.isArray(json?.documents)) {
+        docs.push(...json.documents);
+      }
+      if (!json?.nextPageToken) break;
+      pageToken = String(json.nextPageToken);
+    }
+    return docs;
+  };
+
+  const LECTURE_SITEMAP_CACHE_TTL_MS = 30 * 60 * 1000;
+  let lectureSitemapCache: { fetchedAt: number; items: SitemapVideoLecture[] } | null = null;
+  let lectureSitemapInflight: Promise<SitemapVideoLecture[]> | null = null;
+
+  const getAarambhAbhayVideoLectures = async (): Promise<SitemapVideoLecture[]> => {
+    const now = Date.now();
+    if (lectureSitemapCache && now - lectureSitemapCache.fetchedAt < LECTURE_SITEMAP_CACHE_TTL_MS) {
+      return lectureSitemapCache.items;
+    }
+    if (lectureSitemapInflight) return lectureSitemapInflight;
+
+    lectureSitemapInflight = (async () => {
+      try {
+        const [materialDocs, folderDocs] = await Promise.all([
+          fetchFirestoreCollectionDocs('studyMaterials', 8),
+          fetchFirestoreCollectionDocs('customFolders', 2)
+        ]);
+
+        const folderParentMap = new Map<string, string>();
+        for (const doc of folderDocs) {
+          const fields = doc?.fields || {};
+          const docId = String(doc?.name || '').split('/').pop() || '';
+          const id = readFirestoreString(fields, 'id') || docId;
+          const parentId = readFirestoreString(fields, 'parentId').toLowerCase();
+          if (id && parentId) folderParentMap.set(id.toLowerCase(), parentId);
+        }
+
+        const resolveBatch = (subjectId: string): 'Aarambh' | 'Abhay' | null => {
+          const lower = subjectId.trim().toLowerCase();
+          if (!lower) return null;
+          if (lower.startsWith('abhay_')) return 'Abhay';
+          if (
+            lower.startsWith('udaan_') ||
+            lower.startsWith('p45_') ||
+            lower === 'mps' ||
+            lower === 'mps_works'
+          ) {
+            return null;
+          }
+          if (AARAMBH_BUILTIN_SUBJECT_IDS.has(lower)) return 'Aarambh';
+
+          let cursor = lower;
+          const visited = new Set<string>();
+          while (cursor && !visited.has(cursor)) {
+            visited.add(cursor);
+            const parent = folderParentMap.get(cursor);
+            if (!parent) break;
+            if (parent === 'abhay_26') return 'Abhay';
+            if (parent === 'aarambh') return 'Aarambh';
+            if (parent === 'udaan_10' || parent === 'project_45' || parent === 'pw') return null;
+            cursor = parent;
+          }
+          return null;
+        };
+
+        const seenIds = new Set<string>();
+        const results: SitemapVideoLecture[] = [];
+
+        for (const doc of materialDocs) {
+          const fields = doc?.fields || {};
+          const docId = String(doc?.name || '').split('/').pop() || '';
+          const id = (readFirestoreString(fields, 'id') || docId).trim();
+          if (!id || seenIds.has(id)) continue;
+          if (readFirestoreBool(fields, 'isDeleted') || readFirestoreBool(fields, 'deleted')) {
+            continue;
+          }
+
+          const subjectId = readFirestoreString(fields, 'subjectId');
+          const batch = resolveBatch(subjectId);
+          if (!batch) continue;
+
+          const rawType = readFirestoreString(fields, 'type').toLowerCase();
+          const rawSub = readFirestoreString(fields, 'subFolderId').toLowerCase();
+          const rawUrl =
+            readFirestoreString(fields, 'driveUrl') || readFirestoreString(fields, 'pdfUrl');
+          if (!rawUrl || !/^https?:\/\//i.test(rawUrl)) continue;
+
+          const ytId = extractYtIdForSitemap(rawUrl);
+          const isDirectVideoFile = /\.(mp4|m4v|webm|mov|m3u8)(?:[?#]|$)/i.test(rawUrl);
+          const isVideo =
+            rawType === 'video' ||
+            rawType === 'hls' ||
+            rawSub === 'lecture' ||
+            Boolean(ytId) ||
+            isDirectVideoFile;
+          if (!isVideo) continue;
+          if (rawSub && NON_VIDEO_SUBFOLDERS.has(rawSub) && rawType !== 'video' && !isDirectVideoFile) {
+            continue;
+          }
+
+          const title = readFirestoreString(fields, 'title') || 'Video Lecture';
+          const chapter = readFirestoreString(fields, 'chapter');
+          const rawDesc = readFirestoreString(fields, 'description');
+          const description = (
+            rawDesc ||
+            `Watch ${title}${chapter ? ` (${chapter})` : ''} from ${batch} Batch on Study Alpha pro.`
+          ).slice(0, 1800);
+
+          const rawThumb = readFirestoreString(fields, 'thumbnailUrl');
+          const fallbackCover =
+            SUBJECT_COVER_PATHS[subjectId.toLowerCase()] ||
+            (batch === 'Abhay' ? '/covers/nt/abhay_science.jpg' : '/covers/nt/aarambh_science.jpg');
+          const thumbnailUrl =
+            rawThumb && /^https?:\/\//i.test(rawThumb)
+              ? rawThumb
+              : ytId
+              ? `https://i.ytimg.com/vi/${ytId}/hqdefault.jpg`
+              : fallbackCover;
+
+          let contentLoc: string | undefined;
+          let playerLoc: string | undefined;
+          if (isDirectVideoFile) {
+            contentLoc = rawUrl;
+          } else if (ytId) {
+            playerLoc = `https://www.youtube.com/embed/${ytId}`;
+          } else {
+            const driveId = extractDriveIdForSitemap(rawUrl);
+            if (driveId) {
+              playerLoc = `https://drive.google.com/file/d/${driveId}/preview`;
+            } else {
+              // External CDN / streaming video link
+              contentLoc = rawUrl;
+            }
+          }
+
+          const rawCreated = readFirestoreString(fields, 'createdAt') || String(doc?.updateTime || '');
+          const parsedDate = rawCreated ? new Date(rawCreated) : new Date();
+          const pubDateIso = Number.isNaN(parsedDate.getTime())
+            ? new Date().toISOString()
+            : parsedDate.toISOString();
+
+          seenIds.add(id);
+          results.push({
+            id,
+            batch,
+            subjectId,
+            title: title.slice(0, 100),
+            description,
+            chapter,
+            thumbnailUrl,
+            contentLoc,
+            playerLoc,
+            pubDateIso
+          });
+        }
+
+        results.sort((a, b) => b.pubDateIso.localeCompare(a.pubDateIso));
+        lectureSitemapCache = { fetchedAt: Date.now(), items: results };
+        return results;
+      } catch {
+        return lectureSitemapCache?.items || [];
+      } finally {
+        lectureSitemapInflight = null;
+      }
+    })();
+
+    return lectureSitemapInflight;
+  };
+
   app.get('/robots.txt', (req, res) => {
     const origin = resolveSeoBaseOrigin(req);
     res.setHeader('Content-Type', 'text/plain; charset=utf-8');
@@ -7193,6 +7506,7 @@ async function startServer() {
           'Disallow: /__/',
           '',
           `Sitemap: ${origin}/sitemap.xml`,
+          `Sitemap: ${origin}/lectures-sitemap.xml`,
           ''
         ].join('\n')
       );
@@ -7200,23 +7514,61 @@ async function startServer() {
 
   app.get('/sitemap.xml', (req, res) => {
     const origin = resolveSeoBaseOrigin(req);
-    const rootLoc = escapeXml(`${origin}/`);
+    const lastMod = new Date().toISOString().slice(0, 10);
+    const lecturesLoc = escapeXml(`${origin}/lectures-sitemap.xml`);
     res.setHeader('Content-Type', 'application/xml; charset=utf-8');
     res.setHeader('Cache-Control', 'public, max-age=3600');
     res.status(200).send(
       [
         '<?xml version="1.0" encoding="UTF-8"?>',
-        '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
-        '  <url>',
-        `    <loc>${rootLoc}</loc>`,
-        '    <lastmod>2026-12-28</lastmod>',
-        '    <changefreq>daily</changefreq>',
-        '    <priority>1.0</priority>',
-        '  </url>',
-        '</urlset>',
+        '<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
+        '  <sitemap>',
+        `    <loc>${lecturesLoc}</loc>`,
+        `    <lastmod>${lastMod}</lastmod>`,
+        '  </sitemap>',
+        '</sitemapindex>',
         ''
       ].join('\n')
     );
+  });
+
+  app.get('/lectures-sitemap.xml', async (req, res) => {
+    const origin = resolveSeoBaseOrigin(req);
+    const lectures = await getAarambhAbhayVideoLectures();
+    const lines: string[] = [
+      '<?xml version="1.0" encoding="UTF-8"?>',
+      '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"',
+      '        xmlns:video="http://www.google.com/schemas/sitemap-video/1.1">'
+    ];
+
+    for (const lec of lectures) {
+      const pageUrl = `${origin}/lecture/${encodeURIComponent(lec.id)}`;
+      const thumbUrl = /^https?:\/\//i.test(lec.thumbnailUrl)
+        ? lec.thumbnailUrl
+        : `${origin}${lec.thumbnailUrl.startsWith('/') ? '' : '/'}${lec.thumbnailUrl}`;
+      lines.push('  <url>');
+      lines.push(`    <loc>${escapeXml(pageUrl)}</loc>`);
+      lines.push(`    <lastmod>${lec.pubDateIso.slice(0, 10)}</lastmod>`);
+      lines.push('    <video:video>');
+      lines.push(`      <video:thumbnail_loc>${escapeXml(thumbUrl)}</video:thumbnail_loc>`);
+      lines.push(`      <video:title>${escapeXml(lec.title)}</video:title>`);
+      lines.push(`      <video:description>${escapeXml(lec.description)}</video:description>`);
+      if (lec.contentLoc) {
+        lines.push(`      <video:content_loc>${escapeXml(lec.contentLoc)}</video:content_loc>`);
+      } else if (lec.playerLoc) {
+        lines.push(`      <video:player_loc allow_embed="yes">${escapeXml(lec.playerLoc)}</video:player_loc>`);
+      }
+      lines.push(`      <video:publication_date>${lec.pubDateIso}</video:publication_date>`);
+      lines.push('      <video:family_friendly>yes</video:family_friendly>');
+      lines.push(`      <video:category>${escapeXml(`${lec.batch} Batch`)}</video:category>`);
+      lines.push('    </video:video>');
+      lines.push('  </url>');
+    }
+
+    lines.push('</urlset>', '');
+    res.setHeader('Content-Type', 'application/xml; charset=utf-8');
+    res.setHeader('Cache-Control', 'public, max-age=1800');
+    res.status(200).send(lines.join('\n'));
   });
 
   // Proxy Firebase Auth & Hosting helpers in BOTH dev & production so Google sign-in works everywhere
@@ -7305,6 +7657,73 @@ async function startServer() {
         error: 'API_ROUTE_NOT_FOUND',
         message: `API endpoint ${req.method} ${req.path} was not found.`
       });
+    });
+
+    app.get('/lecture/:materialId', async (req, res) => {
+      const indexHtmlPath = path.join(distPath, 'index.html');
+      if (!fs.existsSync(indexHtmlPath)) {
+        res.status(404).send('Build output not found');
+        return;
+      }
+      let html = fs.readFileSync(indexHtmlPath, 'utf8');
+      try {
+        const rawId = decodeURIComponent(String(req.params.materialId || '')).trim();
+        const origin = resolveSeoBaseOrigin(req);
+        const lectures = await getAarambhAbhayVideoLectures();
+        const match = lectures.find((l) => l.id === rawId);
+        if (match) {
+          const pageUrl = `${origin}/lecture/${encodeURIComponent(match.id)}`;
+          const thumbUrl = /^https?:\/\//i.test(match.thumbnailUrl)
+            ? match.thumbnailUrl
+            : `${origin}${match.thumbnailUrl.startsWith('/') ? '' : '/'}${match.thumbnailUrl}`;
+          const pageTitle = `${match.title} — ${match.batch} Batch | Study Alpha pro`;
+          const desc = match.description.slice(0, 160);
+          const safeTitle = escapeXml(pageTitle);
+          const safeDesc = escapeXml(desc);
+          const safeUrl = escapeXml(pageUrl);
+          const safeThumb = escapeXml(thumbUrl);
+          const videoJsonLd = JSON.stringify({
+            '@context': 'https://schema.org',
+            '@type': 'VideoObject',
+            name: match.title,
+            description: match.description,
+            thumbnailUrl: [thumbUrl],
+            uploadDate: match.pubDateIso,
+            ...(match.contentLoc ? { contentUrl: match.contentLoc } : {}),
+            ...(match.playerLoc ? { embedUrl: match.playerLoc } : {})
+          }).replace(/</g, '\\u003c');
+
+          html = html
+            .replace(/<title>[\s\S]*?<\/title>/i, `<title>${safeTitle}</title>`)
+            .replace(
+              /<meta name="description" content="[^"]*"\s*\/?>/i,
+              `<meta name="description" content="${safeDesc}" />`
+            )
+            .replace(
+              /<meta property="og:title" content="[^"]*"\s*\/?>/i,
+              `<meta property="og:title" content="${safeTitle}" />`
+            )
+            .replace(
+              /<meta property="og:description" content="[^"]*"\s*\/?>/i,
+              `<meta property="og:description" content="${safeDesc}" />`
+            )
+            .replace(
+              /<meta name="twitter:title" content="[^"]*"\s*\/?>/i,
+              `<meta name="twitter:title" content="${safeTitle}" />`
+            )
+            .replace(
+              /<meta name="twitter:description" content="[^"]*"\s*\/?>/i,
+              `<meta name="twitter:description" content="${safeDesc}" />`
+            )
+            .replace(
+              '</head>',
+              `  <link rel="canonical" href="${safeUrl}" />\n    <meta property="og:url" content="${safeUrl}" />\n    <meta property="og:image" content="${safeThumb}" />\n    <script type="application/ld+json">${videoJsonLd}</script>\n  </head>`
+            );
+        }
+      } catch {}
+      res.setHeader('Content-Type', 'text/html; charset=utf-8');
+      res.setHeader('Cache-Control', 'no-cache');
+      res.status(200).send(html);
     });
 
     app.get('/{*splat}', (_req, res) => {

@@ -175,6 +175,7 @@ const MainAppContent: React.FC = () => {
   const [preservePlayerFullscreen, setPreservePlayerFullscreen] = useState<boolean>(false);
   const [homeEnterPulse, setHomeEnterPulse] = useState<number>(0);
   const prevModeSwitchRef = useRef<typeof modeSwitchTransition>(modeSwitchTransition);
+  const lectureDeepLinkHandledRef = useRef<boolean>(false);
 
   // Restore cached selectedSubjectId and selectedSubFolderId on initial mount
   useEffect(() => {
@@ -214,6 +215,47 @@ const MainAppContent: React.FC = () => {
       setIsLoading(false);
     }
   }, [onboardingRequired]);
+
+  // Open direct /lecture/<id> or ?lecture=<id> links straight inside LecturePlayerModal
+  useEffect(() => {
+    if (lectureDeepLinkHandledRef.current || typeof window === 'undefined') return;
+    if (lightsOutEnabled && !isAdmin) return;
+    if (studyMaterials.length === 0) return;
+
+    const pathMatch = window.location.pathname.match(/^\/lecture\/([^/]+)/);
+    const searchLectureId = new URLSearchParams(window.location.search).get('lecture');
+    const rawId = pathMatch?.[1] || searchLectureId || '';
+    if (!rawId) {
+      lectureDeepLinkHandledRef.current = true;
+      return;
+    }
+
+    let decodedId = rawId;
+    try {
+      decodedId = decodeURIComponent(rawId);
+    } catch {}
+
+    const target = studyMaterials.find(
+      (item) =>
+        item.id === decodedId &&
+        item.type !== 'photo' &&
+        item.subFolderId !== 'photos'
+    );
+
+    if (!target) {
+      return;
+    }
+
+    lectureDeepLinkHandledRef.current = true;
+    markIntroPlayedThisSession();
+    markDeviceWelcomeAnimationsSeen();
+    setBootStage('done');
+    setIsLoading(false);
+    setActiveNavTab('explore');
+    setIsAdminPortalOpen(false);
+    setIsTelegramModalOpen(false);
+    setActivePreviewMaterial(target);
+  }, [studyMaterials, lightsOutEnabled, isAdmin, setActivePreviewMaterial]);
 
   useEffect(() => {
     if (modeSwitchTransition) {
@@ -765,11 +807,25 @@ const MainAppContent: React.FC = () => {
               emitCrispBlurTransition('micro');
               setPreservePlayerFullscreen(Boolean(keepFs));
               setActivePreviewMaterial(nextMat);
+              if (
+                typeof window !== 'undefined' &&
+                (/^\/lecture\//.test(window.location.pathname) ||
+                  new URLSearchParams(window.location.search).has('lecture'))
+              ) {
+                window.history.replaceState(null, '', `/lecture/${encodeURIComponent(nextMat.id)}`);
+              }
             }}
             onClose={() => {
               emitCrispBlurTransition('micro');
               setPreservePlayerFullscreen(false);
               setActivePreviewMaterial(null);
+              if (
+                typeof window !== 'undefined' &&
+                (/^\/lecture\//.test(window.location.pathname) ||
+                  new URLSearchParams(window.location.search).has('lecture'))
+              ) {
+                window.history.replaceState(null, '', '/');
+              }
             }}
           />
         ) : null}

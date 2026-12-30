@@ -4,3 +4,4 @@ Disallow: /api/
 Disallow: /__/
 
 Sitemap: https://ais-pre-jcm5j7yfiwqrbp37btgim3-484179140346.asia-southeast1.run.app/sitemap.xml
+Sitemap: https://ais-pre-jcm5j7yfiwqrbp37btgim3-484179140346.asia-southeast1.run.app/lectures-sitemap.xml
