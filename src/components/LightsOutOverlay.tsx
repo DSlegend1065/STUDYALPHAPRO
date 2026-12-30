@@ -374,7 +374,7 @@ export const LightsOutOverlay: React.FC<LightsOutOverlayProps> = ({
       role="dialog"
       aria-modal="true"
       aria-labelledby="lights-out-title"
-      className="fixed inset-0 z-[2147483640] flex flex-col items-center px-5 sm:px-6 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(0.75rem,env(safe-area-inset-bottom))] overflow-y-auto overscroll-contain select-none"
+      className="fixed inset-0 z-[2147483640] flex flex-col items-center px-4 sm:px-6 md:px-8 pt-[max(1.25rem,env(safe-area-inset-top))] pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:pt-[max(1.75rem,env(safe-area-inset-top))] sm:pb-[max(1.75rem,env(safe-area-inset-bottom))] overflow-y-auto overscroll-contain select-none"
       style={{
         background:
           'radial-gradient(80% 55% at 50% 0%, rgba(124, 58, 237, 0.18) 0%, rgba(15, 23, 42, 0.65) 48%, #05070C 100%)'
@@ -395,18 +395,18 @@ export const LightsOutOverlay: React.FC<LightsOutOverlayProps> = ({
 
       {/* Subtle overhead ambient diffusion */}
       <div aria-hidden="true" className="pointer-events-none fixed inset-0 overflow-hidden">
-        <div className="absolute -top-32 left-1/2 -translate-x-1/2 w-[480px] h-[280px] rounded-full bg-violet-600/18 blur-[120px]" />
+        <div className="absolute -top-32 left-1/2 -translate-x-1/2 w-[520px] h-[300px] rounded-full bg-violet-600/18 blur-[120px]" />
       </div>
 
       {/* Minimal Top-Right Sound Toggle (+ Close Preview when previewing) */}
-      <div className="fixed top-[max(0.85rem,env(safe-area-inset-top))] right-4 z-30 flex items-center gap-2">
+      <div className="fixed top-[max(0.875rem,env(safe-area-inset-top))] right-[max(0.875rem,env(safe-area-inset-right))] sm:top-[max(1.125rem,env(safe-area-inset-top))] sm:right-[max(1.25rem,env(safe-area-inset-right))] z-30 flex items-center gap-2">
         <button
           type="button"
           data-bg-music-toggle="true"
           onClick={handleToggleMusic}
           aria-label={musicMuted ? 'Play background music' : 'Mute background music'}
           title={musicMuted ? 'Play background music' : 'Mute background music'}
-          className="w-9 h-9 rounded-full bg-white/[0.08] hover:bg-white/[0.16] border border-white/[0.14] text-slate-200 flex items-center justify-center backdrop-blur-md cursor-pointer transition-colors"
+          className="w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-white/[0.08] hover:bg-white/[0.16] border border-white/[0.14] text-slate-200 flex items-center justify-center backdrop-blur-md cursor-pointer transition-colors"
         >
           {musicMuted ? (
             <VolumeX className="w-4 h-4 text-slate-400" />
@@ -419,7 +419,7 @@ export const LightsOutOverlay: React.FC<LightsOutOverlayProps> = ({
           <button
             type="button"
             onClick={onClosePreview}
-            className="inline-flex items-center gap-1.5 px-3.5 h-9 rounded-full bg-white/10 hover:bg-white/20 border border-white/15 text-white text-xs font-semibold backdrop-blur-md cursor-pointer transition-colors"
+            className="inline-flex items-center gap-1.5 px-3.5 h-9 sm:h-10 rounded-full bg-white/10 hover:bg-white/20 border border-white/15 text-white text-xs font-semibold backdrop-blur-md cursor-pointer transition-colors"
           >
             <X className="w-3.5 h-3.5" />
             <span>Close Preview</span>
@@ -427,237 +427,240 @@ export const LightsOutOverlay: React.FC<LightsOutOverlayProps> = ({
         )}
       </div>
 
-      {/* Centered Obsidian Glass Maintenance Card — sized cleanly for both mobile phones & landscape tablets */}
+      {/* Centered Obsidian Glass Maintenance Card — vertical on portrait phones/tablets, sleek wide 2-column on landscape tablets & desktop */}
       <motion.div
         initial={{ opacity: 0, scale: 0.97, y: 10 }}
         animate={{ opacity: 1, scale: 1, y: 0 }}
         transition={{ duration: 0.24, ease: [0.16, 1, 0.3, 1] }}
-        className="relative z-10 my-auto shrink-0 w-full max-w-[368px] sm:max-w-[436px] rounded-[22px] sm:rounded-[26px] border border-white/[0.10] bg-[#0B0F17]/88 backdrop-blur-2xl shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_28px_80px_rgba(0,0,0,0.82)] px-5 py-5 sm:px-7 sm:py-6 flex flex-col items-center text-center"
+        className="relative z-10 my-auto shrink-0 w-full max-w-[380px] sm:max-w-[468px] min-[640px]:landscape:max-w-[740px] lg:max-w-[820px] rounded-[24px] sm:rounded-[28px] border border-white/[0.11] bg-[#0B0F17]/90 backdrop-blur-2xl shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_28px_80px_rgba(0,0,0,0.82)] px-5 py-5 sm:px-7 sm:py-6 min-[640px]:landscape:px-7 min-[640px]:landscape:py-6 lg:px-10 lg:py-8 grid grid-cols-1 min-[640px]:landscape:grid-cols-[1.06fr_1fr] lg:grid-cols-[1.06fr_1fr] items-center gap-4 sm:gap-5 min-[640px]:landscape:gap-7 lg:gap-10"
       >
-        {/* Clean Unboxed Typographic Eyebrow */}
-        <p className="text-[10.5px] sm:text-[11px] font-semibold tracking-[0.18em] uppercase text-slate-400">
-          Scheduled Maintenance
-        </p>
-
-        {/* Interlocked Curved-Edge 3D Sculpted Gears (bottom-left violet + top-right pearl, smooth 4:3 meshing) */}
-        <div
-          onClick={handleDialTap}
-          className="relative my-2.5 sm:my-3 flex items-center justify-center w-[98px] sm:w-[112px] aspect-[76/73] cursor-default"
-        >
-          <div
-            aria-hidden="true"
-            className="absolute inset-0 rounded-full bg-violet-500/20 blur-2xl"
-          />
-
-          {/* Primary Violet Gear — Bottom-Left (8 curved teeth, CW 3 turns / 24s) */}
-          <div
-            aria-hidden="true"
-            className="absolute pointer-events-none drop-shadow-[0_4px_14px_rgba(124,92,255,0.42)]"
-            style={{
-              left: '35.1262%',
-              top: '63.5284%',
-              width: '79.5334%',
-              height: '82.5764%',
-              transform: 'translate(-50%, -50%)'
-            }}
-          >
-            <svg
-              viewBox="-30 -30 60 60"
-              fill="none"
-              className="w-full h-full block sapro-gear-drive-cw"
-            >
-              <defs>
-                <radialGradient id="sapro-violet-face" cx="0" cy="0" r="25.5" gradientUnits="userSpaceOnUse">
-                  <stop offset="0%" stopColor="#8869FF" />
-                  <stop offset="72%" stopColor="#7A5AF8" />
-                  <stop offset="100%" stopColor="#6B48EC" />
-                </radialGradient>
-              </defs>
-              <g transform={`rotate(${PRIMARY_GEAR_PHASE_DEG})`}>
-                <path d={PRIMARY_GEAR_OUTER_PATH} fill="#5C38DE" fillRule="evenodd" />
-                <path d={PRIMARY_GEAR_INNER_PATH} fill="url(#sapro-violet-face)" fillRule="evenodd" />
-              </g>
-            </svg>
-
-            {/* Stationary 3D sunken recess + raised pearl-white collar ring */}
-            <svg
-              viewBox="-30 -30 60 60"
-              fill="none"
-              className="absolute inset-0 w-full h-full block pointer-events-none"
-            >
-              <defs>
-                <linearGradient id="sapro-violet-well" x1="-12" y1="-12" x2="12" y2="12" gradientUnits="userSpaceOnUse">
-                  <stop offset="0%" stopColor="#4626BA" />
-                  <stop offset="55%" stopColor="#5C3CE0" />
-                  <stop offset="100%" stopColor="#7D5FF8" />
-                </linearGradient>
-                <linearGradient id="sapro-pearl-collar" x1="-10" y1="-10" x2="10" y2="10" gradientUnits="userSpaceOnUse">
-                  <stop offset="0%" stopColor="#F9F7FF" />
-                  <stop offset="60%" stopColor="#E6DFFA" />
-                  <stop offset="100%" stopColor="#C9BFE8" />
-                </linearGradient>
-              </defs>
-              <path d={PRIMARY_GEAR_WELL_PATH} fill="url(#sapro-violet-well)" fillRule="evenodd" />
-              <circle cx="0" cy="0" r="15.1" stroke="#3F21AD" strokeWidth="0.8" strokeOpacity="0.45" />
-              <path d={PRIMARY_GEAR_COLLAR_PATH} fill="url(#sapro-pearl-collar)" fillRule="evenodd" />
-              <circle cx="0" cy="0" r="12.15" stroke="#FFFFFF" strokeWidth="0.45" strokeOpacity="0.65" />
-            </svg>
-          </div>
-
-          {/* Secondary Pearl-Lavender Gear — Top-Right (6 curved teeth, CCW 4 turns / 24s) */}
-          <div
-            aria-hidden="true"
-            className="absolute pointer-events-none drop-shadow-[0_4px_10px_rgba(15,23,42,0.5)]"
-            style={{
-              left: '72.1641%',
-              top: '28.9020%',
-              width: '63.6267%',
-              height: '66.0611%',
-              transform: 'translate(-50%, -50%)'
-            }}
-          >
-            <svg
-              viewBox="-24 -24 48 48"
-              fill="none"
-              className="w-full h-full block sapro-gear-pinion-ccw"
-            >
-              <defs>
-                <radialGradient id="sapro-pearl-face" cx="0" cy="0" r="20" gradientUnits="userSpaceOnUse">
-                  <stop offset="0%" stopColor="#F9F7FF" />
-                  <stop offset="72%" stopColor="#ECE6FA" />
-                  <stop offset="100%" stopColor="#DCD2F4" />
-                </radialGradient>
-              </defs>
-              <g transform={`rotate(${SECONDARY_GEAR_PHASE_DEG})`}>
-                <path d={SECONDARY_GEAR_OUTER_PATH} fill="#C2B5E4" fillRule="evenodd" />
-                <path d={SECONDARY_GEAR_INNER_PATH} fill="url(#sapro-pearl-face)" fillRule="evenodd" />
-              </g>
-            </svg>
-
-            {/* Stationary 3D sunken recess + raised violet collar ring */}
-            <svg
-              viewBox="-24 -24 48 48"
-              fill="none"
-              className="absolute inset-0 w-full h-full block pointer-events-none"
-            >
-              <defs>
-                <linearGradient id="sapro-pearl-well" x1="-8" y1="-8" x2="8" y2="8" gradientUnits="userSpaceOnUse">
-                  <stop offset="0%" stopColor="#B4A6DB" />
-                  <stop offset="55%" stopColor="#D3C8EE" />
-                  <stop offset="100%" stopColor="#F4F0FD" />
-                </linearGradient>
-                <linearGradient id="sapro-violet-collar" x1="-7" y1="-7" x2="7" y2="7" gradientUnits="userSpaceOnUse">
-                  <stop offset="0%" stopColor="#8E70FF" />
-                  <stop offset="60%" stopColor="#7250F2" />
-                  <stop offset="100%" stopColor="#5534D1" />
-                </linearGradient>
-              </defs>
-              <path d={SECONDARY_GEAR_WELL_PATH} fill="url(#sapro-pearl-well)" fillRule="evenodd" />
-              <circle cx="0" cy="0" r="10.35" stroke="#9F90CC" strokeWidth="0.65" strokeOpacity="0.45" />
-              <path d={SECONDARY_GEAR_COLLAR_PATH} fill="url(#sapro-violet-collar)" fillRule="evenodd" />
-              <circle cx="0" cy="0" r="8.35" stroke="#A78BFA" strokeWidth="0.4" strokeOpacity="0.55" />
-            </svg>
-          </div>
-        </div>
-
-        {/* Balanced Headline */}
-        <h1
-          id="lights-out-title"
-          className="text-[21px] sm:text-[27px] font-bold tracking-tight text-white text-balance leading-tight"
-        >
-          {headline}
-        </h1>
-
-        {/* Clear Maintenance Notice */}
-        <p className="mt-2 max-w-[336px] sm:max-w-[380px] text-[12.5px] sm:text-[13.5px] text-slate-300/80 font-normal leading-relaxed">
-          {message}
-        </p>
-
-        {/* Unified Chronometer Countdown Strip */}
-        <div className="w-full mt-4 sm:mt-5 grid grid-cols-3 divide-x divide-white/[0.08] rounded-2xl border border-white/[0.09] bg-white/[0.03] overflow-hidden">
-          <div className="py-2.5 sm:py-3 px-1.5 sm:px-2">
-            <div className="text-[22px] sm:text-[28px] font-bold font-mono tabular-nums text-white tracking-tight leading-none">
-              {pad2(hours)}
-            </div>
-            <div className="mt-1.5 text-[9.5px] sm:text-[10.5px] font-medium tracking-[0.14em] text-slate-400 uppercase">
-              Hours
-            </div>
-          </div>
-
-          <div className="py-2.5 sm:py-3 px-1.5 sm:px-2">
-            <div className="text-[22px] sm:text-[28px] font-bold font-mono tabular-nums text-white tracking-tight leading-none">
-              {pad2(minutes)}
-            </div>
-            <div className="mt-1.5 text-[9.5px] sm:text-[10.5px] font-medium tracking-[0.14em] text-slate-400 uppercase">
-              Minutes
-            </div>
-          </div>
-
-          <div className="py-2.5 sm:py-3 px-1.5 sm:px-2">
-            <div className="text-[22px] sm:text-[28px] font-bold font-mono tabular-nums text-white tracking-tight leading-none">
-              {pad2(seconds)}
-            </div>
-            <div className="mt-1.5 text-[9.5px] sm:text-[10.5px] font-medium tracking-[0.14em] text-slate-400 uppercase">
-              Seconds
-            </div>
-          </div>
-        </div>
-
-        {timerFinished && (
-          <p className="mt-2 text-xs font-medium text-violet-300">
-            Countdown completed — wrapping up updates, please check back in a moment.
-          </p>
-        )}
-
-        {/* Primary & Secondary Support Actions — single clean row */}
-        <div className="mt-4 sm:mt-5 flex items-center justify-center gap-2 sm:gap-2.5 w-full">
-          <button
-            type="button"
-            onClick={handleContactSupport}
-            className="inline-flex items-center justify-center gap-1.5 px-3.5 sm:px-5 py-2.5 rounded-xl bg-white hover:bg-slate-100 text-slate-950 text-[12px] sm:text-[13px] font-semibold transition-colors cursor-pointer active:scale-[0.98] whitespace-nowrap min-h-[40px] sm:min-h-[42px]"
-          >
-            <Mail className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
-            <span>Contact Support</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={handleCopyEmail}
-            className="inline-flex items-center justify-center gap-1.5 px-3 sm:px-4.5 py-2.5 rounded-xl border border-white/[0.12] bg-white/[0.04] hover:bg-white/[0.09] text-slate-200 text-[12px] sm:text-[13px] font-medium transition-colors cursor-pointer active:scale-[0.98] whitespace-nowrap min-h-[40px] sm:min-h-[42px]"
-          >
-            {copiedEmail ? (
-              <>
-                <Check className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-emerald-400 shrink-0" />
-                <span>Copied</span>
-              </>
-            ) : (
-              <>
-                <Copy className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-slate-400 shrink-0" />
-                <span>Copy Email</span>
-              </>
-            )}
-          </button>
-        </div>
-
-        {/* Footer & Admin Access */}
-        <div className="mt-3.5 sm:mt-4.5 pt-3 w-full border-t border-white/[0.08] flex flex-col items-center gap-1">
-          <p className="text-[11px] sm:text-xs text-slate-500 font-normal">
-            &copy; {new Date().getFullYear()} Study Alpha Pro. All rights reserved.
-          </p>
-          <p className="text-[10.5px] sm:text-[11px] text-slate-400/75 font-normal">
-            This music is not owned by me.
+        {/* Left Column: Eyebrow, 3D Interlocked Gears, Headline & Message */}
+        <div className="flex flex-col items-center text-center min-[640px]:landscape:items-start min-[640px]:landscape:text-left lg:items-start lg:text-left min-w-0">
+          <p className="text-[10.5px] sm:text-[11px] font-semibold tracking-[0.18em] uppercase text-slate-400">
+            Scheduled Maintenance
           </p>
 
-          {!previewMode && (
+          {/* Interlocked Curved-Edge 3D Sculpted Gears (bottom-left violet + top-right pearl, smooth 4:3 meshing) */}
+          <div
+            onClick={handleDialTap}
+            className="relative my-2.5 sm:my-3 min-[640px]:landscape:my-2.5 lg:my-4 flex items-center justify-center w-[96px] sm:w-[112px] min-[640px]:landscape:w-[92px] lg:w-[118px] aspect-[76/73] shrink-0 cursor-default"
+          >
+            <div
+              aria-hidden="true"
+              className="absolute inset-0 rounded-full bg-violet-500/20 blur-2xl"
+            />
+
+            {/* Primary Violet Gear — Bottom-Left (8 curved teeth, CW 3 turns / 24s) */}
+            <div
+              aria-hidden="true"
+              className="absolute pointer-events-none drop-shadow-[0_4px_14px_rgba(124,92,255,0.42)]"
+              style={{
+                left: '35.1262%',
+                top: '63.5284%',
+                width: '79.5334%',
+                height: '82.5764%',
+                transform: 'translate(-50%, -50%)'
+              }}
+            >
+              <svg
+                viewBox="-30 -30 60 60"
+                fill="none"
+                className="w-full h-full block sapro-gear-drive-cw"
+              >
+                <defs>
+                  <radialGradient id="sapro-violet-face" cx="0" cy="0" r="25.5" gradientUnits="userSpaceOnUse">
+                    <stop offset="0%" stopColor="#8869FF" />
+                    <stop offset="72%" stopColor="#7A5AF8" />
+                    <stop offset="100%" stopColor="#6B48EC" />
+                  </radialGradient>
+                </defs>
+                <g transform={`rotate(${PRIMARY_GEAR_PHASE_DEG})`}>
+                  <path d={PRIMARY_GEAR_OUTER_PATH} fill="#5C38DE" fillRule="evenodd" />
+                  <path d={PRIMARY_GEAR_INNER_PATH} fill="url(#sapro-violet-face)" fillRule="evenodd" />
+                </g>
+              </svg>
+
+              {/* Stationary 3D sunken recess + raised pearl-white collar ring */}
+              <svg
+                viewBox="-30 -30 60 60"
+                fill="none"
+                className="absolute inset-0 w-full h-full block pointer-events-none"
+              >
+                <defs>
+                  <linearGradient id="sapro-violet-well" x1="-12" y1="-12" x2="12" y2="12" gradientUnits="userSpaceOnUse">
+                    <stop offset="0%" stopColor="#4626BA" />
+                    <stop offset="55%" stopColor="#5C3CE0" />
+                    <stop offset="100%" stopColor="#7D5FF8" />
+                  </linearGradient>
+                  <linearGradient id="sapro-pearl-collar" x1="-10" y1="-10" x2="10" y2="10" gradientUnits="userSpaceOnUse">
+                    <stop offset="0%" stopColor="#F9F7FF" />
+                    <stop offset="60%" stopColor="#E6DFFA" />
+                    <stop offset="100%" stopColor="#C9BFE8" />
+                  </linearGradient>
+                </defs>
+                <path d={PRIMARY_GEAR_WELL_PATH} fill="url(#sapro-violet-well)" fillRule="evenodd" />
+                <circle cx="0" cy="0" r="15.1" stroke="#3F21AD" strokeWidth="0.8" strokeOpacity="0.45" />
+                <path d={PRIMARY_GEAR_COLLAR_PATH} fill="url(#sapro-pearl-collar)" fillRule="evenodd" />
+                <circle cx="0" cy="0" r="12.15" stroke="#FFFFFF" strokeWidth="0.45" strokeOpacity="0.65" />
+              </svg>
+            </div>
+
+            {/* Secondary Pearl-Lavender Gear — Top-Right (6 curved teeth, CCW 4 turns / 24s) */}
+            <div
+              aria-hidden="true"
+              className="absolute pointer-events-none drop-shadow-[0_4px_10px_rgba(15,23,42,0.5)]"
+              style={{
+                left: '72.1641%',
+                top: '28.9020%',
+                width: '63.6267%',
+                height: '66.0611%',
+                transform: 'translate(-50%, -50%)'
+              }}
+            >
+              <svg
+                viewBox="-24 -24 48 48"
+                fill="none"
+                className="w-full h-full block sapro-gear-pinion-ccw"
+              >
+                <defs>
+                  <radialGradient id="sapro-pearl-face" cx="0" cy="0" r="20" gradientUnits="userSpaceOnUse">
+                    <stop offset="0%" stopColor="#F9F7FF" />
+                    <stop offset="72%" stopColor="#ECE6FA" />
+                    <stop offset="100%" stopColor="#DCD2F4" />
+                  </radialGradient>
+                </defs>
+                <g transform={`rotate(${SECONDARY_GEAR_PHASE_DEG})`}>
+                  <path d={SECONDARY_GEAR_OUTER_PATH} fill="#C2B5E4" fillRule="evenodd" />
+                  <path d={SECONDARY_GEAR_INNER_PATH} fill="url(#sapro-pearl-face)" fillRule="evenodd" />
+                </g>
+              </svg>
+
+              {/* Stationary 3D sunken recess + raised violet collar ring */}
+              <svg
+                viewBox="-24 -24 48 48"
+                fill="none"
+                className="absolute inset-0 w-full h-full block pointer-events-none"
+              >
+                <defs>
+                  <linearGradient id="sapro-pearl-well" x1="-8" y1="-8" x2="8" y2="8" gradientUnits="userSpaceOnUse">
+                    <stop offset="0%" stopColor="#B4A6DB" />
+                    <stop offset="55%" stopColor="#D3C8EE" />
+                    <stop offset="100%" stopColor="#F4F0FD" />
+                  </linearGradient>
+                  <linearGradient id="sapro-violet-collar" x1="-7" y1="-7" x2="7" y2="7" gradientUnits="userSpaceOnUse">
+                    <stop offset="0%" stopColor="#8E70FF" />
+                    <stop offset="60%" stopColor="#7250F2" />
+                    <stop offset="100%" stopColor="#5534D1" />
+                  </linearGradient>
+                </defs>
+                <path d={SECONDARY_GEAR_WELL_PATH} fill="url(#sapro-pearl-well)" fillRule="evenodd" />
+                <circle cx="0" cy="0" r="10.35" stroke="#9F90CC" strokeWidth="0.65" strokeOpacity="0.45" />
+                <path d={SECONDARY_GEAR_COLLAR_PATH} fill="url(#sapro-violet-collar)" fillRule="evenodd" />
+                <circle cx="0" cy="0" r="8.35" stroke="#A78BFA" strokeWidth="0.4" strokeOpacity="0.55" />
+              </svg>
+            </div>
+          </div>
+
+          <h1
+            id="lights-out-title"
+            className="text-[22px] sm:text-[26px] min-[640px]:landscape:text-[24px] lg:text-[30px] font-bold tracking-tight text-white text-balance leading-tight"
+          >
+            {headline}
+          </h1>
+
+          <p className="mt-2 max-w-[336px] sm:max-w-[380px] lg:max-w-[360px] text-[12.5px] sm:text-[13.5px] lg:text-[14px] text-slate-300/80 font-normal leading-relaxed">
+            {message}
+          </p>
+        </div>
+
+        {/* Right Column: Countdown Chronometer, Support Actions & Footer */}
+        <div className="flex flex-col items-center text-center w-full min-w-0 min-[640px]:landscape:pl-7 min-[640px]:landscape:border-l min-[640px]:landscape:border-white/[0.08] lg:pl-10 lg:border-l lg:border-white/[0.08]">
+          {/* Unified Chronometer Countdown Strip */}
+          <div className="w-full grid grid-cols-3 divide-x divide-white/[0.08] rounded-2xl border border-white/[0.09] bg-white/[0.03] overflow-hidden">
+            <div className="py-2.5 sm:py-3.5 px-1.5 sm:px-2">
+              <div className="text-[22px] sm:text-[28px] lg:text-[32px] font-bold font-mono tabular-nums text-white tracking-tight leading-none">
+                {pad2(hours)}
+              </div>
+              <div className="mt-1.5 text-[9.5px] sm:text-[10.5px] font-medium tracking-[0.14em] text-slate-400 uppercase">
+                Hours
+              </div>
+            </div>
+
+            <div className="py-2.5 sm:py-3.5 px-1.5 sm:px-2">
+              <div className="text-[22px] sm:text-[28px] lg:text-[32px] font-bold font-mono tabular-nums text-white tracking-tight leading-none">
+                {pad2(minutes)}
+              </div>
+              <div className="mt-1.5 text-[9.5px] sm:text-[10.5px] font-medium tracking-[0.14em] text-slate-400 uppercase">
+                Minutes
+              </div>
+            </div>
+
+            <div className="py-2.5 sm:py-3.5 px-1.5 sm:px-2">
+              <div className="text-[22px] sm:text-[28px] lg:text-[32px] font-bold font-mono tabular-nums text-white tracking-tight leading-none">
+                {pad2(seconds)}
+              </div>
+              <div className="mt-1.5 text-[9.5px] sm:text-[10.5px] font-medium tracking-[0.14em] text-slate-400 uppercase">
+                Seconds
+              </div>
+            </div>
+          </div>
+
+          {timerFinished && (
+            <p className="mt-2.5 text-xs font-medium text-violet-300">
+              Countdown completed — wrapping up updates, please check back in a moment.
+            </p>
+          )}
+
+          {/* Primary & Secondary Support Actions — balanced full-width pair */}
+          <div className="mt-4 sm:mt-5 grid grid-cols-2 gap-2 sm:gap-2.5 w-full">
             <button
               type="button"
-              onClick={handleAdminAccessClick}
-              className="mt-0.5 inline-flex items-center gap-1.5 px-3 py-1 rounded-lg text-[11.5px] sm:text-xs font-medium text-slate-400 hover:text-white hover:bg-white/[0.06] transition-colors cursor-pointer"
+              onClick={handleContactSupport}
+              className="inline-flex items-center justify-center gap-1.5 px-3 sm:px-4 py-2.5 rounded-xl bg-white hover:bg-slate-100 text-slate-950 text-[12px] sm:text-[13px] font-semibold transition-colors cursor-pointer active:scale-[0.98] whitespace-nowrap min-h-[42px]"
             >
-              <ShieldCheck className="w-3.5 h-3.5" />
-              <span>If you are admin</span>
+              <Mail className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
+              <span>Contact Support</span>
             </button>
-          )}
+
+            <button
+              type="button"
+              onClick={handleCopyEmail}
+              className="inline-flex items-center justify-center gap-1.5 px-3 sm:px-4 py-2.5 rounded-xl border border-white/[0.12] bg-white/[0.04] hover:bg-white/[0.09] text-slate-200 text-[12px] sm:text-[13px] font-medium transition-colors cursor-pointer active:scale-[0.98] whitespace-nowrap min-h-[42px]"
+            >
+              {copiedEmail ? (
+                <>
+                  <Check className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-emerald-400 shrink-0" />
+                  <span>Copied</span>
+                </>
+              ) : (
+                <>
+                  <Copy className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-slate-400 shrink-0" />
+                  <span>Copy Email</span>
+                </>
+              )}
+            </button>
+          </div>
+
+          {/* Footer & Admin Access */}
+          <div className="mt-4 pt-3 w-full border-t border-white/[0.08] flex flex-col items-center gap-1">
+            <p className="text-[11px] sm:text-xs text-slate-500 font-normal">
+              &copy; {new Date().getFullYear()} Study Alpha Pro. All rights reserved.
+            </p>
+            <p className="text-[10.5px] sm:text-[11px] text-slate-400/75 font-normal">
+              This music is not owned by me.
+            </p>
+
+            {!previewMode && (
+              <button
+                type="button"
+                onClick={handleAdminAccessClick}
+                className="mt-1 inline-flex items-center gap-1.5 px-3 py-1 rounded-lg text-[11.5px] sm:text-xs font-medium text-slate-400 hover:text-white hover:bg-white/[0.06] transition-colors cursor-pointer"
+              >
+                <ShieldCheck className="w-3.5 h-3.5" />
+                <span>If you are admin</span>
+              </button>
+            )}
+          </div>
         </div>
       </motion.div>
     </div>,
