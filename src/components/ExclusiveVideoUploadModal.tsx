@@ -34,7 +34,12 @@ import {
 import { useModalScrollLock } from '../utils/useModalScrollLock';
 import { findDuplicateMatch } from '../utils/materialDedupe';
 
-import { LanguageCourseTrackId, LanguageCourseTrackMeta } from '../utils/scienceConsolidation';
+import {
+  getCourseSectionsForTrack,
+  LanguageCourseSectionId,
+  LanguageCourseTrackId,
+  LanguageCourseTrackMeta
+} from '../utils/scienceConsolidation';
 
 interface ExclusiveVideoUploadModalProps {
   isOpen: boolean;
@@ -43,6 +48,7 @@ interface ExclusiveVideoUploadModalProps {
   targetSubjectId?: string;
   targetSubjectTitle?: string;
   targetCourseTrackId?: LanguageCourseTrackId | null;
+  targetCourseSectionId?: LanguageCourseSectionId | null;
   courseTrackOptions?: LanguageCourseTrackMeta[];
   availableSubFolders?: Array<{ id: string; title: string }>;
 }
@@ -54,6 +60,7 @@ export const ExclusiveVideoUploadModal: React.FC<ExclusiveVideoUploadModalProps>
   targetSubjectId,
   targetSubjectTitle,
   targetCourseTrackId,
+  targetCourseSectionId,
   courseTrackOptions = [],
   availableSubFolders
 }) => {
@@ -74,6 +81,9 @@ export const ExclusiveVideoUploadModal: React.FC<ExclusiveVideoUploadModalProps>
   const [courseTrackId, setCourseTrackId] = useState<LanguageCourseTrackId | ''>(
     targetCourseTrackId || courseTrackOptions[0]?.id || ''
   );
+  const [courseSectionId, setCourseSectionId] = useState<LanguageCourseSectionId | ''>(
+    targetCourseSectionId || ''
+  );
   const [subFolderId, setSubFolderId] = useState<string>(
     currentSubFolderId || 'notes'
   );
@@ -90,6 +100,8 @@ export const ExclusiveVideoUploadModal: React.FC<ExclusiveVideoUploadModalProps>
   const wasOpenRef = useRef<boolean>(false);
   const lastDurationProbeUrlRef = useRef<string>('');
 
+  const courseSectionOptions = courseTrackId ? getCourseSectionsForTrack(courseTrackId) : [];
+
   useModalScrollLock(isOpen);
 
   // Reset form fields ONLY when the modal transitions from closed -> open (never mid-submit)
@@ -104,11 +116,18 @@ export const ExclusiveVideoUploadModal: React.FC<ExclusiveVideoUploadModalProps>
       setIsRecognizing(false);
       setUploadProgressPct(0);
       setUploadStatusText('');
-      setCourseTrackId(targetCourseTrackId || courseTrackOptions[0]?.id || '');
+      const nextTrackId = targetCourseTrackId || courseTrackOptions[0]?.id || '';
+      setCourseTrackId(nextTrackId);
+      const nextSections = nextTrackId ? getCourseSectionsForTrack(nextTrackId) : [];
+      setCourseSectionId(
+        targetCourseSectionId && nextSections.some((s) => s.id === targetCourseSectionId)
+          ? targetCourseSectionId
+          : nextSections[0]?.id || ''
+      );
       setSubFolderId(currentSubFolderId || 'notes');
     }
     wasOpenRef.current = isOpen;
-  }, [isOpen, currentSubFolderId, targetCourseTrackId, courseTrackOptions]);
+  }, [isOpen, currentSubFolderId, targetCourseTrackId, targetCourseSectionId, courseTrackOptions]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -291,11 +310,16 @@ export const ExclusiveVideoUploadModal: React.FC<ExclusiveVideoUploadModalProps>
         finalSize ||
         (detectedType === 'video' && resolvedLink?.type === 'youtube' ? 'YouTube Video' : undefined);
 
+      const effectiveCategoryFolderId =
+        (courseSectionOptions.length > 0
+          ? courseSectionId || courseSectionOptions[0].id
+          : courseTrackId) || undefined;
+
       const dup = findDuplicateMatch(
         {
           title: title.trim(),
           subjectId: effectiveSubjectId,
-          categoryFolderId: courseTrackId || undefined,
+          categoryFolderId: effectiveCategoryFolderId,
           subFolderId: finalSubFolder,
           driveUrl: finalDriveUrl
         },
@@ -313,7 +337,7 @@ export const ExclusiveVideoUploadModal: React.FC<ExclusiveVideoUploadModalProps>
       await createStudyMaterial({
         title: title.trim(),
         subjectId: effectiveSubjectId,
-        categoryFolderId: courseTrackId || undefined,
+        categoryFolderId: effectiveCategoryFolderId,
         subFolderId: finalSubFolder,
         driveUrl: finalDriveUrl,
         thumbnailUrl: recognizedThumbnail || undefined,
@@ -527,33 +551,68 @@ export const ExclusiveVideoUploadModal: React.FC<ExclusiveVideoUploadModalProps>
           </div>
 
           {courseTrackOptions.length > 0 && (
-            <div className="space-y-1.5">
-              <label className="text-xs font-bold text-slate-300 uppercase tracking-wide">
-                Course Folder (A / B Division)
-              </label>
-              <div className="grid grid-cols-2 gap-2.5">
-                {courseTrackOptions.map((track) => {
-                  const isActive = courseTrackId === track.id;
-                  return (
-                    <button
-                      key={track.id}
-                      type="button"
-                      onClick={() => {
-                        setCourseTrackId(track.id);
-                        playSound('pop', soundEnabled);
-                      }}
-                      className={`px-3.5 py-2.5 rounded-xl border text-left transition cursor-pointer ${
-                        isActive
-                          ? 'bg-sky-500/20 border-sky-400 text-white shadow-sm'
-                          : 'bg-slate-950/70 border-sky-500/25 text-slate-300 hover:border-sky-400/60'
-                      }`}
-                    >
-                      <div className="text-xs font-extrabold">{track.title}</div>
-                      <div className="text-[10px] text-slate-400 truncate mt-0.5">{track.subtitle}</div>
-                    </button>
-                  );
-                })}
+            <div className="space-y-3">
+              <div className="space-y-1.5">
+                <label className="text-xs font-bold text-slate-300 uppercase tracking-wide">
+                  Course Folder (Division)
+                </label>
+                <div className="grid grid-cols-2 gap-2.5">
+                  {courseTrackOptions.map((track) => {
+                    const isActive = courseTrackId === track.id;
+                    return (
+                      <button
+                        key={track.id}
+                        type="button"
+                        onClick={() => {
+                          setCourseTrackId(track.id);
+                          const secs = getCourseSectionsForTrack(track.id);
+                          setCourseSectionId(secs[0]?.id || '');
+                          playSound('pop', soundEnabled);
+                        }}
+                        className={`px-3.5 py-2.5 rounded-xl border text-left transition cursor-pointer ${
+                          isActive
+                            ? 'bg-sky-500/20 border-sky-400 text-white shadow-sm'
+                            : 'bg-slate-950/70 border-sky-500/25 text-slate-300 hover:border-sky-400/60'
+                        }`}
+                      >
+                        <div className="text-xs font-extrabold">{track.title}</div>
+                        <div className="text-[10px] text-slate-400 truncate mt-0.5">{track.subtitle}</div>
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
+
+              {courseSectionOptions.length > 0 && (
+                <div className="space-y-1.5">
+                  <label className="text-xs font-bold text-slate-300 uppercase tracking-wide">
+                    Book / Section
+                  </label>
+                  <div className="grid grid-cols-3 gap-2">
+                    {courseSectionOptions.map((sec) => {
+                      const isActive = (courseSectionId || courseSectionOptions[0]?.id) === sec.id;
+                      return (
+                        <button
+                          key={sec.id}
+                          type="button"
+                          onClick={() => {
+                            setCourseSectionId(sec.id);
+                            playSound('pop', soundEnabled);
+                          }}
+                          className={`px-3 py-2 rounded-xl border text-left transition cursor-pointer ${
+                            isActive
+                              ? 'bg-emerald-500/20 border-emerald-400 text-white shadow-sm'
+                              : 'bg-slate-950/70 border-sky-500/25 text-slate-300 hover:border-emerald-400/60'
+                          }`}
+                        >
+                          <div className="text-xs font-extrabold truncate">{sec.title}</div>
+                          <div className="text-[10px] text-slate-400 truncate mt-0.5">{sec.code}</div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
             </div>
           )}
 

@@ -7,8 +7,11 @@ import {
   resolveConsolidatedScienceSubjectId,
   resolveMaterialPrimarySubFolderId,
   getLanguageCourseTracksForSubject,
+  getCourseSectionsForTrack,
   resolveMaterialLanguageCourseTrack,
-  LanguageCourseTrackId
+  resolveMaterialCourseSection,
+  LanguageCourseTrackId,
+  LanguageCourseSectionId
 } from '../utils/scienceConsolidation';
 import { StudyMaterial } from '../types';
 import { LecturePreviewRow } from '../components/LecturePreviewRow';
@@ -131,6 +134,7 @@ export const SubjectMaterialsPage: React.FC<SubjectMaterialsPageProps> = ({
   const { isLowEndDevice } = useMotionBlur();
 
   const [selectedCourseTrackId, setSelectedCourseTrackId] = useState<LanguageCourseTrackId | null>(null);
+  const [selectedCourseSectionId, setSelectedCourseSectionId] = useState<LanguageCourseSectionId | null>(null);
   const [localSearch, setLocalSearch] = useState('');
   const [selectedChapter, setSelectedChapter] = useState<string>('all');
   const [visibleCount, setVisibleCount] = useState<number>(24);
@@ -145,11 +149,12 @@ export const SubjectMaterialsPage: React.FC<SubjectMaterialsPageProps> = ({
 
   useEffect(() => {
     setSelectedCourseTrackId(null);
+    setSelectedCourseSectionId(null);
   }, [selectedSubjectId]);
 
   useEffect(() => {
     setVisibleCount(24);
-  }, [selectedCourseTrackId, selectedSubFolderId, selectedSubjectId, selectedChapter, localSearch]);
+  }, [selectedCourseTrackId, selectedCourseSectionId, selectedSubFolderId, selectedSubjectId, selectedChapter, localSearch]);
 
   const normalizeSubjectId = (rawId: string | undefined | null): string => {
     const clean = (rawId || '')
@@ -195,7 +200,7 @@ export const SubjectMaterialsPage: React.FC<SubjectMaterialsPageProps> = ({
 
   useLayoutEffect(() => {
     window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
-  }, [safeSubjectId, selectedCourseTrackId, selectedSubFolderId]);
+  }, [safeSubjectId, selectedCourseTrackId, selectedCourseSectionId, selectedSubFolderId]);
 
   const isMpsSubject = safeSubjectId === 'mps_works' || safeSubjectId === 'mps';
   const isPwBatchSubject = useMemo(() => {
@@ -298,13 +303,36 @@ export const SubjectMaterialsPage: React.FC<SubjectMaterialsPageProps> = ({
     [courseTrackOptions, selectedCourseTrackId]
   );
 
+  const courseSectionOptions = useMemo(
+    () => (selectedCourseTrackId ? getCourseSectionsForTrack(selectedCourseTrackId) : []),
+    [selectedCourseTrackId]
+  );
+  const hasCourseSectionLevel = courseSectionOptions.length > 0;
+  const activeCourseSection = useMemo(
+    () => courseSectionOptions.find((s) => s.id === selectedCourseSectionId) || null,
+    [courseSectionOptions, selectedCourseSectionId]
+  );
+
   const trackScopedMaterials = useMemo(() => {
     if (!hasCourseTrackLevel) return subjectMaterials;
     if (!selectedCourseTrackId) return subjectMaterials;
-    return subjectMaterials.filter(
+    const byTrack = subjectMaterials.filter(
       (m) => resolveMaterialLanguageCourseTrack(m, customFolders) === selectedCourseTrackId
     );
-  }, [hasCourseTrackLevel, selectedCourseTrackId, subjectMaterials, customFolders]);
+    if (!hasCourseSectionLevel || !selectedCourseSectionId) {
+      return byTrack;
+    }
+    return byTrack.filter(
+      (m) => resolveMaterialCourseSection(m, customFolders) === selectedCourseSectionId
+    );
+  }, [
+    hasCourseTrackLevel,
+    selectedCourseTrackId,
+    hasCourseSectionLevel,
+    selectedCourseSectionId,
+    subjectMaterials,
+    customFolders
+  ]);
 
   const getCourseTrackStats = (trackId: LanguageCourseTrackId) => {
     let lectures = 0;
@@ -315,6 +343,32 @@ export const SubjectMaterialsPage: React.FC<SubjectMaterialsPageProps> = ({
       else docs += 1;
     }
     return { lectures, docs, total: lectures + docs };
+  };
+
+  const getCourseSectionStats = (sectionId: LanguageCourseSectionId) => {
+    let videos = 0;
+    let pdfs = 0;
+    let tests = 0;
+    const populatedSubFolders = new Set<string>();
+    for (const m of subjectMaterials) {
+      if (resolveMaterialCourseSection(m, customFolders) !== sectionId) continue;
+      const sfId = resolveMaterialPrimarySubFolderId(m);
+      populatedSubFolders.add(sfId);
+      if (sfId === 'lecture' || m.type === 'video') {
+        videos += 1;
+      } else if (sfId === 'online_mcq' || sfId === 'qna' || m.type === 'link') {
+        tests += 1;
+      } else {
+        pdfs += 1;
+      }
+    }
+    return {
+      folders: populatedSubFolders.size,
+      pdfs,
+      videos,
+      tests,
+      total: pdfs + videos + tests
+    };
   };
 
   const currentSubFolders = useMemo(() => {
@@ -420,7 +474,7 @@ export const SubjectMaterialsPage: React.FC<SubjectMaterialsPageProps> = ({
           allMaterials: studyMaterials,
           selectedSubjectId: safeSubjectId || selectedSubjectId,
           selectedSubFolderId: selectedSubFolderId || 'lecture',
-          selectedCategoryFolderId: selectedCourseTrackId,
+          selectedCategoryFolderId: selectedCourseSectionId || selectedCourseTrackId,
           selectedChapter,
           maxCandidates: 2
         },
@@ -433,6 +487,7 @@ export const SubjectMaterialsPage: React.FC<SubjectMaterialsPageProps> = ({
     };
   }, [
     selectedCourseTrackId,
+    selectedCourseSectionId,
     selectedSubFolderId,
     selectedSubjectId,
     safeSubjectId,
@@ -456,6 +511,7 @@ export const SubjectMaterialsPage: React.FC<SubjectMaterialsPageProps> = ({
     openFolderWithLoading(
       () => {
         setSelectedCourseTrackId(trackId);
+        setSelectedCourseSectionId(null);
         setSelectedSubFolderId(null);
         setSelectedChapter('all');
         setLocalSearch('');
@@ -463,6 +519,25 @@ export const SubjectMaterialsPage: React.FC<SubjectMaterialsPageProps> = ({
       },
       {
         label: `Loading ${trackLabel}...`,
+        tone: subjectLoaderTone
+      }
+    );
+  };
+
+  const handleSelectCourseSection = (sectionId: LanguageCourseSectionId) => {
+    if (sectionId === selectedCourseSectionId) return;
+    const sectionLabel =
+      courseSectionOptions.find((s) => s.id === sectionId)?.title || 'Section';
+    openFolderWithLoading(
+      () => {
+        setSelectedCourseSectionId(sectionId);
+        setSelectedSubFolderId(null);
+        setSelectedChapter('all');
+        setLocalSearch('');
+        window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+      },
+      {
+        label: `Loading ${sectionLabel}...`,
         tone: subjectLoaderTone
       }
     );
@@ -501,9 +576,17 @@ export const SubjectMaterialsPage: React.FC<SubjectMaterialsPageProps> = ({
       setSelectedSubFolderId(null);
       return;
     }
+    if (hasCourseSectionLevel && selectedCourseSectionId) {
+      emitCrispBlurTransition('crisp');
+      setSelectedCourseSectionId(null);
+      setSelectedChapter('all');
+      setLocalSearch('');
+      return;
+    }
     if (hasCourseTrackLevel && selectedCourseTrackId) {
       emitCrispBlurTransition('crisp');
       setSelectedCourseTrackId(null);
+      setSelectedCourseSectionId(null);
       setSelectedChapter('all');
       setLocalSearch('');
       return;
@@ -842,10 +925,11 @@ export const SubjectMaterialsPage: React.FC<SubjectMaterialsPageProps> = ({
               type="button"
               onClick={() => {
                 setSelectedCourseTrackId(null);
+                setSelectedCourseSectionId(null);
                 setSelectedSubFolderId(null);
               }}
               className={`no-liquid truncate shrink-0 cursor-pointer transition-colors ${
-                selectedSubFolderId || activeCourseTrack
+                selectedSubFolderId || activeCourseTrack || activeCourseSection
                   ? `font-semibold ${
                       isPwBatchSubject
                         ? 'text-slate-300 hover:text-sky-300'
@@ -868,6 +952,36 @@ export const SubjectMaterialsPage: React.FC<SubjectMaterialsPageProps> = ({
                 />
                 <button
                   type="button"
+                  onClick={() => {
+                    setSelectedCourseSectionId(null);
+                    setSelectedSubFolderId(null);
+                  }}
+                  className={`no-liquid truncate shrink-0 cursor-pointer transition-colors ${
+                    selectedSubFolderId || activeCourseSection
+                      ? `font-semibold ${
+                          isPwBatchSubject
+                            ? 'text-slate-300 hover:text-sky-300'
+                            : isBlueTheme
+                            ? 'text-[#64748B] dark:text-slate-400 hover:text-[#2563EB]'
+                            : 'text-[#64748B] dark:text-slate-400 hover:text-[#059669] dark:hover:text-emerald-400'
+                        }`
+                      : `font-extrabold ${isPwBatchSubject ? 'text-white' : 'text-[#0F172A] dark:text-white'}`
+                  }`}
+                >
+                  {activeCourseTrack.title}
+                </button>
+              </>
+            )}
+
+            {activeCourseSection && (
+              <>
+                <ChevronRight
+                  className={`w-3.5 h-3.5 shrink-0 ${
+                    isPwBatchSubject ? 'text-slate-500' : 'text-[#94A3B8] dark:text-slate-500'
+                  }`}
+                />
+                <button
+                  type="button"
                   onClick={() => setSelectedSubFolderId(null)}
                   className={`no-liquid truncate shrink-0 cursor-pointer transition-colors ${
                     selectedSubFolderId
@@ -881,7 +995,7 @@ export const SubjectMaterialsPage: React.FC<SubjectMaterialsPageProps> = ({
                       : `font-extrabold ${isPwBatchSubject ? 'text-white' : 'text-[#0F172A] dark:text-white'}`
                   }`}
                 >
-                  {activeCourseTrack.title}
+                  {activeCourseSection.title}
                 </button>
               </>
             )}
@@ -986,9 +1100,83 @@ export const SubjectMaterialsPage: React.FC<SubjectMaterialsPageProps> = ({
               );
             })}
           </motion.div>
+        ) : hasCourseSectionLevel && !selectedCourseSectionId ? (
+          <motion.div
+            key={`sections-${safeSubjectId}-${selectedCourseTrackId}`}
+            initial={{ opacity: 0, y: 0 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.08, ease: FAST_EASE }}
+            className="sapro-hover-scope space-y-3"
+          >
+            {courseSectionOptions.map((section, idx) => {
+              const stats = getCourseSectionStats(section.id);
+              const statsText =
+                stats.total > 0
+                  ? `Folders: ${stats.folders}, PDFs: ${stats.pdfs}, Videos: ${stats.videos}, Tests: ${stats.tests}`
+                  : section.subtitle;
+
+              return (
+                <motion.div
+                  key={section.id}
+                  {...getCardPopMotion(idx, isLowEndDevice)}
+                  data-cursor-target="card"
+                  onClick={() => handleSelectCourseSection(section.id)}
+                  className={`${cardSurfaceClass} group w-full rounded-[18px] sm:rounded-2xl px-3 py-2.5 sm:p-4 flex items-center gap-3 sm:gap-4 cursor-pointer`}
+                >
+                  <div
+                    className={`w-11 h-11 sm:w-14 sm:h-14 rounded-xl flex items-center justify-center shrink-0 ${
+                      isPwBatchSubject
+                        ? 'bg-[#0B152B] border border-sky-400/20'
+                        : isBlueTheme
+                        ? 'bg-[#EFF6FF]'
+                        : 'bg-[#F0FAF4] border border-[#E2F2E8] dark:bg-emerald-500/15'
+                    }`}
+                  >
+                    <svg viewBox="0 0 36 32" className="w-7 h-6 sm:w-9 sm:h-8 block" aria-hidden="true">
+                      <path d="M2 6C2 3.79 3.79 2 6 2H13.2C14.26 2 15.28 2.42 16.03 3.17L18.2 5.34C18.67 5.81 19.31 6.08 19.98 6.08H30C32.21 6.08 34 7.87 34 10.08V12H2V6Z" fill="#E8BE42" />
+                      <rect x="2" y="8" width="32" height="22" rx="3.5" fill="#F5D55C" />
+                    </svg>
+                  </div>
+
+                  <div className="min-w-0 flex-1 space-y-0.5">
+                    <h4
+                      className={`text-[14.5px] sm:text-[16.5px] font-bold transition-colors leading-snug line-clamp-2 sm:truncate tracking-[-0.01em] ${
+                        isPwBatchSubject
+                          ? 'text-white group-hover:text-sky-300'
+                          : isBlueTheme
+                          ? 'text-[#111827] dark:text-white group-hover:text-[#2563EB]'
+                          : 'text-[#111827] dark:text-white group-hover:text-[#059669] dark:group-hover:text-emerald-300'
+                      }`}
+                    >
+                      {section.title}
+                    </h4>
+                    <p
+                      className={`text-[12px] sm:text-[12.5px] font-normal sm:font-medium tabular-nums line-clamp-2 sm:truncate ${
+                        isPwBatchSubject ? 'text-slate-300' : 'text-[#6B7280] dark:text-slate-400'
+                      }`}
+                    >
+                      {statsText}
+                    </p>
+                  </div>
+
+                  <span
+                    className={`w-8 h-8 sm:w-9 sm:h-9 rounded-[10px] sm:rounded-xl border flex items-center justify-center shrink-0 transition-[transform,background-color,border-color] duration-75 group-hover:translate-x-0.5 ${
+                      isPwBatchSubject
+                        ? 'bg-[#0B152B] border-sky-400/30 text-sky-300 group-hover:bg-[#102347] group-hover:border-sky-400/70 shadow-[0_1px_6px_rgba(2,6,23,0.45)]'
+                        : isBlueTheme
+                        ? 'bg-white border-[#CFE3FD] text-[#2563EB] group-hover:bg-[#EFF6FF] group-hover:border-[#93C5FD] shadow-[0_1px_4px_rgba(37,99,235,0.10)]'
+                        : 'bg-white dark:bg-[#131F30] border-[#DCEEE4] dark:border-slate-700 text-[#0F172A] group-hover:text-[#16A34A] dark:text-emerald-300 group-hover:bg-[#F0FAF4] dark:group-hover:bg-[#064E3B] group-hover:border-[#86EFAC] dark:group-hover:border-[#34D399]/60'
+                    }`}
+                  >
+                    <ChevronRight className="w-4 h-4 stroke-[2.2]" />
+                  </span>
+                </motion.div>
+              );
+            })}
+          </motion.div>
         ) : !selectedSubFolderId ? (
           <motion.div
-            key={`subfolders-${safeSubjectId}-${selectedCourseTrackId || 'direct'}`}
+            key={`subfolders-${safeSubjectId}-${selectedCourseTrackId || 'direct'}-${selectedCourseSectionId || 'all'}`}
             initial={{ opacity: 0, y: 0 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.08, ease: FAST_EASE }}
@@ -1428,8 +1616,15 @@ export const SubjectMaterialsPage: React.FC<SubjectMaterialsPageProps> = ({
             isOpen={isUploadModalOpen}
             onClose={() => setIsUploadModalOpen(false)}
             targetSubjectId={safeSubjectId}
-            targetSubjectTitle={activeCourseTrack ? `${subject.title} · ${activeCourseTrack.title}` : subject.title}
+            targetSubjectTitle={
+              activeCourseTrack && activeCourseSection
+                ? `${subject.title} · ${activeCourseTrack.title} · ${activeCourseSection.title}`
+                : activeCourseTrack
+                ? `${subject.title} · ${activeCourseTrack.title}`
+                : subject.title
+            }
             targetCourseTrackId={selectedCourseTrackId}
+            targetCourseSectionId={selectedCourseSectionId}
             courseTrackOptions={courseTrackOptions}
             currentSubFolderId={selectedSubFolderId || 'lecture'}
             availableSubFolders={currentSubFolders.map((sf) => ({ id: sf.id, title: sf.title }))}

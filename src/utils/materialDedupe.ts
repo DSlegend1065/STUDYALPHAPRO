@@ -231,6 +231,12 @@ export function getMaterialCanonicalKeys(mat: DedupeCandidateLike): CanonicalMat
   const trackKey =
     rawTrack === 'hindi_a' ||
     rawTrack === 'hindi_b' ||
+    rawTrack === 'hindi_a_kritika' ||
+    rawTrack === 'hindi_a_grammar' ||
+    rawTrack === 'hindi_a_kshitij' ||
+    rawTrack === 'hindi_b_sanchayan' ||
+    rawTrack === 'hindi_b_grammar' ||
+    rawTrack === 'hindi_b_sparsh' ||
     rawTrack === 'english_a' ||
     rawTrack === 'english_b' ||
     rawTrack === 'sanskrit_shemushi' ||

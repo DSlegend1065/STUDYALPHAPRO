@@ -50,6 +50,7 @@ import {
   findDuplicateMatch
 } from '../utils/materialDedupe';
 import {
+  getCourseSectionsForTrack,
   getLanguageCourseTrackMeta,
   getLanguageCourseTracksForSubject,
   isSeparateLanguageCourseFolder,
@@ -220,6 +221,7 @@ export const AdminUploadLecturesPanel: React.FC<AdminUploadLecturesPanelProps> =
   const [selectedBatchKey, setSelectedBatchKey] = useState<string>('aarambh');
   const [selectedSubjectId, setSelectedSubjectId] = useState<string>('science');
   const [selectedCourseTrackId, setSelectedCourseTrackId] = useState<string>('');
+  const [selectedCourseSectionId, setSelectedCourseSectionId] = useState<string>('');
   const [selectedSubFolderId, setSelectedSubFolderId] = useState<string>('lecture');
 
   const [uploadMode, setUploadMode] = useState<'link' | 'file'>('link');
@@ -283,6 +285,20 @@ export const AdminUploadLecturesPanel: React.FC<AdminUploadLecturesPanelProps> =
       : courseTracks[0].id;
   }, [courseTracks, selectedCourseTrackId]);
 
+  const courseSections = useMemo(
+    () => (effectiveCourseTrackId ? getCourseSectionsForTrack(effectiveCourseTrackId) : []),
+    [effectiveCourseTrackId]
+  );
+
+  const effectiveCourseSectionId = useMemo(() => {
+    if (courseSections.length === 0) return '';
+    return courseSections.some((s) => s.id === selectedCourseSectionId)
+      ? selectedCourseSectionId
+      : courseSections[0].id;
+  }, [courseSections, selectedCourseSectionId]);
+
+  const effectiveCategoryFolderId = effectiveCourseSectionId || effectiveCourseTrackId;
+
   const availableSubFolders = useMemo(() => {
     const allowed = activeSubjectObj?.allowedSubFolders;
     if (allowed && allowed.length > 0) {
@@ -318,7 +334,7 @@ export const AdminUploadLecturesPanel: React.FC<AdminUploadLecturesPanelProps> =
       {
         title: cleanTitle || '(untitled)',
         subjectId: resolveConsolidatedScienceSubjectId(resolvedTargetSubjectId),
-        categoryFolderId: effectiveCourseTrackId || undefined,
+        categoryFolderId: effectiveCategoryFolderId || undefined,
         subFolderId: effectiveSubFolderId,
         driveUrl: uploadMode === 'link' ? cleanUrl : undefined
       },
@@ -330,7 +346,7 @@ export const AdminUploadLecturesPanel: React.FC<AdminUploadLecturesPanelProps> =
     resourceUrl,
     uploadMode,
     resolvedTargetSubjectId,
-    effectiveCourseTrackId,
+    effectiveCategoryFolderId,
     effectiveSubFolderId,
     studyMaterials
   ]);
@@ -538,7 +554,7 @@ export const AdminUploadLecturesPanel: React.FC<AdminUploadLecturesPanelProps> =
       await createStudyMaterial({
         title: cleanTitle,
         subjectId: resolvedTargetSubjectId,
-        categoryFolderId: effectiveCourseTrackId || undefined,
+        categoryFolderId: effectiveCategoryFolderId || undefined,
         subFolderId: finalSubFolder,
         driveUrl: finalUrl,
         pdfUrl:
@@ -787,13 +803,37 @@ export const AdminUploadLecturesPanel: React.FC<AdminUploadLecturesPanelProps> =
               </label>
               <select
                 value={effectiveCourseTrackId}
-                onChange={(e) => setSelectedCourseTrackId(e.target.value)}
+                onChange={(e) => {
+                  setSelectedCourseTrackId(e.target.value);
+                  setSelectedCourseSectionId('');
+                }}
                 disabled={isSubmitting}
                 className="w-full rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-white/[0.14] px-3.5 py-2.5 text-xs font-bold text-[#0f172a] dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-sky-500/35"
               >
                 {courseTracks.map((track) => (
                   <option key={track.id} value={track.id}>
                     {track.title}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+
+          {courseSections.length > 0 && (
+            <div className="space-y-1.5">
+              <label className="text-xs font-bold text-[#334155] dark:text-slate-200 flex items-center gap-1.5">
+                <Layers className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                <span>Book / Section</span>
+              </label>
+              <select
+                value={effectiveCourseSectionId}
+                onChange={(e) => setSelectedCourseSectionId(e.target.value)}
+                disabled={isSubmitting}
+                className="w-full rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-white/[0.14] px-3.5 py-2.5 text-xs font-bold text-[#0f172a] dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-sky-500/35"
+              >
+                {courseSections.map((sec) => (
+                  <option key={sec.id} value={sec.id}>
+                    {sec.title}
                   </option>
                 ))}
               </select>

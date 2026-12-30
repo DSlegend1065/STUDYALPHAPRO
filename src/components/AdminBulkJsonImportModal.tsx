@@ -26,6 +26,7 @@ import {
 } from '../utils/driveUtils';
 import { isBlockedDummyUrl } from '../utils/materialFilter';
 import {
+  getCourseSectionsForTrack,
   getLanguageCourseTrackMeta,
   getLanguageCourseTracksForSubject
 } from '../utils/scienceConsolidation';
@@ -204,6 +205,7 @@ export const AdminBulkJsonImportModal: React.FC<AdminBulkJsonImportModalProps> =
   const [selectedBatchKey, setSelectedBatchKey] = useState(initialBatchKey);
   const [selectedSubjectId, setSelectedSubjectId] = useState(initialSubjectId);
   const [selectedCourseTrackId, setSelectedCourseTrackId] = useState('');
+  const [selectedCourseSectionId, setSelectedCourseSectionId] = useState('');
   const [jsonInput, setJsonInput] = useState('');
   const [alsoCreateNotesCards, setAlsoCreateNotesCards] = useState(false);
   const [isImporting, setIsImporting] = useState(false);
@@ -248,6 +250,19 @@ export const AdminBulkJsonImportModal: React.FC<AdminBulkJsonImportModalProps> =
       setSelectedCourseTrackId(courseTracks[0].id);
     }
   }, [courseTracks, selectedCourseTrackId]);
+
+  const courseSections = useMemo(
+    () => (selectedCourseTrackId ? getCourseSectionsForTrack(selectedCourseTrackId) : []),
+    [selectedCourseTrackId]
+  );
+
+  React.useEffect(() => {
+    if (courseSections.length === 0) {
+      setSelectedCourseSectionId('');
+    } else if (!courseSections.some((s) => s.id === selectedCourseSectionId)) {
+      setSelectedCourseSectionId(courseSections[0].id);
+    }
+  }, [courseSections, selectedCourseSectionId]);
 
   const { rows: parsedRows, errors: parseErrors } = useMemo(
     () => parseLectureJsonInput(jsonInput),
@@ -306,10 +321,14 @@ export const AdminBulkJsonImportModal: React.FC<AdminBulkJsonImportModalProps> =
     setIsImporting(true);
     try {
       const targetSubjectId = selectedSubjectMeta.id;
-      const resolvedTrackId =
+      const resolvedBaseTrackId =
         courseTracks.length > 0
           ? selectedCourseTrackId || courseTracks[0].id
           : undefined;
+      const resolvedTrackId =
+        courseSections.length > 0
+          ? selectedCourseSectionId || courseSections[0].id
+          : resolvedBaseTrackId;
       const materialsToCreate: Array<Omit<StudyMaterial, 'id' | 'createdAt'>> = [];
 
       for (const row of parsedRows) {
@@ -490,7 +509,10 @@ export const AdminBulkJsonImportModal: React.FC<AdminBulkJsonImportModalProps> =
                   </label>
                   <select
                     value={selectedCourseTrackId}
-                    onChange={(e) => setSelectedCourseTrackId(e.target.value)}
+                    onChange={(e) => {
+                      setSelectedCourseTrackId(e.target.value);
+                      setSelectedCourseSectionId('');
+                    }}
                     disabled={isImporting}
                     className="w-full rounded-xl liquid-acrylic-input px-3.5 py-2.5 text-xs font-bold text-[#14171F] dark:text-[#F2F4F8] focus:ring-2 focus:ring-violet-500/40 focus:outline-none cursor-pointer"
                   >
@@ -501,6 +523,31 @@ export const AdminBulkJsonImportModal: React.FC<AdminBulkJsonImportModalProps> =
                         className="bg-white dark:bg-[#11131A] text-[#14171F] dark:text-[#F2F4F8]"
                       >
                         {track.title}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
+
+              {courseSections.length > 0 && (
+                <div className="space-y-1.5">
+                  <label className="text-[11px] font-bold text-[#5A6275] dark:text-[#9AA3B8] flex items-center gap-1.5">
+                    <Layers className="w-3.5 h-3.5 text-emerald-500" />
+                    <span>Book / Section</span>
+                  </label>
+                  <select
+                    value={selectedCourseSectionId}
+                    onChange={(e) => setSelectedCourseSectionId(e.target.value)}
+                    disabled={isImporting}
+                    className="w-full rounded-xl liquid-acrylic-input px-3.5 py-2.5 text-xs font-bold text-[#14171F] dark:text-[#F2F4F8] focus:ring-2 focus:ring-violet-500/40 focus:outline-none cursor-pointer"
+                  >
+                    {courseSections.map((sec) => (
+                      <option
+                        key={sec.id}
+                        value={sec.id}
+                        className="bg-white dark:bg-[#11131A] text-[#14171F] dark:text-[#F2F4F8]"
+                      >
+                        {sec.title}
                       </option>
                     ))}
                   </select>

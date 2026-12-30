@@ -164,6 +164,71 @@ const LANGUAGE_TRACKS_BY_PARENT: Record<'hindi' | 'english' | 'sanskrit', Langua
   ]
 };
 
+export type LanguageCourseSectionId =
+  | 'hindi_a_kritika'
+  | 'hindi_a_grammar'
+  | 'hindi_a_kshitij'
+  | 'hindi_b_sanchayan'
+  | 'hindi_b_grammar'
+  | 'hindi_b_sparsh';
+
+export interface LanguageCourseSectionMeta {
+  id: LanguageCourseSectionId;
+  parentTrackId: 'hindi_a' | 'hindi_b';
+  title: string;
+  code: string;
+  subtitle: string;
+}
+
+const COURSE_SECTIONS_BY_TRACK: Partial<Record<LanguageCourseTrackId, LanguageCourseSectionMeta[]>> = {
+  hindi_a: [
+    {
+      id: 'hindi_a_kritika',
+      parentTrackId: 'hindi_a',
+      title: 'Kritika',
+      code: 'HIN-A-KRITIKA',
+      subtitle: 'Kritika · कृतिका पाठ & प्रश्नोत्तर'
+    },
+    {
+      id: 'hindi_a_grammar',
+      parentTrackId: 'hindi_a',
+      title: 'Grammar',
+      code: 'HIN-A-GRAMMAR',
+      subtitle: 'Grammar · व्याकरण, रचना & अपठित बोध'
+    },
+    {
+      id: 'hindi_a_kshitij',
+      parentTrackId: 'hindi_a',
+      title: 'Kshitij',
+      code: 'HIN-A-KSHITIJ',
+      subtitle: 'Kshitij · क्षितिज गद्य, काव्य & प्रश्नोत्तर'
+    }
+  ],
+  hindi_b: [
+    {
+      id: 'hindi_b_sanchayan',
+      parentTrackId: 'hindi_b',
+      title: 'Sanchayan',
+      code: 'HIN-B-SANCHAYAN',
+      subtitle: 'Sanchayan · संचयन पाठ & प्रश्नोत्तर'
+    },
+    {
+      id: 'hindi_b_grammar',
+      parentTrackId: 'hindi_b',
+      title: 'Grammar',
+      code: 'HIN-B-GRAMMAR',
+      subtitle: 'Grammar · व्याकरण, लेखन & अपठित बोध'
+    },
+    {
+      id: 'hindi_b_sparsh',
+      parentTrackId: 'hindi_b',
+      title: 'Sparsh',
+      code: 'HIN-B-SPARSH',
+      subtitle: 'Sparsh · स्पर्श गद्य, काव्य & प्रश्नोत्तर'
+    }
+  ]
+};
+
 function normalizePhraseForLanguageCheck(rawValue: string | undefined | null): string {
   const raw = (rawValue || '')
     .replace(/[\u200B-\u200D\uFEFF]/g, '')
@@ -171,6 +236,54 @@ function normalizePhraseForLanguageCheck(rawValue: string | undefined | null): s
     .replace(/संस्कृत/g, 'sanskrit')
     .replace(/(?:शेमुषी|सेमुषी|शैमुषी)/g, 'shemushi')
     .replace(/(?:मणिका|मानिका)/g, 'manika')
+    .replace(/कृतिका/g, 'kritika')
+    .replace(/क्षितिज/g, 'kshitij')
+    .replace(/संचयन/g, 'sanchayan')
+    .replace(/स्पर्श/g, 'sparsh')
+    .replace(/व्याकरण/g, 'vyakaran')
+    .replace(/(?:रचना|लेखन)/g, 'writing')
+    .replace(/अपठित/g, 'apathit')
+    .replace(/(?:पद्यांश|काव्यांश)/g, 'kavyansh')
+    .replace(/गद्यांश/g, 'gadyansh')
+    .replace(/विज्ञापन/g, 'vigyapan')
+    .replace(/अनुच्छेद/g, 'anucched')
+    .replace(/संदेश/g, 'sandesh')
+    .replace(/सूचना/g, 'suchna')
+    .replace(/स्ववृत्त/g, 'swavritt')
+    .replace(/लघुकथा/g, 'laghukatha')
+    .replace(/वाच्य/g, 'vachya')
+    .replace(/पदबंध/g, 'padbandh')
+    .replace(/पद\s*परिचय/g, 'pad parichay')
+    .replace(/अलंकार/g, 'alankar')
+    .replace(/समास/g, 'samas')
+    .replace(/मुहावरे/g, 'muhavare')
+    .replace(/वाक्य/g, 'vakya')
+    .replace(/पत्र/g, 'patra')
+    .replace(/सूरदास/g, 'surdas')
+    .replace(/तुलसीदास/g, 'tulsidas')
+    .replace(/आत्मकथ्य/g, 'atmakathya')
+    .replace(/संगतकार/g, 'sangatkar')
+    .replace(/नेताजी\s*का\s*चश्मा/g, 'netaji ka chashma')
+    .replace(/बालगोबिन\s*भगत/g, 'balgobin bhagat')
+    .replace(/लखनवी\s*अंदा[जज़]/g, 'lakhnavi andaz')
+    .replace(/एक\s*कहानी\s*यह\s*भी/g, 'ek kahani yah bhi')
+    .replace(/नौबतखाने/g, 'naubatkhane')
+    .replace(/माता\s*का\s*अंचल/g, 'mata ka anchal')
+    .replace(/साना\s*साना\s*हाथ\s*जो[डड़]ी/g, 'sana sana hath jodi')
+    .replace(/मैं\s*क्यों\s*लिखता/g, 'main kyon likhta')
+    .replace(/हरिहर\s*काका/g, 'harihar kaka')
+    .replace(/सपनों\s*के\s*से\s*दिन/g, 'sapno ke se din')
+    .replace(/टोपी\s*शुक्ला/g, 'topi shukla')
+    .replace(/ब[डड़]े\s*भाई\s*साहब/g, 'bade bhai sahab')
+    .replace(/तताँरा\s*वामीरो/g, 'tatara vamiro')
+    .replace(/तीसरी\s*कसम/g, 'tisri kasam')
+    .replace(/कारतूस/g, 'kartoos')
+    .replace(/मनुष्यता/g, 'manushyata')
+    .replace(/पर्वत\s*प्रदेश/g, 'parvat pradesh')
+    .replace(/आत्मत्राण/g, 'aatmatran')
+    .replace(/कर\s*चले\s*हम/g, 'kar chale hum')
+    .replace(/कबीर/g, 'kabir')
+    .replace(/मीरा/g, 'meera')
     .trim()
     .toLowerCase();
   if (!raw) return '';
@@ -189,7 +302,7 @@ function normalizePhraseForLanguageCheck(rawValue: string | undefined | null): s
       .replace(/^(?:subject|sub_batch|batch|custom|folder|nt|class10|class_10|10th|class_10th)[_-]/, '')
       .trim();
   }
-  if (!/_(?:course|hindi|english|sanskrit|shemushi|manika|batch|notes|a|b)$/i.test(unwrapped)) {
+  if (!/_(?:course|hindi|english|sanskrit|shemushi|manika|kritika|kshitij|sparsh|sanchayan|grammar|batch|notes|a|b)$/i.test(unwrapped)) {
     unwrapped = unwrapped
       .replace(/_[a-z0-9]{4,}$/, '')
       .trim();
@@ -255,7 +368,8 @@ export function getLanguageCourseParentSubjectKey(
     normalized === 'hindi' ||
     LANGUAGE_TRACK_PATTERNS.hindiA.test(normalized) ||
     LANGUAGE_TRACK_PATTERNS.hindiB.test(normalized) ||
-    LANGUAGE_TRACK_PATTERNS.hindiCourseGeneric.test(normalized)
+    LANGUAGE_TRACK_PATTERNS.hindiCourseGeneric.test(normalized) ||
+    /\b(kritika|kshitij|sparsh|sanchayan)\b/.test(normalized)
   ) {
     return 'hindi';
   }
@@ -320,6 +434,26 @@ export function getLanguageCourseTracksForSubject(
   return [];
 }
 
+export function getCourseSectionsForTrack(
+  trackId: string | undefined | null
+): LanguageCourseSectionMeta[] {
+  const clean = (trackId || '').trim().toLowerCase() as LanguageCourseTrackId;
+  return COURSE_SECTIONS_BY_TRACK[clean] || [];
+}
+
+export function getLanguageCourseSectionMeta(
+  sectionId: string | undefined | null
+): LanguageCourseSectionMeta | null {
+  const clean = (sectionId || '').trim().toLowerCase();
+  if (!clean) return null;
+  for (const list of Object.values(COURSE_SECTIONS_BY_TRACK)) {
+    if (!list) continue;
+    const found = list.find((s) => s.id === clean);
+    if (found) return found;
+  }
+  return null;
+}
+
 export function getLanguageCourseTrackMeta(
   trackId: string | undefined | null
 ): LanguageCourseTrackMeta | null {
@@ -329,6 +463,80 @@ export function getLanguageCourseTrackMeta(
     const found = list.find((t) => t.id === clean);
     if (found) return found;
   }
+  const sec = getLanguageCourseSectionMeta(clean);
+  if (sec) {
+    const parentTrack = LANGUAGE_TRACKS_BY_PARENT.hindi.find((t) => t.id === sec.parentTrackId);
+    if (parentTrack) {
+      return {
+        ...parentTrack,
+        title: `${parentTrack.title} › ${sec.title}`,
+        code: sec.code,
+        subtitle: sec.subtitle
+      };
+    }
+  }
+  return null;
+}
+
+export function getAdminCourseDivisionOptions(
+  rawSubjectId: string | undefined | null
+): Array<{ id: string; title: string; subtitle: string }> {
+  const tracks = getLanguageCourseTracksForSubject(rawSubjectId);
+  if (tracks.length === 0) return [];
+  const options: Array<{ id: string; title: string; subtitle: string }> = [];
+  for (const track of tracks) {
+    const sections = getCourseSectionsForTrack(track.id);
+    if (sections.length > 0) {
+      for (const sec of sections) {
+        options.push({
+          id: sec.id,
+          title: `${track.title} › ${sec.title}`,
+          subtitle: sec.subtitle
+        });
+      }
+    } else {
+      options.push({
+        id: track.id,
+        title: track.title,
+        subtitle: track.subtitle
+      });
+    }
+  }
+  return options;
+}
+
+const HINDI_GRAMMAR_PATTERN =
+  /\b(grammar|vyakaran|writing|apathit|unseen|passage|kavyansh|gadyansh|vigyapan|anucched|sandesh|suchna|swavritt|laghukatha|email|letter|patra|vachya|padbandh|pad\s+parichay|alankar|ras|samas|muhavare|vakya|nibandh)\b/;
+
+const HINDI_A_KRITIKA_CHAPTER_PATTERN =
+  /\b(kritika|mata\s+ka\s+a?nchal|sana\s+sana\s+hath|main\s+kyon\s+likhta|george\s+pancham|ehi\s+thaiya)\b/;
+
+const HINDI_A_KSHITIJ_CHAPTER_PATTERN =
+  /\b(kshitij|surdas|tulsidas|ram\s+lakshman|parshuram|atmakathya|utsah|at\s+nahi\s+rahi|yah\s+danturit|fasal|sangatkar|netaji\s+ka\s+chashma|balgobin\s+bhagat|lakhnavi\s+andaz|ek\s+kahani\s+yah\s+bhi|naubatkhane|sanskriti)\b/;
+
+const HINDI_B_SANCHAYAN_CHAPTER_PATTERN =
+  /\b(sanchayan|harihar\s+kaka|sapno\s+ke\s+se\s+din|topi\s+shukla)\b/;
+
+const HINDI_B_SPARSH_CHAPTER_PATTERN =
+  /\b(sparsh|sakhi|kabir|meera|manushyata|parvat\s+pradesh|top|kar\s+chale\s+hum|aatmatran|bade\s+bhai\s+sahab|diary\s+ka\s+ek\s+panna|tatara\s+vamiro|tisri\s+kasam|ab\s+kahan\s+doosre|patjhar|kartoos)\b/;
+
+export function detectExplicitLanguageCourseSection(
+  rawValue: string | undefined | null,
+  parentTrack: 'hindi_a' | 'hindi_b'
+): LanguageCourseSectionId | null {
+  const normalized = normalizePhraseForLanguageCheck(rawValue);
+  if (!normalized) return null;
+
+  if (parentTrack === 'hindi_a') {
+    if (HINDI_A_KRITIKA_CHAPTER_PATTERN.test(normalized)) return 'hindi_a_kritika';
+    if (HINDI_GRAMMAR_PATTERN.test(normalized)) return 'hindi_a_grammar';
+    if (HINDI_A_KSHITIJ_CHAPTER_PATTERN.test(normalized)) return 'hindi_a_kshitij';
+    return null;
+  }
+
+  if (HINDI_B_SANCHAYAN_CHAPTER_PATTERN.test(normalized)) return 'hindi_b_sanchayan';
+  if (HINDI_GRAMMAR_PATTERN.test(normalized)) return 'hindi_b_grammar';
+  if (HINDI_B_SPARSH_CHAPTER_PATTERN.test(normalized)) return 'hindi_b_sparsh';
   return null;
 }
 
@@ -353,8 +561,17 @@ export function resolveMaterialLanguageCourseTrack(
   if (!parentKey) return null;
 
   const explicitCat = (mat.categoryFolderId || '').trim().toLowerCase();
-  if (parentKey === 'hindi' && (explicitCat === 'hindi_a' || explicitCat === 'hindi_b')) {
-    return explicitCat;
+  if (
+    parentKey === 'hindi' &&
+    (explicitCat === 'hindi_a' || explicitCat.startsWith('hindi_a_'))
+  ) {
+    return 'hindi_a';
+  }
+  if (
+    parentKey === 'hindi' &&
+    (explicitCat === 'hindi_b' || explicitCat.startsWith('hindi_b_'))
+  ) {
+    return 'hindi_b';
   }
   if (parentKey === 'english' && (explicitCat === 'english_a' || explicitCat === 'english_b')) {
     return explicitCat;
@@ -385,6 +602,62 @@ export function resolveMaterialLanguageCourseTrack(
   if (parentKey === 'hindi') return 'hindi_a';
   if (parentKey === 'sanskrit') return 'sanskrit_shemushi';
   return 'english_a';
+}
+
+export function resolveMaterialCourseSection(
+  mat: {
+    subjectId?: string | null;
+    categoryFolderId?: string | null;
+    title?: string | null;
+    chapter?: string | null;
+    description?: string | null;
+  },
+  customFolders: CustomFolderParentHint[] = []
+): LanguageCourseSectionId | null {
+  const parentTrack = resolveMaterialLanguageCourseTrack(mat, customFolders);
+  if (parentTrack !== 'hindi_a' && parentTrack !== 'hindi_b') {
+    return null;
+  }
+
+  const explicitCat = (mat.categoryFolderId || '').trim().toLowerCase();
+  const validSections = COURSE_SECTIONS_BY_TRACK[parentTrack] || [];
+  const exactSec = validSections.find((s) => s.id === explicitCat);
+  if (exactSec) {
+    return exactSec.id;
+  }
+
+  const subjLower = (mat.subjectId || '').trim().toLowerCase();
+  const matchingCustom = customFolders.find(
+    (f) => f && f.id && f.id.toLowerCase() === subjLower
+  );
+
+  const fromSubject = detectExplicitLanguageCourseSection(subjLower, parentTrack);
+  if (fromSubject) return fromSubject;
+
+  const fromCustomTitle = detectExplicitLanguageCourseSection(matchingCustom?.title, parentTrack);
+  if (fromCustomTitle) return fromCustomTitle;
+
+  const combinedText = `${mat.title || ''} ${mat.chapter || ''} ${mat.description || ''}`;
+  const fromText = detectExplicitLanguageCourseSection(combinedText, parentTrack);
+  if (fromText) return fromText;
+
+  return parentTrack === 'hindi_a' ? 'hindi_a_kshitij' : 'hindi_b_sparsh';
+}
+
+export function resolveMaterialCategoryFolderId(
+  mat: {
+    subjectId?: string | null;
+    categoryFolderId?: string | null;
+    title?: string | null;
+    chapter?: string | null;
+    description?: string | null;
+  },
+  customFolders: CustomFolderParentHint[] = []
+): string | null {
+  return (
+    resolveMaterialCourseSection(mat, customFolders) ||
+    resolveMaterialLanguageCourseTrack(mat, customFolders)
+  );
 }
 
 export function resolveConsolidatedScienceSubjectId(

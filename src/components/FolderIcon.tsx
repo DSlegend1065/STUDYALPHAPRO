@@ -240,6 +240,42 @@ const FADED_SUBJECT_PALETTES: Record<string, FadedSubjectPalette> = {
     lightBase: '#FCEBEB',
     darkBase: '#231213'
   },
+  hindi_a_kritika: {
+    lightWash: 'rgba(254, 237, 224, 0.84)',
+    darkWash: 'rgba(54, 32, 20, 0.82)',
+    lightBase: '#FCF0E6',
+    darkBase: '#231610'
+  },
+  hindi_a_grammar: {
+    lightWash: 'rgba(254, 237, 224, 0.84)',
+    darkWash: 'rgba(54, 32, 20, 0.82)',
+    lightBase: '#FCF0E6',
+    darkBase: '#231610'
+  },
+  hindi_a_kshitij: {
+    lightWash: 'rgba(254, 237, 224, 0.84)',
+    darkWash: 'rgba(54, 32, 20, 0.82)',
+    lightBase: '#FCF0E6',
+    darkBase: '#231610'
+  },
+  hindi_b_sanchayan: {
+    lightWash: 'rgba(254, 232, 232, 0.84)',
+    darkWash: 'rgba(54, 24, 26, 0.82)',
+    lightBase: '#FCEBEB',
+    darkBase: '#231213'
+  },
+  hindi_b_grammar: {
+    lightWash: 'rgba(254, 232, 232, 0.84)',
+    darkWash: 'rgba(54, 24, 26, 0.82)',
+    lightBase: '#FCEBEB',
+    darkBase: '#231213'
+  },
+  hindi_b_sparsh: {
+    lightWash: 'rgba(254, 232, 232, 0.84)',
+    darkWash: 'rgba(54, 24, 26, 0.82)',
+    lightBase: '#FCEBEB',
+    darkBase: '#231213'
+  },
   sanskrit: {
     lightWash: 'rgba(252, 243, 224, 0.84)',
     darkWash: 'rgba(52, 39, 22, 0.82)',
@@ -386,6 +422,12 @@ export const FolderIcon: React.FC<FolderIconProps> = ({
       case 'hindi':
       case 'hindi_a':
       case 'hindi_b':
+      case 'hindi_a_kritika':
+      case 'hindi_a_grammar':
+      case 'hindi_a_kshitij':
+      case 'hindi_b_sanchayan':
+      case 'hindi_b_grammar':
+      case 'hindi_b_sparsh':
         return Languages;
       case 'sanskrit':
       case 'sanskrit_shemushi':

@@ -380,6 +380,54 @@ const SUBJECT_FOLDER_THEMES: Record<string, SubjectFolderEmojiTheme> = {
     glyphColor: '#7F1D1D',
     tag: 'H-B'
   },
+  hindi_a_kritika: {
+    backColor: '#EA580C',
+    frontColor: '#FDBA74',
+    paperColor: '#FFF7ED',
+    strokeColor: '#C2410C',
+    glyphColor: '#7C2D12',
+    tag: 'H-A'
+  },
+  hindi_a_grammar: {
+    backColor: '#EA580C',
+    frontColor: '#FDBA74',
+    paperColor: '#FFF7ED',
+    strokeColor: '#C2410C',
+    glyphColor: '#7C2D12',
+    tag: 'H-A'
+  },
+  hindi_a_kshitij: {
+    backColor: '#EA580C',
+    frontColor: '#FDBA74',
+    paperColor: '#FFF7ED',
+    strokeColor: '#C2410C',
+    glyphColor: '#7C2D12',
+    tag: 'H-A'
+  },
+  hindi_b_sanchayan: {
+    backColor: '#DC2626',
+    frontColor: '#FCA5A5',
+    paperColor: '#FEF2F2',
+    strokeColor: '#B91C1C',
+    glyphColor: '#7F1D1D',
+    tag: 'H-B'
+  },
+  hindi_b_grammar: {
+    backColor: '#DC2626',
+    frontColor: '#FCA5A5',
+    paperColor: '#FEF2F2',
+    strokeColor: '#B91C1C',
+    glyphColor: '#7F1D1D',
+    tag: 'H-B'
+  },
+  hindi_b_sparsh: {
+    backColor: '#DC2626',
+    frontColor: '#FCA5A5',
+    paperColor: '#FEF2F2',
+    strokeColor: '#B91C1C',
+    glyphColor: '#7F1D1D',
+    tag: 'H-B'
+  },
   sanskrit: {
     backColor: '#B45309',
     frontColor: '#FDE68A',

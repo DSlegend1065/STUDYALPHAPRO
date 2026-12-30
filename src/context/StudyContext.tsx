@@ -16,7 +16,7 @@ import {
   isSeparateScienceBranch,
   isSeparateLanguageCourseFolder,
   resolveConsolidatedScienceSubjectId,
-  resolveMaterialLanguageCourseTrack
+  resolveMaterialCategoryFolderId
 } from '../utils/scienceConsolidation';
 import { auth, db, handleFirestoreError, OperationType } from '../firebase/config';
 import { verifyAdminPortalPassword } from '../services/adminPasswordService';
@@ -702,7 +702,7 @@ function sanitizeMaterialForFirestore(
       : getStoredRawCustomFolders();
   const safeSubjectId =
     resolveConsolidatedScienceSubjectId(rawSubjectId, customFoldersHint).slice(0, 95) || 'science';
-  const resolvedTrack = resolveMaterialLanguageCourseTrack(
+  const resolvedTrack = resolveMaterialCategoryFolderId(
     {
       subjectId: rawSubjectId,
       categoryFolderId: mat.categoryFolderId,
@@ -892,7 +892,7 @@ function mergeMaterials(
   const result = Array.from(map.values())
     .filter((mat) => !isRemovedExclusiveMaterial(mat))
     .map((mat) => {
-    const resolvedTrack = resolveMaterialLanguageCourseTrack(mat, customFoldersHint);
+    const resolvedTrack = resolveMaterialCategoryFolderId(mat, customFoldersHint);
     const consolidatedSubjectId = resolveConsolidatedScienceSubjectId(mat.subjectId, customFoldersHint);
     const cleanDriveUrl = mat.driveUrl ? sanitizeInputUrl(mat.driveUrl) : mat.driveUrl;
     const cleanPdfUrl = mat.pdfUrl ? sanitizeInputUrl(mat.pdfUrl) : mat.pdfUrl;

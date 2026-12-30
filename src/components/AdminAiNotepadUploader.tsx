@@ -33,9 +33,9 @@ import {
 import { isBlockedDummyUrl } from '../utils/materialFilter';
 import { fetchApiWithFallback } from '../utils/liveVoiceClient';
 import {
-  detectExplicitLanguageCourseTrack,
+  getAdminCourseDivisionOptions,
   getLanguageCourseTrackMeta,
-  getLanguageCourseTracksForSubject
+  resolveMaterialCategoryFolderId
 } from '../utils/scienceConsolidation';
 
 export interface AiNotepadTargetOption {
@@ -546,16 +546,20 @@ export const AdminAiNotepadUploader: React.FC<AdminAiNotepadUploaderProps> = ({
 
       const batchStamp = Date.now();
       const hydratedQueue: NotepadQueueRow[] = parsedRows.map((row, idx) => {
-        const tracks = getLanguageCourseTracksForSubject(row.subjectId);
+        const divisionOptions = getAdminCourseDivisionOptions(row.subjectId);
         let categoryFolderId = row.categoryFolderId;
-        if (tracks.length > 0) {
-          const detected = detectExplicitLanguageCourseTrack(
-            `${row.subjectLabel || ''} ${row.title || ''} ${row.topic || ''} ${row.aiReason || ''}`
-          );
-          if (detected && tracks.some((t) => t.id === detected)) {
-            categoryFolderId = detected;
-          } else if (!categoryFolderId || !tracks.some((t) => t.id === categoryFolderId)) {
-            categoryFolderId = tracks[0].id;
+        if (divisionOptions.length > 0) {
+          const resolvedCategory = resolveMaterialCategoryFolderId({
+            subjectId: row.subjectId,
+            categoryFolderId: row.categoryFolderId,
+            title: `${row.subjectLabel || ''} ${row.title || ''}`,
+            chapter: row.topic || '',
+            description: row.aiReason || ''
+          });
+          if (resolvedCategory && divisionOptions.some((opt) => opt.id === resolvedCategory)) {
+            categoryFolderId = resolvedCategory;
+          } else if (!categoryFolderId || !divisionOptions.some((opt) => opt.id === categoryFolderId)) {
+            categoryFolderId = divisionOptions[0].id;
           }
         } else {
           categoryFolderId = undefined;
@@ -710,12 +714,12 @@ export const AdminAiNotepadUploader: React.FC<AdminAiNotepadUploaderProps> = ({
           ? allowed[0]
           : row.subFolderId;
       const nextSubFolder = subFolderById.get(nextSubFolderId);
-      const tracks = getLanguageCourseTracksForSubject(target.id);
+      const divisionOptions = getAdminCourseDivisionOptions(target.id);
       const nextCategoryFolderId =
-        tracks.length > 0
-          ? row.categoryFolderId && tracks.some((t) => t.id === row.categoryFolderId)
+        divisionOptions.length > 0
+          ? row.categoryFolderId && divisionOptions.some((opt) => opt.id === row.categoryFolderId)
             ? row.categoryFolderId
-            : tracks[0].id
+            : divisionOptions[0].id
           : undefined;
       return {
         ...row,
@@ -1279,24 +1283,24 @@ export const AdminAiNotepadUploader: React.FC<AdminAiNotepadUploaderProps> = ({
                             ))}
                           </select>
 
-                          {getLanguageCourseTracksForSubject(row.subjectId).length > 0 && (
+                          {getAdminCourseDivisionOptions(row.subjectId).length > 0 && (
                             <select
                               value={
                                 row.categoryFolderId ||
-                                getLanguageCourseTracksForSubject(row.subjectId)[0]?.id ||
+                                getAdminCourseDivisionOptions(row.subjectId)[0]?.id ||
                                 ''
                               }
                               onChange={(e) => handleChangeRowCourseTrack(row.uid, e.target.value)}
                               aria-label={`Row ${row.rowNumber} course division`}
-                              className="rounded-xl liquid-acrylic-input px-2.5 py-1.5 text-[11px] font-bold text-orange-700 dark:text-orange-300 max-w-[120px] focus:ring-2 focus:ring-sky-500/35 focus:outline-none"
+                              className="rounded-xl liquid-acrylic-input px-2.5 py-1.5 text-[11px] font-bold text-orange-700 dark:text-orange-300 max-w-[155px] focus:ring-2 focus:ring-sky-500/35 focus:outline-none"
                             >
-                              {getLanguageCourseTracksForSubject(row.subjectId).map((track) => (
+                              {getAdminCourseDivisionOptions(row.subjectId).map((opt) => (
                                 <option
-                                  key={track.id}
-                                  value={track.id}
+                                  key={opt.id}
+                                  value={opt.id}
                                   className="bg-white dark:bg-[#0F172A] text-[#14171F] dark:text-[#F8FAFC]"
                                 >
-                                  {track.title}
+                                  {opt.title}
                                 </option>
                               ))}
                             </select>
