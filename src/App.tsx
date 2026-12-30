@@ -289,7 +289,7 @@ const MainAppContent: React.FC = () => {
         ? `/lecture/${encodeURIComponent(activePreviewMaterial.id)}`
         : '/lecture';
       if (`${window.location.pathname}${window.location.search}` !== targetPath) {
-        window.history.replaceState(null, '', targetPath);
+        window.history.replaceState(window.history.state, '', targetPath);
       }
       wasLectureOpenRef.current = true;
       return;
@@ -307,7 +307,7 @@ const MainAppContent: React.FC = () => {
         /^\/lecture\//.test(window.location.pathname) ||
         new URLSearchParams(window.location.search).has('lecture')
       ) {
-        window.history.replaceState(null, '', preLectureUrlRef.current || '/');
+        window.history.replaceState(window.history.state, '', preLectureUrlRef.current || '/');
       }
       preLectureUrlRef.current = null;
     }
