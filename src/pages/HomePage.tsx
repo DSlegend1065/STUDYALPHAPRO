@@ -1162,7 +1162,7 @@ export const HomePage: React.FC<HomePageProps> = ({
                     Study Alpha <span className="text-blue-600">pro</span>
                   </h1>
                   <p className="text-xs sm:text-sm font-medium text-slate-500">
-                    Study is the key to success
+                    Study is the key to success · Video Lectures, Notes, DPPs &amp; Batches
                   </p>
                 </div>
               </section>

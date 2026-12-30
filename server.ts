@@ -7671,8 +7671,8 @@ async function startServer() {
       try {
         const origin = resolveSeoBaseOrigin(req);
         const pageUrl = `${origin}/lecture`;
-        const pageTitle = 'Video Lectures — Aarambh & Abhay Batch | Study Alpha pro';
-        const desc = 'Watch video lectures from Aarambh and Abhay batches on Study Alpha pro.';
+        const pageTitle = 'Video Lectures — Study Alpha Pro (Study Alpha)';
+        const desc = 'Watch Aarambh and Abhay batch video lectures on Study Alpha Pro (Study Alpha).';
         const safeTitle = escapeXml(pageTitle);
         const safeDesc = escapeXml(desc);
         const safeUrl = escapeXml(pageUrl);
@@ -7683,6 +7683,10 @@ async function startServer() {
             `<meta name="description" content="${safeDesc}" />`
           )
           .replace(
+            /<link rel="canonical" href="[^"]*"\s*\/?>/i,
+            `<link rel="canonical" href="${safeUrl}" />`
+          )
+          .replace(
             /<meta property="og:title" content="[^"]*"\s*\/?>/i,
             `<meta property="og:title" content="${safeTitle}" />`
           )
@@ -7691,8 +7695,16 @@ async function startServer() {
             `<meta property="og:description" content="${safeDesc}" />`
           )
           .replace(
-            '</head>',
-            `  <link rel="canonical" href="${safeUrl}" />\n    <meta property="og:url" content="${safeUrl}" />\n  </head>`
+            /<meta property="og:url" content="[^"]*"\s*\/?>/i,
+            `<meta property="og:url" content="${safeUrl}" />`
+          )
+          .replace(
+            /<meta name="twitter:title" content="[^"]*"\s*\/?>/i,
+            `<meta name="twitter:title" content="${safeTitle}" />`
+          )
+          .replace(
+            /<meta name="twitter:description" content="[^"]*"\s*\/?>/i,
+            `<meta name="twitter:description" content="${safeDesc}" />`
           );
       } catch {}
       res.setHeader('Content-Type', 'text/html; charset=utf-8');
@@ -7717,7 +7729,7 @@ async function startServer() {
           const thumbUrl = /^https?:\/\//i.test(match.thumbnailUrl)
             ? match.thumbnailUrl
             : `${origin}${match.thumbnailUrl.startsWith('/') ? '' : '/'}${match.thumbnailUrl}`;
-          const pageTitle = `${match.title} — ${match.batch} Batch | Study Alpha pro`;
+          const pageTitle = `${match.title} — ${match.batch} Batch | Study Alpha Pro`;
           const desc = match.description.slice(0, 160);
           const safeTitle = escapeXml(pageTitle);
           const safeDesc = escapeXml(desc);
@@ -7741,12 +7753,24 @@ async function startServer() {
               `<meta name="description" content="${safeDesc}" />`
             )
             .replace(
+              /<link rel="canonical" href="[^"]*"\s*\/?>/i,
+              `<link rel="canonical" href="${safeUrl}" />`
+            )
+            .replace(
               /<meta property="og:title" content="[^"]*"\s*\/?>/i,
               `<meta property="og:title" content="${safeTitle}" />`
             )
             .replace(
               /<meta property="og:description" content="[^"]*"\s*\/?>/i,
               `<meta property="og:description" content="${safeDesc}" />`
+            )
+            .replace(
+              /<meta property="og:url" content="[^"]*"\s*\/?>/i,
+              `<meta property="og:url" content="${safeUrl}" />`
+            )
+            .replace(
+              /<meta property="og:image" content="[^"]*"\s*\/?>/i,
+              `<meta property="og:image" content="${safeThumb}" />`
             )
             .replace(
               /<meta name="twitter:title" content="[^"]*"\s*\/?>/i,
@@ -7757,8 +7781,12 @@ async function startServer() {
               `<meta name="twitter:description" content="${safeDesc}" />`
             )
             .replace(
+              /<meta name="twitter:image" content="[^"]*"\s*\/?>/i,
+              `<meta name="twitter:image" content="${safeThumb}" />`
+            )
+            .replace(
               '</head>',
-              `  <link rel="canonical" href="${safeUrl}" />\n    <meta property="og:url" content="${safeUrl}" />\n    <meta property="og:image" content="${safeThumb}" />\n    <script type="application/ld+json">${videoJsonLd}</script>\n  </head>`
+              `  <script type="application/ld+json">${videoJsonLd}</script>\n  </head>`
             );
         }
       } catch {}
@@ -7767,13 +7795,38 @@ async function startServer() {
       res.status(200).send(html);
     });
 
-    app.get('/{*splat}', (_req, res) => {
-      const indexHtml = path.join(distPath, 'index.html');
-      if (fs.existsSync(indexHtml)) {
-        res.sendFile(indexHtml);
-      } else {
+    app.get('/{*splat}', (req, res) => {
+      const indexHtmlPath = path.join(distPath, 'index.html');
+      if (!fs.existsSync(indexHtmlPath)) {
         res.status(404).send('Build output not found');
+        return;
       }
+      let html = fs.readFileSync(indexHtmlPath, 'utf8');
+      try {
+        const origin = resolveSeoBaseOrigin(req);
+        const safeCanonical = escapeXml(`${origin}/`);
+        const safeLogo = escapeXml(`${origin}/a_polished_high_contrast_futuristic_neon_gaming.png`);
+        html = html
+          .replace(
+            /<link rel="canonical" href="[^"]*"\s*\/?>/i,
+            `<link rel="canonical" href="${safeCanonical}" />`
+          )
+          .replace(
+            /<meta property="og:url" content="[^"]*"\s*\/?>/i,
+            `<meta property="og:url" content="${safeCanonical}" />`
+          )
+          .replace(
+            /<meta property="og:image" content="[^"]*"\s*\/?>/i,
+            `<meta property="og:image" content="${safeLogo}" />`
+          )
+          .replace(
+            /<meta name="twitter:image" content="[^"]*"\s*\/?>/i,
+            `<meta name="twitter:image" content="${safeLogo}" />`
+          );
+      } catch {}
+      res.setHeader('Content-Type', 'text/html; charset=utf-8');
+      res.setHeader('Cache-Control', 'no-cache');
+      res.status(200).send(html);
     });
   }
 
