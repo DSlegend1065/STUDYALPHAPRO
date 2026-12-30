@@ -58,8 +58,16 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
 
-  // Never intercept ranged media requests (like MP4 streaming) or authenticated API calls
-  if (req.headers.has('range') || req.headers.has('authorization')) return;
+  // Never intercept ranged media requests, sitemaps, verification files, or authenticated API calls
+  if (
+    req.headers.has('range') ||
+    req.headers.has('authorization') ||
+    /\.xml$/i.test(url.pathname) ||
+    url.pathname === '/robots.txt' ||
+    /^\/google[a-z0-9]+\.html$/i.test(url.pathname)
+  ) {
+    return;
+  }
 
   const isStaticDpImage =
     /\.(avif|webp|jpe?g|png|svg)$/i.test(url.pathname) &&

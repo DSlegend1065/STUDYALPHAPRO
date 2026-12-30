@@ -7494,8 +7494,11 @@ async function startServer() {
         }
 
         results.sort((a, b) => b.pubDateIso.localeCompare(a.pubDateIso));
-        lectureSitemapCache = { fetchedAt: Date.now(), items: results };
-        return results;
+        if (results.length > 0) {
+          lectureSitemapCache = { fetchedAt: Date.now(), items: results };
+          return results;
+        }
+        return lectureSitemapCache?.items || [];
       } catch {
         return lectureSitemapCache?.items || [];
       } finally {
@@ -7549,6 +7552,27 @@ async function startServer() {
   app.get('/lectures-sitemap.xml', async (req, res) => {
     const origin = resolveSeoBaseOrigin(req);
     const lectures = await getAarambhAbhayVideoLectures();
+
+    if (lectures.length === 0) {
+      const staticCandidates = [
+        path.resolve(PROJECT_ROOT, 'dist', 'lectures-sitemap.xml'),
+        path.resolve(PROJECT_ROOT, 'public', 'lectures-sitemap.xml')
+      ];
+      for (const candidate of staticCandidates) {
+        try {
+          if (fs.existsSync(candidate)) {
+            const staticXml = fs.readFileSync(candidate, 'utf8');
+            if (staticXml.includes('<url>')) {
+              res.setHeader('Content-Type', 'application/xml; charset=utf-8');
+              res.setHeader('Cache-Control', 'public, max-age=1800');
+              res.status(200).send(staticXml);
+              return;
+            }
+          }
+        } catch {}
+      }
+    }
+
     const lines: string[] = [
       '<?xml version="1.0" encoding="UTF-8"?>',
       '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"',

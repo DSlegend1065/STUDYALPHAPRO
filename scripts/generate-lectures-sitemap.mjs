@@ -329,9 +329,21 @@ export async function generateStaticLecturesSitemap() {
     const xml = lines.join('\n');
 
     const publicOut = path.join(ROOT_DIR, 'public', 'lectures-sitemap.xml');
+    const distDir = path.join(ROOT_DIR, 'dist');
+
+    if (lectures.length === 0 && fs.existsSync(publicOut)) {
+      const existingXml = fs.readFileSync(publicOut, 'utf8');
+      if (existingXml.includes('<url>')) {
+        if (fs.existsSync(distDir)) {
+          fs.writeFileSync(path.join(distDir, 'lectures-sitemap.xml'), existingXml, 'utf8');
+        }
+        console.log('Kept existing public/lectures-sitemap.xml entries without empty fallback.');
+        return 0;
+      }
+    }
+
     fs.writeFileSync(publicOut, xml, 'utf8');
 
-    const distDir = path.join(ROOT_DIR, 'dist');
     if (fs.existsSync(distDir)) {
       fs.writeFileSync(path.join(distDir, 'lectures-sitemap.xml'), xml, 'utf8');
     }
