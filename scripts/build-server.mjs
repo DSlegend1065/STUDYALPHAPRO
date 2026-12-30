@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { generateStaticLecturesSitemap } from './generate-lectures-sitemap.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -41,13 +42,12 @@ await build({
   logLevel: 'info'
 });
 
-import { generateStaticLecturesSitemap } from './generate-lectures-sitemap.mjs';
-
 const sizeKb = (fs.statSync(outFile).size / 1024).toFixed(1);
 console.log(`Built production Express server bundle: dist/server.mjs (${sizeKb} KB)`);
 
 try {
-  await generateStaticLecturesSitemap();
-} catch (err) {
-  console.warn('Skipped build-time lectures-sitemap.xml refresh:', err?.message || err);
-}
+  await Promise.race([
+    generateStaticLecturesSitemap(),
+    new Promise((resolve) => setTimeout(resolve, 6000))
+  ]);
+} catch {}

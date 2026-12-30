@@ -8,17 +8,6 @@ import dns from 'node:dns/promises';
 import { Readable } from 'node:stream';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { initializeApp, getApps } from 'firebase/app';
-import {
-  getFirestore,
-  collection,
-  doc,
-  getDoc,
-  getDocs,
-  query,
-  limit,
-  startAfter
-} from 'firebase/firestore';
 import {
   GeminiManagerError,
   diagnoseGlitchDualGemini,
@@ -7267,8 +7256,6 @@ async function startServer() {
   let firebaseClientConfigCache: {
     projectId: string;
     apiKey: string;
-    authDomain?: string;
-    appId?: string;
     firestoreDatabaseId: string;
   } | null | undefined = undefined;
 
@@ -7280,7 +7267,6 @@ async function startServer() {
         const parsed = JSON.parse(fs.readFileSync(cfgPath, 'utf8'));
         if (parsed?.projectId && parsed?.apiKey && parsed?.firestoreDatabaseId) {
           firebaseClientConfigCache = {
-            ...parsed,
             projectId: String(parsed.projectId),
             apiKey: String(parsed.apiKey),
             firestoreDatabaseId: String(parsed.firestoreDatabaseId)
@@ -7291,6 +7277,38 @@ async function startServer() {
     } catch {}
     firebaseClientConfigCache = null;
     return null;
+  };
+
+  const decodeFirestoreValue = (val: any): any => {
+    if (!val || typeof val !== 'object') return undefined;
+    if ('stringValue' in val) return String(val.stringValue);
+    if ('booleanValue' in val) return Boolean(val.booleanValue);
+    if ('integerValue' in val) return Number(val.integerValue);
+    if ('doubleValue' in val) return Number(val.doubleValue);
+    if ('timestampValue' in val) return String(val.timestampValue);
+    if ('nullValue' in val) return null;
+    if ('arrayValue' in val) {
+      const arr = Array.isArray(val.arrayValue?.values) ? val.arrayValue.values : [];
+      return arr.map((item: any) => decodeFirestoreValue(item));
+    }
+    if ('mapValue' in val) {
+      const fields = val.mapValue?.fields || {};
+      const obj: Record<string, any> = {};
+      for (const [k, v] of Object.entries(fields)) {
+        obj[k] = decodeFirestoreValue(v);
+      }
+      return obj;
+    }
+    return undefined;
+  };
+
+  const decodeFirestoreFields = (fields: Record<string, any> | undefined): Record<string, any> => {
+    const out: Record<string, any> = {};
+    if (!fields || typeof fields !== 'object') return out;
+    for (const [k, v] of Object.entries(fields)) {
+      out[k] = decodeFirestoreValue(v);
+    }
+    return out;
   };
 
   const readDocString = (data: Record<string, any>, key: string): string => {
@@ -7314,36 +7332,66 @@ async function startServer() {
     return match ? match[1] : '';
   };
 
-  const getSitemapFirestoreDb = () => {
-    const cfg = getFirebaseClientConfig();
-    if (!cfg) return null;
-    const appName = 'server-sitemap-reader';
-    const app = getApps().find((a) => a.name === appName) || initializeApp(cfg, appName);
-    return getFirestore(app, cfg.firestoreDatabaseId);
-  };
-
-  const fetchFirestoreCollectionDocs = async (
-    collectionName: string,
-    maxPages = 6
+  const fetchStudyMaterialsViaRestQuery = async (
+    limitCount = 2400
   ): Promise<Array<{ docId: string; data: Record<string, any> }>> => {
-    const db = getSitemapFirestoreDb();
-    if (!db) return [];
+    const cfg = getFirebaseClientConfig();
+    if (!cfg) return [];
+    const url = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(
+      cfg.projectId
+    )}/databases/${encodeURIComponent(cfg.firestoreDatabaseId)}/documents:runQuery?key=${encodeURIComponent(
+      cfg.apiKey
+    )}`;
+    const resp = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        structuredQuery: {
+          from: [{ collectionId: 'studyMaterials' }],
+          limit: limitCount
+        }
+      }),
+      signal: AbortSignal.timeout(8000)
+    });
+    if (!resp.ok) return [];
+    const json: any = await resp.json();
+    if (!Array.isArray(json)) return [];
     const rows: Array<{ docId: string; data: Record<string, any> }> = [];
-    let lastSnap: any = null;
-    const pageSize = 300;
-    for (let page = 0; page < maxPages; page++) {
-      const q = lastSnap
-        ? query(collection(db, collectionName), startAfter(lastSnap), limit(pageSize))
-        : query(collection(db, collectionName), limit(pageSize));
-      const snap = await getDocs(q);
-      if (snap.empty) break;
-      for (const d of snap.docs) {
-        rows.push({ docId: d.id, data: d.data() });
-      }
-      if (snap.size < pageSize) break;
-      lastSnap = snap.docs[snap.docs.length - 1];
+    for (const entry of json) {
+      const docObj = entry?.document;
+      if (!docObj?.fields) continue;
+      const docId = String(docObj.name || '').split('/').pop() || '';
+      rows.push({
+        docId,
+        data: decodeFirestoreFields(docObj.fields)
+      });
     }
     return rows;
+  };
+
+  const fetchCustomFolderParentMapViaRest = async (): Promise<Map<string, string>> => {
+    const folderParentMap = new Map<string, string>();
+    const cfg = getFirebaseClientConfig();
+    if (!cfg) return folderParentMap;
+    try {
+      const url = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(
+        cfg.projectId
+      )}/databases/${encodeURIComponent(
+        cfg.firestoreDatabaseId
+      )}/documents/liveMaterialsConfig/customFolders?key=${encodeURIComponent(cfg.apiKey)}`;
+      const resp = await fetch(url, { signal: AbortSignal.timeout(6000) });
+      if (!resp.ok) return folderParentMap;
+      const docJson: any = await resp.json();
+      const decoded = decodeFirestoreFields(docJson?.fields);
+      if (Array.isArray(decoded?.folders)) {
+        for (const cf of decoded.folders) {
+          const id = readDocString(cf, 'id');
+          const parentId = readDocString(cf, 'parentId').toLowerCase();
+          if (id && parentId) folderParentMap.set(id.toLowerCase(), parentId);
+        }
+      }
+    } catch {}
+    return folderParentMap;
   };
 
   const LECTURE_SITEMAP_CACHE_TTL_MS = 30 * 60 * 1000;
@@ -7359,23 +7407,10 @@ async function startServer() {
 
     lectureSitemapInflight = (async () => {
       try {
-        const db = getSitemapFirestoreDb();
-        const [materialDocs, customFolderSnap] = await Promise.all([
-          fetchFirestoreCollectionDocs('studyMaterials', 8),
-          db ? getDoc(doc(db, 'liveMaterialsConfig', 'customFolders')).catch(() => null) : Promise.resolve(null)
+        const [materialDocs, folderParentMap] = await Promise.all([
+          fetchStudyMaterialsViaRestQuery(2400),
+          fetchCustomFolderParentMapViaRest()
         ]);
-
-        const folderParentMap = new Map<string, string>();
-        const customFolderList = customFolderSnap?.exists()
-          ? customFolderSnap.data()?.folders
-          : [];
-        if (Array.isArray(customFolderList)) {
-          for (const cf of customFolderList) {
-            const id = readDocString(cf, 'id');
-            const parentId = readDocString(cf, 'parentId').toLowerCase();
-            if (id && parentId) folderParentMap.set(id.toLowerCase(), parentId);
-          }
-        }
 
         const resolveBatch = (subjectId: string): 'Aarambh' | 'Abhay' | null => {
           const lower = subjectId.trim().toLowerCase();

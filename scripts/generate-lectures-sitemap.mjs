@@ -1,18 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { initializeApp, getApps, deleteApp } from 'firebase/app';
-import {
-  getFirestore,
-  collection,
-  doc,
-  getDoc,
-  getDocs,
-  query,
-  limit,
-  startAfter,
-  terminate
-} from 'firebase/firestore';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -88,6 +76,38 @@ function escapeXml(val) {
     .replace(/'/g, '&apos;');
 }
 
+function decodeFirestoreValue(val) {
+  if (!val || typeof val !== 'object') return undefined;
+  if ('stringValue' in val) return String(val.stringValue);
+  if ('booleanValue' in val) return Boolean(val.booleanValue);
+  if ('integerValue' in val) return Number(val.integerValue);
+  if ('doubleValue' in val) return Number(val.doubleValue);
+  if ('timestampValue' in val) return String(val.timestampValue);
+  if ('nullValue' in val) return null;
+  if ('arrayValue' in val) {
+    const arr = Array.isArray(val.arrayValue?.values) ? val.arrayValue.values : [];
+    return arr.map((item) => decodeFirestoreValue(item));
+  }
+  if ('mapValue' in val) {
+    const fields = val.mapValue?.fields || {};
+    const obj = {};
+    for (const [k, v] of Object.entries(fields)) {
+      obj[k] = decodeFirestoreValue(v);
+    }
+    return obj;
+  }
+  return undefined;
+}
+
+function decodeFirestoreFields(fields) {
+  const out = {};
+  if (!fields || typeof fields !== 'object') return out;
+  for (const [k, v] of Object.entries(fields)) {
+    out[k] = decodeFirestoreValue(v);
+  }
+  return out;
+}
+
 function readStr(data, key) {
   const val = data?.[key];
   return typeof val === 'string' ? val.trim() : '';
@@ -109,29 +129,12 @@ function extractDriveId(rawUrl) {
   return match ? match[1] : '';
 }
 
-async function fetchAllCollectionDocs(db, collectionName, maxPages = 8) {
-  const rows = [];
-  let lastSnap = null;
-  const pageSize = 300;
-  for (let page = 0; page < maxPages; page++) {
-    const q = lastSnap
-      ? query(collection(db, collectionName), startAfter(lastSnap), limit(pageSize))
-      : query(collection(db, collectionName), limit(pageSize));
-    const snap = await getDocs(q);
-    if (snap.empty) break;
-    for (const d of snap.docs) {
-      rows.push({ docId: d.id, data: d.data() });
-    }
-    if (snap.size < pageSize) break;
-    lastSnap = snap.docs[snap.docs.length - 1];
-  }
-  return rows;
-}
-
 export async function generateStaticLecturesSitemap() {
+  const publicOut = path.join(ROOT_DIR, 'public', 'lectures-sitemap.xml');
+  const distDir = path.join(ROOT_DIR, 'dist');
+
   const cfgPath = path.join(ROOT_DIR, 'firebase-applet-config.json');
   if (!fs.existsSync(cfgPath)) {
-    console.warn('Skipping lectures-sitemap.xml generation: firebase-applet-config.json missing.');
     return 0;
   }
 
@@ -159,26 +162,56 @@ export async function generateStaticLecturesSitemap() {
     return DEFAULT_ORIGIN;
   })();
 
-  const appName = 'sitemap-static-generator';
-  const existingApp = getApps().find((a) => a.name === appName);
-  const app = existingApp || initializeApp(cfg, appName);
-  const db = getFirestore(app, cfg.firestoreDatabaseId);
-
   try {
-    const [materialDocs, customFolderSnap] = await Promise.all([
-      fetchAllCollectionDocs(db, 'studyMaterials', 8),
-      getDoc(doc(db, 'liveMaterialsConfig', 'customFolders')).catch(() => null)
+    const queryUrl = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(
+      cfg.projectId
+    )}/databases/${encodeURIComponent(cfg.firestoreDatabaseId)}/documents:runQuery?key=${encodeURIComponent(
+      cfg.apiKey
+    )}`;
+    const foldersUrl = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(
+      cfg.projectId
+    )}/databases/${encodeURIComponent(
+      cfg.firestoreDatabaseId
+    )}/documents/liveMaterialsConfig/customFolders?key=${encodeURIComponent(cfg.apiKey)}`;
+
+    const [materialsResp, foldersResp] = await Promise.all([
+      fetch(queryUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          structuredQuery: {
+            from: [{ collectionId: 'studyMaterials' }],
+            limit: 2400
+          }
+        }),
+        signal: AbortSignal.timeout(5000)
+      }),
+      fetch(foldersUrl, { signal: AbortSignal.timeout(4000) }).catch(() => null)
     ]);
 
+    const materialDocs = [];
+    if (materialsResp.ok) {
+      const json = await materialsResp.json();
+      if (Array.isArray(json)) {
+        for (const entry of json) {
+          const docObj = entry?.document;
+          if (!docObj?.fields) continue;
+          const docId = String(docObj.name || '').split('/').pop() || '';
+          materialDocs.push({ docId, data: decodeFirestoreFields(docObj.fields) });
+        }
+      }
+    }
+
     const folderParentMap = new Map();
-    const customFolderList = customFolderSnap?.exists()
-      ? customFolderSnap.data()?.folders
-      : [];
-    if (Array.isArray(customFolderList)) {
-      for (const cf of customFolderList) {
-        const id = readStr(cf, 'id');
-        const parentId = readStr(cf, 'parentId').toLowerCase();
-        if (id && parentId) folderParentMap.set(id.toLowerCase(), parentId);
+    if (foldersResp && foldersResp.ok) {
+      const fJson = await foldersResp.json();
+      const decoded = decodeFirestoreFields(fJson?.fields);
+      if (Array.isArray(decoded?.folders)) {
+        for (const cf of decoded.folders) {
+          const id = readStr(cf, 'id');
+          const parentId = readStr(cf, 'parentId').toLowerCase();
+          if (id && parentId) folderParentMap.set(id.toLowerCase(), parentId);
+        }
       }
     }
 
@@ -295,6 +328,16 @@ export async function generateStaticLecturesSitemap() {
 
     lectures.sort((a, b) => b.pubDateIso.localeCompare(a.pubDateIso));
 
+    if (lectures.length === 0 && fs.existsSync(publicOut)) {
+      const existingXml = fs.readFileSync(publicOut, 'utf8');
+      if (existingXml.includes('<url>')) {
+        if (fs.existsSync(distDir)) {
+          fs.writeFileSync(path.join(distDir, 'lectures-sitemap.xml'), existingXml, 'utf8');
+        }
+        return 0;
+      }
+    }
+
     const lines = [
       '<?xml version="1.0" encoding="UTF-8"?>',
       '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"',
@@ -328,39 +371,24 @@ export async function generateStaticLecturesSitemap() {
     lines.push('</urlset>', '');
     const xml = lines.join('\n');
 
-    const publicOut = path.join(ROOT_DIR, 'public', 'lectures-sitemap.xml');
-    const distDir = path.join(ROOT_DIR, 'dist');
-
-    if (lectures.length === 0 && fs.existsSync(publicOut)) {
-      const existingXml = fs.readFileSync(publicOut, 'utf8');
-      if (existingXml.includes('<url>')) {
-        if (fs.existsSync(distDir)) {
-          fs.writeFileSync(path.join(distDir, 'lectures-sitemap.xml'), existingXml, 'utf8');
-        }
-        console.log('Kept existing public/lectures-sitemap.xml entries without empty fallback.');
-        return 0;
-      }
-    }
-
     fs.writeFileSync(publicOut, xml, 'utf8');
-
     if (fs.existsSync(distDir)) {
       fs.writeFileSync(path.join(distDir, 'lectures-sitemap.xml'), xml, 'utf8');
     }
 
     console.log(`Generated lectures-sitemap.xml with ${lectures.length} Aarambh & Abhay video lectures.`);
     return lectures.length;
-  } finally {
-    await terminate(db).catch(() => {});
-    await deleteApp(app).catch(() => {});
+  } catch (err) {
+    if (fs.existsSync(publicOut)) {
+      const existingXml = fs.readFileSync(publicOut, 'utf8');
+      if (existingXml.includes('<url>') && fs.existsSync(distDir)) {
+        fs.writeFileSync(path.join(distDir, 'lectures-sitemap.xml'), existingXml, 'utf8');
+      }
+    }
+    return 0;
   }
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === __filename) {
-  generateStaticLecturesSitemap()
-    .then(() => process.exit(0))
-    .catch((err) => {
-      console.warn('Warning generating lectures-sitemap.xml:', err?.message || err);
-      process.exit(0);
-    });
+  generateStaticLecturesSitemap();
 }
