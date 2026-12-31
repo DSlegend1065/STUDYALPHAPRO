@@ -731,7 +731,7 @@ function sanitizeMaterialForFirestore(
   const isYouTube = Boolean(!isPhoto && primaryUrl && extractYouTubeId(primaryUrl));
   const resolvedMedia = primaryUrl ? resolveMediaUrl(primaryUrl) : null;
   const isProton = Boolean(primaryUrl && isProtonDriveUrl(primaryUrl));
-  const isDirectVid = Boolean(!isPhoto && (isYouTube || isDirectVideoFileUrl(rawUrlCheck) || resolvedMedia?.type === 'hls' || resolvedMedia?.type === 'video'));
+  const isDirectVid = Boolean(!isPhoto && (isYouTube || isDirectVideoFileUrl(rawUrlCheck) || resolvedMedia?.type === 'hls' || resolvedMedia?.type === 'dash' || resolvedMedia?.type === 'video'));
   const isWebLink = Boolean(
     !isPhoto &&
       !isDirectVid &&
@@ -908,6 +908,7 @@ function mergeMaterials(
         (isYouTube ||
           isDirectVideoFileUrl(primaryCleanUrl) ||
           resolvedMedia?.type === 'hls' ||
+          resolvedMedia?.type === 'dash' ||
           resolvedMedia?.type === 'video')
     );
     const isWebLink = Boolean(
@@ -2716,6 +2717,7 @@ export const StudyProvider: React.FC<{ children: React.ReactNode }> = ({ childre
           (isYouTube ||
             isDirectVideoFileUrl(primaryMediaUrl) ||
             resolvedPrimary?.type === 'hls' ||
+            resolvedPrimary?.type === 'dash' ||
             resolvedPrimary?.type === 'video')
       );
       const isWebLink = Boolean(
@@ -3029,6 +3031,7 @@ export const StudyProvider: React.FC<{ children: React.ReactNode }> = ({ childre
               (isYouTube ||
                 isDirectVideoFileUrl(primaryMediaUrl) ||
                 resolvedPrimary?.type === 'hls' ||
+                resolvedPrimary?.type === 'dash' ||
                 resolvedPrimary?.type === 'video')
           );
           const isWebLink = Boolean(

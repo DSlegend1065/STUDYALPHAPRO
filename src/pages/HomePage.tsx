@@ -51,6 +51,12 @@ import {
   isMissionJeetUnlocked,
   unlockMissionJeetSession
 } from '../utils/protectedAccess';
+import {
+  NewYearCelebrationBanner,
+  NewYearSearchSpotlightCard,
+  isNewYearSearchQuery,
+  triggerNewYearConfetti
+} from '../components/NewYearCelebration';
 
 export type BatchViewId =
   | 'root'
@@ -200,6 +206,21 @@ export const HomePage: React.FC<HomePageProps> = ({
   const [isDevProfileOpen, setIsDevProfileOpen] = useState<boolean>(false);
   const logoTapCountRef = useRef<number>(0);
   const logoTapResetRef = useRef<number | null>(null);
+  const lastNewYearBurstQueryRef = useRef<string>('');
+
+  useEffect(() => {
+    const activeQuery = (rootBatchSearch || searchQuery || '').trim();
+    if (isNewYearSearchQuery(activeQuery)) {
+      const normalized = activeQuery.toLowerCase();
+      if (lastNewYearBurstQueryRef.current !== normalized) {
+        lastNewYearBurstQueryRef.current = normalized;
+        playSound('success', soundEnabled);
+        triggerNewYearConfetti('grand');
+      }
+    } else {
+      lastNewYearBurstQueryRef.current = '';
+    }
+  }, [rootBatchSearch, searchQuery, soundEnabled]);
 
   useEffect(() => {
     return () => {
@@ -1167,6 +1188,12 @@ export const HomePage: React.FC<HomePageProps> = ({
                 </div>
               </section>
 
+              {/* Happy New Year 2027 Celebration Banner */}
+              <NewYearCelebrationBanner
+                soundEnabled={soundEnabled}
+                hapticsEnabled={hapticsEnabled}
+              />
+
               {/* Real-Time Instagram & Telegram Live Box */}
               <InstagramLiveFollowersCard />
 
@@ -1205,11 +1232,22 @@ export const HomePage: React.FC<HomePageProps> = ({
                 <div className="w-full">
                   {(() => {
                     const q = rootBatchSearch.trim().toLowerCase();
+                    const showNewYearSpotlight = isNewYearSearchQuery(rootBatchSearch);
                     const visibleRootBatches = q
                       ? rootStudyBatches.filter((b) => b.title.toLowerCase().includes(q))
                       : rootStudyBatches;
 
                     if (visibleRootBatches.length === 0) {
+                      if (showNewYearSpotlight) {
+                        return (
+                          <NewYearSearchSpotlightCard
+                            query={rootBatchSearch}
+                            soundEnabled={soundEnabled}
+                            hapticsEnabled={hapticsEnabled}
+                            onClearSearch={() => setRootBatchSearch('')}
+                          />
+                        );
+                      }
                       return (
                         <div className="rounded-[18px] bg-white/90 border border-sky-200/85 shadow-sm py-10 px-6 text-center space-y-3">
                           <p className="text-sm font-bold text-slate-900">

@@ -9,6 +9,7 @@ export type ResolvedMediaType =
   | 'cloudfile'
   | 'video'
   | 'hls'
+  | 'dash'
   | 'audio'
   | 'image'
   | 'youtube'
@@ -246,6 +247,18 @@ export function isHlsStreamUrl(url: string | undefined | null): boolean {
   );
 }
 
+export function isDashStreamUrl(url: string | undefined | null): boolean {
+  if (!url) return false;
+  const raw = sanitizeInputUrl(url);
+  if (!raw) return false;
+  return (
+    /\.mpd(?:$|[?#&%])/i.test(raw) ||
+    /%2empd(?:$|[?#&%])/i.test(raw) ||
+    /[?&](?:format|type|ext)=(?:mpd|dash)(?:$|&)/i.test(raw) ||
+    /[?&]mime=application(?:%2f|\/)dash(?:\+|%2b)xml/i.test(raw)
+  );
+}
+
 export function isDirectAudioFileUrl(url: string | undefined | null): boolean {
   if (!url) return false;
   const raw = normalizeCloudStorageDirectUrl(sanitizeInputUrl(url));
@@ -386,7 +399,7 @@ export function isDirectVideoFileUrl(url: string | undefined | null): boolean {
   ) {
     return true;
   }
-  if (/\.(mp4|webm|m4v|mov|ogg|ogv|m3u8|mkv|ts|avi|3gp|flv|mpeg|mpg)(?:$|[?#&%])/i.test(raw)) {
+  if (/\.(mp4|webm|m4v|mov|ogg|ogv|m3u8|mpd|mkv|ts|avi|3gp|flv|mpeg|mpg)(?:$|[?#&%])/i.test(raw)) {
     return true;
   }
   if (/[?&](?:mime|content[-_]?type)=video(?:%2f|\/)/i.test(raw)) {
@@ -1096,6 +1109,19 @@ export function resolveMediaUrl(url: string | undefined | null): ResolvedUrlInfo
     };
   }
 
+  // MPEG-DASH Adaptive Stream (.mpd)
+  if (isDashStreamUrl(directCandidate)) {
+    return {
+      type: 'dash',
+      directStreamUrl: directCandidate,
+      viewerUrl: directCandidate,
+      openInNativeUrl: raw,
+      originalUrl: raw,
+      providerLabel: 'MPEG-DASH Stream',
+      canEmbed: true
+    };
+  }
+
   // Direct HTML5 Video (.mp4, .webm, .mov, .mkv, .ts, blob:, etc.)
   if (isDirectVideoFileUrl(directCandidate)) {
     return {
@@ -1233,7 +1259,8 @@ export function isWebLinkResource(url: string | undefined | null): boolean {
       !isDirectDocumentFileUrl(url) &&
       !isDirectImageFileUrl(url) &&
       !isDirectAudioFileUrl(url) &&
-      !isHlsStreamUrl(url)
+      !isHlsStreamUrl(url) &&
+      !isDashStreamUrl(url)
     );
   }
   if (resolved.type === 'embed') {

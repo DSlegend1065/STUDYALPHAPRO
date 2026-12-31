@@ -368,6 +368,8 @@ export const AdminAiNotepadUploader: React.FC<AdminAiNotepadUploaderProps> = ({
                   ? 'YouTube Video'
                   : resolvedPrimary.type === 'hls'
                   ? 'HLS Stream'
+                  : resolvedPrimary.type === 'dash'
+                  ? 'DASH Stream'
                   : undefined
                 : undefined
           });

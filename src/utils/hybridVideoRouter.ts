@@ -4,6 +4,7 @@ import {
   extractDriveFileId,
   extractYouTubeId,
   extractYouTubeStartSeconds,
+  isDashStreamUrl,
   isDirectVideoFileUrl,
   isHlsStreamUrl,
   isSafeHttpUrl
@@ -85,13 +86,20 @@ export interface DashJsMediaPlayer {
   setCurrentTrack: (track: unknown) => void;
   on: (event: string, listener: (e?: unknown) => void) => void;
   off: (event: string, listener: (e?: unknown) => void) => void;
+  extend?: (parentName: string, childInstance: () => unknown, override?: boolean) => void;
   reset: () => void;
   destroy?: () => void;
 }
 
 interface DashJsGlobal {
-  MediaPlayer: () => {
+  MediaPlayer: (() => {
     create: () => DashJsMediaPlayer;
+  }) & {
+    events?: {
+      STREAM_INITIALIZED?: string;
+      ERROR?: string;
+      QUALITY_CHANGE_RENDERED?: string;
+    };
   };
   MediaPlayerEvents?: {
     STREAM_INITIALIZED?: string;
@@ -102,27 +110,7 @@ interface DashJsGlobal {
 
 let dashJsLoadPromise: Promise<DashJsGlobal | null> | null = null;
 
-/**
- * Checks whether a URL points to an MPEG-DASH (.mpd) adaptive stream.
- */
-export function isDashStreamUrl(url: string | undefined | null): boolean {
-  if (!url) return false;
-  const trimmed = url.trim();
-  if (!trimmed) return false;
-  if (/\.mpd(?:$|[?#&%])/i.test(trimmed)) return true;
-  try {
-    const parsed = new URL(trimmed);
-    const fmt = (
-      parsed.searchParams.get('format') ||
-      parsed.searchParams.get('type') ||
-      parsed.searchParams.get('mime') ||
-      ''
-    ).toLowerCase();
-    return fmt === 'mpd' || fmt === 'dash' || fmt.includes('dash+xml');
-  } catch {
-    return false;
-  }
-}
+export { isDashStreamUrl };
 
 /**
  * Extracts a clean distraction-free Vimeo embed URL if the input is a Vimeo video link.
@@ -231,15 +219,18 @@ export function buildHybridProxyUrl(
     }`;
   }
 
-  if (options?.preferBackendFallback || !workerBase) {
-    if (kind === 'hls') {
-      return `/api/hls/proxy?url=${encodeURIComponent(targetUrl)}`;
-    }
-    return `/api/media/proxy?url=${encodeURIComponent(targetUrl)}&hint=video`;
+  const genericProxyBase = PROXY_BASE_URL.trim().replace(/\/+$/, '');
+  if (!options?.preferBackendFallback && genericProxyBase && /^https?:\/\//i.test(genericProxyBase)) {
+    return `${genericProxyBase}/?url=${encodeURIComponent(targetUrl)}`;
   }
 
-  // Generic Cloudflare Worker CORS proxy format: `${PROXY_BASE_URL}/?url=...`
-  return `${workerBase}/?url=${encodeURIComponent(targetUrl)}`;
+  if (kind === 'hls') {
+    return `/api/hls/proxy?url=${encodeURIComponent(targetUrl)}`;
+  }
+  if (kind === 'dash') {
+    return `/api/dash/proxy?url=${encodeURIComponent(targetUrl)}`;
+  }
+  return `/api/media/proxy?url=${encodeURIComponent(targetUrl)}&hint=video`;
 }
 
 /**

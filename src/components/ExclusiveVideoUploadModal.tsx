@@ -273,6 +273,7 @@ export const ExclusiveVideoUploadModal: React.FC<ExclusiveVideoUploadModalProps>
         (Boolean(extractYouTubeId(finalDriveUrl)) ||
           isDirectVideoFileUrl(finalDriveUrl) ||
           resolvedLink?.type === 'hls' ||
+          resolvedLink?.type === 'dash' ||
           resolvedLink?.type === 'video' ||
           (finalSubFolder === 'lecture' &&
             resolvedLink?.type !== 'document' &&

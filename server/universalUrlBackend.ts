@@ -5,15 +5,17 @@ export type SafeUrlValidator = (rawUrl: string) => Promise<URL | null>;
 
 interface UrlInspectResult {
   ok: true;
+  status?: number;
   originalUrl: string;
   finalUrl: string;
   contentType: string;
   contentLength: number | null;
-  detectedKind: 'video' | 'hls' | 'audio' | 'image' | 'pdf' | 'html' | 'binary';
+  detectedKind: 'video' | 'hls' | 'dash' | 'audio' | 'image' | 'pdf' | 'html' | 'binary';
   canEmbed: boolean;
   title?: string;
   thumbnailUrl?: string;
   mediaUrl?: string;
+  blockedReason?: string;
 }
 
 const INSPECT_CACHE = new Map<string, { expiresAt: number; data: UrlInspectResult }>();
@@ -152,6 +154,9 @@ function sniffMediaKindFromBytes(bytes: Uint8Array): {
   if (headAscii.startsWith('#EXTM3U')) {
     return { kind: 'hls', contentType: 'application/vnd.apple.mpegurl' };
   }
+  if (/<MPD[\s>]/i.test(headAscii)) {
+    return { kind: 'dash', contentType: 'application/dash+xml' };
+  }
   // PDF (%PDF-)
   if (headAscii.startsWith('%PDF-')) {
     return { kind: 'pdf', contentType: 'application/pdf' };
@@ -196,6 +201,7 @@ function normalizeProxyContentType(
   if (/\.mov(?:$|[?#&%])/i.test(pathAndQuery)) return 'video/quicktime';
   if (/\.mkv(?:$|[?#&%])/i.test(pathAndQuery)) return 'video/x-matroska';
   if (/\.ts(?:$|[?#&%])/i.test(pathAndQuery)) return 'video/mp2t';
+  if (/\.mpd(?:$|[?#&%])/i.test(pathAndQuery)) return 'application/dash+xml';
   if (/\.mp3(?:$|[?#&%])/i.test(pathAndQuery)) return 'audio/mpeg';
   if (/\.m4a(?:$|[?#&%])/i.test(pathAndQuery)) return 'audio/mp4';
   if (/\.pdf(?:$|[?#&%])/i.test(pathAndQuery)) return 'application/pdf';
@@ -233,6 +239,9 @@ function classifyMimeAndUrl(
     /\.m3u8(?:$|[?#&%])/i.test(lowerUrl)
   ) {
     return 'hls';
+  }
+  if (ct === 'application/dash+xml' || /\.mpd(?:$|[?#&%])/i.test(lowerUrl)) {
+    return 'dash';
   }
   if (
     ct.startsWith('video/') ||
@@ -305,13 +314,13 @@ function extractMetaFromHtmlSnippet(
     html.match(
       /<meta[^>]+content=["']([^"']{1,800})["'][^>]+property=["']og:video(?::secure_url|:url)?["']/i
     )?.[1] ||
-    html.match(/<(?:video|source)[^>]+src=["']([^"']{1,800}\.(?:mp4|webm|m3u8)(?:[?#][^"']*)?)["']/i)?.[1];
+    html.match(/<(?:video|source)[^>]+src=["']([^"']{1,800}\.(?:mp4|webm|m3u8|mpd)(?:[?#][^"']*)?)["']/i)?.[1];
   if (ogVideo) {
     try {
       const resolvedVid = new URL(decodeHtmlEntities(ogVideo), baseUrl);
       if (
         (resolvedVid.protocol === 'https:' || resolvedVid.protocol === 'http:') &&
-        /\.(mp4|webm|m3u8)(?:$|[?#])/i.test(resolvedVid.pathname + resolvedVid.search)
+        /\.(mp4|webm|m3u8|mpd)(?:$|[?#])/i.test(resolvedVid.pathname + resolvedVid.search)
       ) {
         result.mediaUrl = resolvedVid.toString();
       }
@@ -357,12 +366,96 @@ async function readBoundedText(
   return Buffer.from(buf).toString('utf8');
 }
 
+function appendMissingQueryParams(targetUrl: URL, sourceParams: URLSearchParams): URL {
+  sourceParams.forEach((val, key) => {
+    if (!targetUrl.searchParams.has(key)) {
+      targetUrl.searchParams.set(key, val);
+    }
+  });
+  return targetUrl;
+}
+
+function resolveDashTemplateProxyUrl(
+  rawRef: string,
+  baseHref: URL,
+  manifestParams: URLSearchParams
+): string {
+  const trimmed = decodeHtmlEntities(rawRef).trim();
+  if (!trimmed) return rawRef;
+  const tokens: string[] = [];
+  const tokenized = trimmed.replace(/\$([A-Za-z0-9_+-]+)\$/g, (full) => {
+    const idx = tokens.length;
+    tokens.push(full);
+    return `__SAPRO_DASH_TOK_${idx}__`;
+  });
+
+  let resolved: URL;
+  try {
+    resolved = new URL(tokenized, baseHref);
+  } catch {
+    return rawRef;
+  }
+  if (resolved.protocol !== 'https:' && resolved.protocol !== 'http:') {
+    return rawRef;
+  }
+
+  appendMissingQueryParams(resolved, manifestParams);
+  let restored = resolved.toString();
+  tokens.forEach((tok, idx) => {
+    restored = restored.replace(`__SAPRO_DASH_TOK_${idx}__`, tok);
+  });
+
+  let encoded = encodeURIComponent(restored);
+  tokens.forEach((tok) => {
+    const encTok = encodeURIComponent(tok);
+    encoded = encoded.split(encTok).join(tok);
+  });
+  return `/api/media/proxy?url=${encoded}`;
+}
+
+function rewriteDashMpdManifest(xml: string, manifestUrl: URL): string {
+  const manifestParams = manifestUrl.searchParams;
+  let rootBaseHref = manifestUrl;
+  const dirBaseMatch = xml.match(/<BaseURL\b[^>]*>([^<]+)<\/BaseURL>/i);
+  if (dirBaseMatch?.[1]) {
+    const rawBase = decodeHtmlEntities(dirBaseMatch[1]).trim();
+    if (rawBase && (rawBase.endsWith('/') || !/\.[a-z0-9]{2,5}(?:$|\?)/i.test(rawBase))) {
+      try {
+        rootBaseHref = new URL(rawBase.endsWith('/') ? rawBase : `${rawBase}/`, manifestUrl);
+      } catch {}
+    }
+  }
+
+  let output = xml.replace(/<BaseURL\b[^>]*>([^<]+)<\/BaseURL>/gi, (full, inner: string) => {
+    const candidate = decodeHtmlEntities(inner).trim();
+    if (!candidate) return full;
+    if (candidate.endsWith('/') || !/\.[a-z0-9]{2,5}(?:$|\?)/i.test(candidate)) {
+      return '<BaseURL>/</BaseURL>';
+    }
+    const proxied = resolveDashTemplateProxyUrl(candidate, rootBaseHref, manifestParams);
+    return `<BaseURL>${proxied.replace(/&/g, '&amp;')}</BaseURL>`;
+  });
+
+  output = output.replace(
+    /\b(initialization|media|sourceURL)="([^"]+)"/gi,
+    (_full, attrName: string, attrVal: string) => {
+      const proxied = resolveDashTemplateProxyUrl(attrVal, rootBaseHref, manifestParams);
+      return `${attrName}="${proxied.replace(/&/g, '&amp;')}"`;
+    }
+  );
+
+  return output;
+}
+
 function rewriteHlsPlaylistUrls(playlistText: string, playlistUrl: URL): string {
   const wrapUrl = (rawRef: string): string => {
     const trimmed = rawRef.trim();
     if (!trimmed) return rawRef;
     try {
-      const resolved = new URL(trimmed, playlistUrl);
+      const resolved = appendMissingQueryParams(
+        new URL(trimmed, playlistUrl),
+        playlistUrl.searchParams
+      );
       if (resolved.protocol !== 'https:' && resolved.protocol !== 'http:') {
         return rawRef;
       }
@@ -431,11 +524,18 @@ export function registerUniversalUrlRoutes(
       });
 
       let needsBodyPeek = false;
-      if (!fetched || fetched.response.status === 405 || fetched.response.status === 403 || fetched.response.status === 501) {
+      if (!fetched || fetched.response.status === 405 || fetched.response.status === 403 || fetched.response.status === 401 || fetched.response.status === 501) {
         needsBodyPeek = true;
       } else {
         const headCt = (fetched.response.headers.get('content-type') || '').toLowerCase();
-        if (!headCt || headCt.includes('text/html') || headCt.includes('application/octet-stream') || headCt.includes('binary/octet-stream')) {
+        if (
+          !headCt ||
+          headCt.includes('text/html') ||
+          headCt.includes('xml') ||
+          headCt.includes('dash') ||
+          headCt.includes('application/octet-stream') ||
+          headCt.includes('binary/octet-stream')
+        ) {
           needsBodyPeek = true;
         }
       }
@@ -443,6 +543,7 @@ export function registerUniversalUrlRoutes(
       let meta: { title?: string; thumbnailUrl?: string; mediaUrl?: string } = {};
       let sniffedKind: UrlInspectResult['detectedKind'] | null = null;
       let sniffedCt: string | undefined;
+      let blockedReason: string | undefined;
 
       if (needsBodyPeek) {
         const getFetched = await fetchWithHotlinkRetry(
@@ -452,7 +553,7 @@ export function registerUniversalUrlRoutes(
             method: 'GET',
             headers: {
               'User-Agent': BROWSER_UA,
-              Accept: 'text/html,application/xhtml+xml,application/pdf,video/*,audio/*,image/*,*/*;q=0.8',
+              Accept: 'application/dash+xml,application/xml,text/html,application/xhtml+xml,application/pdf,video/*,audio/*,image/*,*/*;q=0.8',
               Range: `bytes=0-${MAX_HTML_PEEK_BYTES - 1}`
             },
             signal: abortCtrl.signal,
@@ -462,23 +563,67 @@ export function registerUniversalUrlRoutes(
         if (getFetched) {
           fetched = getFetched;
           const ct = (getFetched.response.headers.get('content-type') || '').toLowerCase();
-          if (ct.includes('text/html') || ct.includes('application/xhtml') || ct.includes('text/plain')) {
+          const upstreamStatus = getFetched.response.status;
+          if (
+            upstreamStatus === 401 ||
+            upstreamStatus === 403 ||
+            ct.includes('xml') ||
+            ct.includes('dash') ||
+            ct.includes('text/html') ||
+            ct.includes('application/xhtml') ||
+            ct.includes('text/plain')
+          ) {
             const snippet = await readBoundedText(getFetched.response.body, MAX_HTML_PEEK_BYTES);
+            if (upstreamStatus === 401 || upstreamStatus === 403) {
+              if (/MissingKey|Key-Pair-Id/i.test(snippet)) {
+                blockedReason =
+                  'Access denied (HTTP 403): This CloudFront stream link is missing signed token parameters (Policy, Signature, Key-Pair-Id).';
+              } else if (/AccessDenied|SignatureDoesNotMatch|Expired/i.test(snippet)) {
+                blockedReason =
+                  'Access denied (HTTP 403): The signed stream URL token has expired or is invalid.';
+              } else {
+                blockedReason = `Upstream server returned HTTP ${upstreamStatus} (Authorization required or expired link).`;
+              }
+            }
             if (snippet.trimStart().startsWith('#EXTM3U')) {
               const hlsResult: UrlInspectResult = {
                 ok: true,
+                status: upstreamStatus,
                 originalUrl: rawUrl,
                 finalUrl: getFetched.finalUrl.toString(),
                 contentType: 'application/vnd.apple.mpegurl',
                 contentLength: null,
                 detectedKind: 'hls',
-                canEmbed: true
+                canEmbed: true,
+                ...(blockedReason ? { blockedReason } : {})
               };
               setCachedInspect(rawUrl, hlsResult);
               res.json(hlsResult);
               return;
             }
-            meta = extractMetaFromHtmlSnippet(snippet, getFetched.finalUrl);
+            if (/<MPD[\s>]/i.test(snippet)) {
+              if (!blockedReason && /<ContentProtection\b/i.test(snippet)) {
+                blockedReason =
+                  'This MPEG-DASH (.mpd) stream uses DRM encryption (ContentProtection) and cannot play without a license server. Use the non-DRM .m3u8 HLS stream instead.';
+              }
+              const dashResult: UrlInspectResult = {
+                ok: true,
+                status: upstreamStatus,
+                originalUrl: rawUrl,
+                finalUrl: getFetched.finalUrl.toString(),
+                contentType: 'application/dash+xml',
+                contentLength: null,
+                detectedKind: 'dash',
+                canEmbed: true,
+                ...(blockedReason ? { blockedReason } : {})
+              };
+              setCachedInspect(rawUrl, dashResult);
+              res.json(dashResult);
+              return;
+            }
+            if (ct.includes('text/html') || ct.includes('application/xhtml')) {
+              meta = extractMetaFromHtmlSnippet(snippet, getFetched.finalUrl);
+            }
           } else if (!ct || ct.includes('application/octet-stream') || ct.includes('binary/octet-stream')) {
             const peekBytes = await readBoundedBytes(getFetched.response.body, 4096);
             const sniffed = sniffMediaKindFromBytes(peekBytes);
@@ -503,13 +648,18 @@ export function registerUniversalUrlRoutes(
       const finalUrlStr = fetched.finalUrl.toString();
       let detectedKind = sniffedKind || classifyMimeAndUrl(contentType, finalUrlStr);
       if (detectedKind === 'html' && meta.mediaUrl) {
-        detectedKind = /\.m3u8(?:$|[?#&%])/i.test(meta.mediaUrl) ? 'hls' : 'video';
+        detectedKind = /\.m3u8(?:$|[?#&%])/i.test(meta.mediaUrl)
+          ? 'hls'
+          : /\.mpd(?:$|[?#&%])/i.test(meta.mediaUrl)
+          ? 'dash'
+          : 'video';
       }
       const canEmbed =
         detectedKind !== 'html' ? true : parseFrameEmbedAllowed(fetched.response.headers);
 
       const result: UrlInspectResult = {
         ok: true,
+        status: fetched.response.status,
         originalUrl: rawUrl,
         finalUrl: finalUrlStr,
         contentType,
@@ -518,7 +668,8 @@ export function registerUniversalUrlRoutes(
         canEmbed,
         ...(meta.title ? { title: meta.title } : {}),
         ...(meta.thumbnailUrl ? { thumbnailUrl: meta.thumbnailUrl } : {}),
-        ...(meta.mediaUrl ? { mediaUrl: meta.mediaUrl } : {})
+        ...(meta.mediaUrl ? { mediaUrl: meta.mediaUrl } : {}),
+        ...(blockedReason ? { blockedReason } : {})
       };
 
       setCachedInspect(rawUrl, result);
@@ -746,6 +897,73 @@ export function registerUniversalUrlRoutes(
     } catch {
       if (!res.headersSent) {
         res.status(502).json({ ok: false, error: 'HLS_PROXY_ERROR' });
+      } else if (!res.writableEnded) {
+        res.end();
+      }
+    }
+  });
+
+  // 4) UNIVERSAL MPEG-DASH (.mpd + SEGMENTS) CORS PROXY (/api/dash/proxy)
+  // Rewrites <BaseURL>, initialization, media, and sourceURL attributes while preserving $Number$/$Time$ tokens and signed query params.
+  app.get('/api/dash/proxy', async (req: Request, res: Response) => {
+    const rawUrl = String(req.query.url || '').trim();
+    if (!rawUrl || rawUrl.length > 4096) {
+      res.status(400).json({ ok: false, error: 'INVALID_DASH_URL' });
+      return;
+    }
+
+    const safeUrl = await assertSafePublicHttpUrl(rawUrl);
+    if (!safeUrl) {
+      res.status(400).json({ ok: false, error: 'UNSAFE_DASH_URL' });
+      return;
+    }
+
+    const abortCtrl = new AbortController();
+    req.on('close', () => abortCtrl.abort());
+
+    try {
+      const fetched = await fetchWithHotlinkRetry(safeUrl, assertSafePublicHttpUrl, {
+        method: 'GET',
+        headers: {
+          'User-Agent': BROWSER_UA,
+          Accept: 'application/dash+xml,application/xml,text/xml,*/*'
+        },
+        signal: abortCtrl.signal
+      });
+
+      if (!fetched) {
+        if (!res.headersSent) res.status(502).json({ ok: false, error: 'DASH_UPSTREAM_FAILED' });
+        return;
+      }
+
+      const upstream = fetched.response;
+      const bodyText = await readBoundedText(upstream.body, 2 * 1024 * 1024);
+
+      if (!upstream.ok) {
+        res.status(upstream.status);
+        res.setHeader(
+          'Content-Type',
+          upstream.headers.get('content-type') || 'application/xml; charset=utf-8'
+        );
+        res.setHeader('Cache-Control', 'no-store');
+        res.send(bodyText);
+        return;
+      }
+
+      if (!/<MPD[\s>]/i.test(bodyText)) {
+        res.status(415).json({ ok: false, error: 'DASH_INVALID_MANIFEST' });
+        return;
+      }
+
+      const rewritten = rewriteDashMpdManifest(bodyText, fetched.finalUrl);
+      res.status(200);
+      res.setHeader('Content-Type', 'application/dash+xml; charset=utf-8');
+      res.setHeader('X-Content-Type-Options', 'nosniff');
+      res.setHeader('Cache-Control', 'no-store');
+      res.send(rewritten);
+    } catch {
+      if (!res.headersSent) {
+        res.status(502).json({ ok: false, error: 'DASH_PROXY_ERROR' });
       } else if (!res.writableEnded) {
         res.end();
       }

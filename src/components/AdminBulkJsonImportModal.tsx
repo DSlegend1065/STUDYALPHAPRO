@@ -352,6 +352,8 @@ export const AdminBulkJsonImportModal: React.FC<AdminBulkJsonImportModalProps> =
               ? 'YouTube Video'
               : resolved.type === 'hls'
               ? 'HLS Stream'
+              : resolved.type === 'dash'
+              ? 'DASH Stream'
               : resolved.type === 'embed'
               ? resolved.providerLabel || 'Embedded Media'
               : 'HD Video'

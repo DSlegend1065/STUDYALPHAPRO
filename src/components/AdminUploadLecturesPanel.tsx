@@ -449,7 +449,7 @@ export const AdminUploadLecturesPanel: React.FC<AdminUploadLecturesPanelProps> =
     if (
       extractYouTubeId(cleanUrl) ||
       isDirectVideoFileUrl(cleanUrl) ||
-      /(youtube\.com|youtu\.be|vimeo\.com|\.m3u8|\.mp4|\.webm|\.mkv)/i.test(cleanUrl)
+      /(youtube\.com|youtu\.be|vimeo\.com|\.m3u8|\.mpd|\.mp4|\.webm|\.mkv)/i.test(cleanUrl)
     ) {
       return 'video';
     }
@@ -545,6 +545,8 @@ export const AdminUploadLecturesPanel: React.FC<AdminUploadLecturesPanelProps> =
             ? 'YouTube Video'
             : resolved.type === 'hls'
             ? 'HLS Stream'
+            : resolved.type === 'dash'
+            ? 'DASH Stream'
             : undefined
           : undefined);
 
