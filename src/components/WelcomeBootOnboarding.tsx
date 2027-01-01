@@ -47,163 +47,90 @@ const ALL_SIDE_CONFETTI: SideConfettiPiece[] = (() => {
   const items: SideConfettiPiece[] = [];
   let idx = 0;
 
-  // Left side -> inward right (2 waves)
-  [12, 24, 36, 50, 64, 76, 88].forEach((topPct, i) => {
+  [18, 42, 66, 84].forEach((topPct, i) => {
     items.push({
-      id: `L1-${i}`,
+      id: `L-${i}`,
       side: 'left',
       offsetPct: topPct,
-      dxVw: 26 + ((i * 7) % 24),
-      dyVh: ((i % 2 === 0 ? -1 : 1) * (8 + ((i * 5) % 14))),
-      w: i % 3 === 0 ? 10 : 14,
-      h: i % 3 === 0 ? 10 : 6,
-      isCircle: i % 4 === 0,
-      rotateStart: -25 + i * 18,
-      rotateEnd: 240 + i * 35,
-      delay: 0.52 + i * 0.04,
-      duration: 1.75 + (i % 3) * 0.2,
-      color: EDGE_PALETTE[idx++ % EDGE_PALETTE.length]
-    });
-    items.push({
-      id: `L2-${i}`,
-      side: 'left',
-      offsetPct: (topPct + 6) % 92,
-      dxVw: 20 + ((i * 9) % 22),
-      dyVh: ((i % 2 === 0 ? 1 : -1) * (6 + ((i * 4) % 12))),
-      w: 12,
-      h: 5,
-      isCircle: i % 3 === 1,
-      rotateStart: 15,
-      rotateEnd: -210 - i * 25,
-      delay: 1.08 + i * 0.045,
-      duration: 1.65 + (i % 2) * 0.25,
-      color: EDGE_PALETTE[idx++ % EDGE_PALETTE.length]
-    });
-  });
-
-  // Right side -> inward left (2 waves)
-  [14, 26, 38, 52, 66, 78, 86].forEach((topPct, i) => {
-    items.push({
-      id: `R1-${i}`,
-      side: 'right',
-      offsetPct: topPct,
-      dxVw: -(26 + ((i * 7) % 24)),
-      dyVh: ((i % 2 === 0 ? -1 : 1) * (8 + ((i * 5) % 14))),
-      w: i % 3 === 0 ? 10 : 14,
-      h: i % 3 === 0 ? 10 : 6,
-      isCircle: i % 4 === 2,
-      rotateStart: 30 - i * 16,
-      rotateEnd: -260 - i * 30,
-      delay: 0.54 + i * 0.04,
-      duration: 1.75 + (i % 3) * 0.2,
-      color: EDGE_PALETTE[idx++ % EDGE_PALETTE.length]
-    });
-    items.push({
-      id: `R2-${i}`,
-      side: 'right',
-      offsetPct: (topPct + 5) % 90,
-      dxVw: -(20 + ((i * 8) % 22)),
-      dyVh: ((i % 2 === 0 ? 1 : -1) * (6 + ((i * 4) % 12))),
-      w: 12,
-      h: 5,
-      isCircle: i % 3 === 0,
-      rotateStart: -20,
-      rotateEnd: 220 + i * 25,
-      delay: 1.1 + i * 0.045,
-      duration: 1.65 + (i % 2) * 0.25,
-      color: EDGE_PALETTE[idx++ % EDGE_PALETTE.length]
-    });
-  });
-
-  // Top edge -> inward downward (2 waves)
-  [10, 22, 34, 48, 62, 74, 88].forEach((leftPct, i) => {
-    items.push({
-      id: `T1-${i}`,
-      side: 'top',
-      offsetPct: leftPct,
-      dxVw: ((i % 2 === 0 ? -1 : 1) * (5 + ((i * 3) % 10))),
-      dyVh: 28 + ((i * 6) % 22),
+      dxVw: 24 + i * 6,
+      dyVh: (i % 2 === 0 ? -1 : 1) * (10 + i * 3),
       w: 12,
       h: 6,
-      isCircle: i % 4 === 1,
-      rotateStart: 0,
-      rotateEnd: 260 + i * 22,
-      delay: 0.56 + i * 0.04,
-      duration: 1.8 + (i % 3) * 0.18,
-      color: EDGE_PALETTE[idx++ % EDGE_PALETTE.length]
-    });
-    items.push({
-      id: `T2-${i}`,
-      side: 'top',
-      offsetPct: (leftPct + 7) % 94,
-      dxVw: ((i % 2 === 0 ? 1 : -1) * (4 + ((i * 4) % 10))),
-      dyVh: 24 + ((i * 5) % 20),
-      w: 9,
-      h: 9,
       isCircle: i % 2 === 0,
-      rotateStart: 40,
-      rotateEnd: -200,
-      delay: 1.12 + i * 0.045,
-      duration: 1.68,
+      rotateStart: -20 + i * 15,
+      rotateEnd: 220 + i * 30,
+      delay: 0.14 + i * 0.04,
+      duration: 1.05 + (i % 2) * 0.18,
+      color: EDGE_PALETTE[idx++ % EDGE_PALETTE.length]
+    });
+    items.push({
+      id: `R-${i}`,
+      side: 'right',
+      offsetPct: topPct,
+      dxVw: -(24 + i * 6),
+      dyVh: (i % 2 === 0 ? 1 : -1) * (10 + i * 3),
+      w: 12,
+      h: 6,
+      isCircle: i % 2 === 1,
+      rotateStart: 20 - i * 15,
+      rotateEnd: -(220 + i * 30),
+      delay: 0.16 + i * 0.04,
+      duration: 1.05 + (i % 2) * 0.18,
       color: EDGE_PALETTE[idx++ % EDGE_PALETTE.length]
     });
   });
 
-  // Bottom edge -> launching upward (2 waves)
-  [12, 24, 38, 52, 66, 78, 90].forEach((leftPct, i) => {
+  [20, 48, 78].forEach((leftPct, i) => {
     items.push({
-      id: `B1-${i}`,
+      id: `T-${i}`,
+      side: 'top',
+      offsetPct: leftPct,
+      dxVw: (i % 2 === 0 ? -1 : 1) * 8,
+      dyVh: 28 + i * 5,
+      w: 11,
+      h: 6,
+      isCircle: i === 1,
+      rotateStart: 0,
+      rotateEnd: 220,
+      delay: 0.18 + i * 0.04,
+      duration: 1.1,
+      color: EDGE_PALETTE[idx++ % EDGE_PALETTE.length]
+    });
+    items.push({
+      id: `B-${i}`,
       side: 'bottom',
       offsetPct: leftPct,
-      dxVw: ((i % 2 === 0 ? 1 : -1) * (6 + ((i * 3) % 11))),
-      dyVh: -(30 + ((i * 6) % 24)),
-      w: 13,
+      dxVw: (i % 2 === 0 ? 1 : -1) * 8,
+      dyVh: -(28 + i * 5),
+      w: 11,
       h: 6,
-      isCircle: i % 4 === 3,
+      isCircle: i === 0,
       rotateStart: -15,
-      rotateEnd: -270 - i * 20,
-      delay: 0.53 + i * 0.04,
-      duration: 1.82 + (i % 3) * 0.18,
-      color: EDGE_PALETTE[idx++ % EDGE_PALETTE.length]
-    });
-    items.push({
-      id: `B2-${i}`,
-      side: 'bottom',
-      offsetPct: (leftPct + 6) % 92,
-      dxVw: ((i % 2 === 0 ? -1 : 1) * (5 + ((i * 4) % 10))),
-      dyVh: -(25 + ((i * 5) % 20)),
-      w: 10,
-      h: 10,
-      isCircle: i % 3 === 1,
-      rotateStart: 20,
-      rotateEnd: 240,
-      delay: 1.14 + i * 0.045,
-      duration: 1.7,
+      rotateEnd: -220,
+      delay: 0.18 + i * 0.04,
+      duration: 1.1,
       color: EDGE_PALETTE[idx++ % EDGE_PALETTE.length]
     });
   });
 
-  // Four corner cannons shooting inward diagonally
   (['tl', 'tr', 'bl', 'br'] as const).forEach((corner, cIdx) => {
-    for (let k = 0; k < 4; k++) {
-      const signX = corner === 'tl' || corner === 'bl' ? 1 : -1;
-      const signY = corner === 'tl' || corner === 'tr' ? 1 : -1;
-      items.push({
-        id: `C-${corner}-${k}`,
-        side: corner,
-        offsetPct: 0,
-        dxVw: signX * (22 + k * 9),
-        dyVh: signY * (20 + ((k + cIdx) % 4) * 8),
-        w: k % 2 === 0 ? 15 : 10,
-        h: k % 2 === 0 ? 6 : 10,
-        isCircle: k % 3 === 0,
-        rotateStart: k * 25,
-        rotateEnd: signX * (300 + k * 45),
-        delay: 0.5 + cIdx * 0.03 + k * 0.05,
-        duration: 1.75 + k * 0.14,
-        color: EDGE_PALETTE[idx++ % EDGE_PALETTE.length]
-      });
-    }
+    const signX = corner === 'tl' || corner === 'bl' ? 1 : -1;
+    const signY = corner === 'tl' || corner === 'tr' ? 1 : -1;
+    items.push({
+      id: `C-${corner}`,
+      side: corner,
+      offsetPct: 0,
+      dxVw: signX * 26,
+      dyVh: signY * 22,
+      w: 12,
+      h: 6,
+      isCircle: cIdx % 2 === 0,
+      rotateStart: cIdx * 20,
+      rotateEnd: signX * 240,
+      delay: 0.12 + cIdx * 0.03,
+      duration: 1.15,
+      color: EDGE_PALETTE[idx++ % EDGE_PALETTE.length]
+    });
   });
 
   return items;
@@ -386,7 +313,7 @@ export const ModeSwitchWelcomeOverlay: React.FC<ModeSwitchWelcomeOverlayProps> =
 
     const autoTimer = window.setTimeout(() => {
       onDismiss?.();
-    }, 3400);
+    }, 1450);
 
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape' || e.key === 'Enter' || e.key === ' ') {
@@ -408,7 +335,7 @@ export const ModeSwitchWelcomeOverlay: React.FC<ModeSwitchWelcomeOverlayProps> =
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
-          transition={{ duration: 0.34, ease: SMOOTH_EASE }}
+          transition={{ duration: 0.22, ease: SMOOTH_EASE }}
           onClick={() => onDismiss?.()}
           role="dialog"
           aria-modal="true"
@@ -421,6 +348,7 @@ export const ModeSwitchWelcomeOverlay: React.FC<ModeSwitchWelcomeOverlayProps> =
         >
           {/* Edge-to-Edge Celebration Streamers & Confetti Firing From ALL Sides of the Screen */}
           {!deviceProfile.hasReducedMotion &&
+            !deviceProfile.isLowEnd &&
             ALL_SIDE_CONFETTI.map((piece) => (
               <motion.span
                 key={piece.id}
@@ -430,8 +358,7 @@ export const ModeSwitchWelcomeOverlay: React.FC<ModeSwitchWelcomeOverlayProps> =
                   width: `${piece.w}px`,
                   height: `${piece.h}px`,
                   backgroundColor: piece.color,
-                  borderRadius: piece.isCircle ? '9999px' : '2px',
-                  boxShadow: '0 2px 10px rgba(0, 0, 0, 0.28)'
+                  borderRadius: piece.isCircle ? '9999px' : '2px'
                 }}
                 initial={{
                   opacity: 0,
@@ -442,7 +369,7 @@ export const ModeSwitchWelcomeOverlay: React.FC<ModeSwitchWelcomeOverlayProps> =
                 }}
                 animate={{
                   opacity: [0, 1, 1, 0],
-                  scale: [0.6, 1.15, 1, 0.75],
+                  scale: [0.6, 1.1, 1, 0.75],
                   x: `${piece.dxVw}vw`,
                   y: `${piece.dyVh}vh`,
                   rotate: piece.rotateEnd
@@ -452,7 +379,7 @@ export const ModeSwitchWelcomeOverlay: React.FC<ModeSwitchWelcomeOverlayProps> =
                   delay: piece.delay,
                   ease: [0.16, 0.88, 0.32, 1]
                 }}
-                className="pointer-events-none fixed z-10 will-change-transform"
+                className="pointer-events-none fixed z-10"
               />
             ))}
 

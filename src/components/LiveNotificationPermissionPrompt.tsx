@@ -13,6 +13,8 @@ import {
 } from 'lucide-react';
 import {
   getNotificationPermissionStatus,
+  LECTURE_ALERT_WINDOW_EVENT,
+  type LectureAlertDetail,
   requestLiveNotificationPermission,
   subscribeToLiveClasses
 } from '../utils/liveClassroomService';
@@ -45,7 +47,9 @@ export const LiveNotificationPermissionPrompt: React.FC<LiveNotificationPermissi
   const [showInstallGuide, setShowInstallGuide] = useState<boolean>(false);
   const [deferredInstallPrompt, setDeferredInstallPrompt] = useState<BeforeInstallPromptEvent | null>(null);
   const [isStandaloneInstalled, setIsStandaloneInstalled] = useState<boolean>(false);
-  const [activeLiveAlert, setActiveLiveAlert] = useState<LiveNotificationPayload | null>(null);
+  const [activeLiveAlert, setActiveLiveAlert] = useState<
+    (LiveNotificationPayload & { materialId?: string }) | null
+  >(null);
 
   // Sync install state & notification status without blocking initial entry or triggering non-gesture browser warnings
   useEffect(() => {
@@ -88,7 +92,16 @@ export const LiveNotificationPermissionPrompt: React.FC<LiveNotificationPermissi
       }
     };
 
+    const handleLectureAlert = (ev: Event) => {
+      const detail = (ev as CustomEvent<LectureAlertDetail>).detail;
+      if (!detail || !detail.title) return;
+      setActiveLiveAlert(detail);
+      playSound('success', true);
+      triggerHaptic('heavy', true);
+    };
+
     window.addEventListener('open-notification-prompt', handleCustomOpen);
+    window.addEventListener(LECTURE_ALERT_WINDOW_EVENT, handleLectureAlert);
 
     const unsubscribe = subscribeToLiveClasses(
       () => {},
@@ -101,9 +114,20 @@ export const LiveNotificationPermissionPrompt: React.FC<LiveNotificationPermissi
 
     return () => {
       window.removeEventListener('open-notification-prompt', handleCustomOpen);
+      window.removeEventListener(LECTURE_ALERT_WINDOW_EVENT, handleLectureAlert);
       unsubscribe();
     };
   }, []);
+
+  useEffect(() => {
+    if (!activeLiveAlert?.materialId) return;
+    const timer = window.setTimeout(() => {
+      setActiveLiveAlert((curr) =>
+        curr && curr.id === activeLiveAlert.id ? null : curr
+      );
+    }, 12_000);
+    return () => window.clearTimeout(timer);
+  }, [activeLiveAlert]);
 
   const shouldShowEntryBanner =
     showEntryPrompt && (!isStandaloneInstalled || permission !== 'granted');
@@ -191,7 +215,7 @@ export const LiveNotificationPermissionPrompt: React.FC<LiveNotificationPermissi
                   alt={activeLiveAlert.subjectName}
                   className="w-12 h-12 rounded-2xl object-cover shrink-0 border border-black/10 dark:border-white/15"
                   onError={(e) => {
-                    (e.target as HTMLImageElement).src = '/thunder-logo.svg';
+                    (e.target as HTMLImageElement).src = '/pwa-192x192.png';
                   }}
                 />
               ) : (
@@ -202,8 +226,12 @@ export const LiveNotificationPermissionPrompt: React.FC<LiveNotificationPermissi
 
               <div className="flex-1 min-w-0 pr-7">
                 <div className="flex items-center gap-2 mb-1">
-                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-extrabold uppercase tracking-wider bg-rose-500 text-white">
-                    Live Now
+                  <span
+                    className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-extrabold uppercase tracking-wider text-white ${
+                      activeLiveAlert.materialId ? 'bg-sky-600' : 'bg-rose-500'
+                    }`}
+                  >
+                    {activeLiveAlert.materialId ? 'New Lecture' : 'Live Now'}
                   </span>
                   <span className="text-xs font-bold truncate text-amber-600 dark:text-amber-400">
                     {activeLiveAlert.subjectName}
@@ -217,23 +245,44 @@ export const LiveNotificationPermissionPrompt: React.FC<LiveNotificationPermissi
                 </p>
 
                 <div className="mt-3 flex flex-wrap items-center gap-2">
-                  {(activeLiveAlert.classroomUrl || activeLiveAlert.meetUrl) && (
-                    <a
-                      href={activeLiveAlert.classroomUrl || activeLiveAlert.meetUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
+                  {activeLiveAlert.materialId ? (
+                    <button
+                      type="button"
                       onClick={() => {
-                        const targetUrl = activeLiveAlert.classroomUrl || activeLiveAlert.meetUrl;
-                        if (onJoinLiveClass && targetUrl) {
-                          onJoinLiveClass(targetUrl);
+                        const targetId = activeLiveAlert.materialId;
+                        setActiveLiveAlert(null);
+                        if (targetId) {
+                          window.dispatchEvent(
+                            new CustomEvent('sapro-open-lecture-by-id', {
+                              detail: { materialId: targetId }
+                            })
+                          );
                         }
                       }}
                       className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-[#1A73E8] hover:bg-[#1557B0] text-white font-bold text-xs shadow-sm cursor-pointer transition-colors"
                     >
-                      <Radio className="w-3.5 h-3.5" />
-                      <span>Join Google Classroom</span>
-                      <ExternalLink className="w-3 h-3" />
-                    </a>
+                      <BellRing className="w-3.5 h-3.5" />
+                      <span>Watch Lecture</span>
+                    </button>
+                  ) : (
+                    (activeLiveAlert.classroomUrl || activeLiveAlert.meetUrl) && (
+                      <a
+                        href={activeLiveAlert.classroomUrl || activeLiveAlert.meetUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        onClick={() => {
+                          const targetUrl = activeLiveAlert.classroomUrl || activeLiveAlert.meetUrl;
+                          if (onJoinLiveClass && targetUrl) {
+                            onJoinLiveClass(targetUrl);
+                          }
+                        }}
+                        className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-[#1A73E8] hover:bg-[#1557B0] text-white font-bold text-xs shadow-sm cursor-pointer transition-colors"
+                      >
+                        <Radio className="w-3.5 h-3.5" />
+                        <span>Join Google Classroom</span>
+                        <ExternalLink className="w-3 h-3" />
+                      </a>
+                    )
                   )}
                   <button
                     type="button"

@@ -683,7 +683,8 @@ service cloud.firestore {
         ]) &&
         data.keys().hasOnly([
           'deviceId', 'deviceName', 'os', 'browser', 'uiMode',
-          'isActive', 'firstSeenAt', 'lastSeenAt', 'currentPage', 'customName'
+          'isActive', 'firstSeenAt', 'lastSeenAt', 'currentPage', 'customName',
+          'avatarDataUrl', 'age', 'hardwareCluster', 'proxyStatus', 'proxyReason'
         ]) &&
         isValidId(data.deviceId) &&
         data.deviceId == deviceId &&
@@ -695,7 +696,12 @@ service cloud.firestore {
         data.firstSeenAt is number && data.firstSeenAt >= 0 &&
         data.lastSeenAt is number && data.lastSeenAt >= 0 &&
         (!('currentPage' in data) || (data.currentPage is string && data.currentPage.size() <= 80)) &&
-        (!('customName' in data) || (data.customName is string && data.customName.size() <= 60));
+        (!('customName' in data) || (data.customName is string && data.customName.size() <= 60)) &&
+        (!('avatarDataUrl' in data) || (data.avatarDataUrl is string && data.avatarDataUrl.size() <= 250000)) &&
+        (!('age' in data) || (data.age is int && data.age >= 1 && data.age <= 120)) &&
+        (!('hardwareCluster' in data) || (data.hardwareCluster is string && data.hardwareCluster.size() <= 128)) &&
+        (!('proxyStatus' in data) || data.proxyStatus in ['verified', 'flagged', 'blocked']) &&
+        (!('proxyReason' in data) || (data.proxyReason is string && data.proxyReason.size() <= 200));
     }
 
     function isValidLectureEngagement(data, materialId) {
@@ -791,7 +797,8 @@ service cloud.firestore {
         ]) &&
         data.keys().hasOnly([
           'deviceId', 'displayName', 'realDeviceName', 'photoDataUrl',
-          'gmail', 'age', 'uiChoice', 'uiLocked', 'createdAt', 'updatedAt'
+          'gmail', 'age', 'uiChoice', 'uiLocked', 'nicknameCustomized',
+          'setupCompletedAt', 'hardwareCluster', 'createdAt', 'updatedAt'
         ]) &&
         isValidId(data.deviceId) &&
         data.deviceId == deviceId &&
@@ -802,6 +809,9 @@ service cloud.firestore {
         (!('age' in data) || (data.age is int && data.age >= 1 && data.age <= 120)) &&
         (!('uiChoice' in data) || data.uiChoice in ['pending', 'varom', 'old']) &&
         data.uiLocked is bool &&
+        (!('nicknameCustomized' in data) || data.nicknameCustomized is bool) &&
+        (!('setupCompletedAt' in data) || (data.setupCompletedAt is number && data.setupCompletedAt >= 0)) &&
+        (!('hardwareCluster' in data) || (data.hardwareCluster is string && data.hardwareCluster.size() <= 128)) &&
         data.createdAt is number && data.createdAt >= 0 &&
         data.updatedAt is number && data.updatedAt >= 0 &&
         (data.uiLocked == false || ('uiChoice' in data && data.uiChoice in ['varom', 'old']));

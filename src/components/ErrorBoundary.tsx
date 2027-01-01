@@ -1,5 +1,8 @@
 import React, { Component, ErrorInfo, ReactNode } from 'react';
 import { AlertTriangle, RefreshCw, Home } from 'lucide-react';
+import { isChunkLoadError } from '../utils/lazyWithRetry';
+
+const CHUNK_RELOAD_GUARD_KEY = 'sapro_chunk_autoreload_ts_v1';
 
 interface Props {
   children: ReactNode;
@@ -23,6 +26,19 @@ export class ErrorBoundary extends Component<Props, State> {
 
   public componentDidCatch(error: Error, errorInfo: ErrorInfo) {
     console.error('App Error Caught by ErrorBoundary:', error, errorInfo);
+    if (typeof window !== 'undefined' && isChunkLoadError(error)) {
+      try {
+        const lastReloadRaw = window.sessionStorage.getItem(CHUNK_RELOAD_GUARD_KEY);
+        const lastReloadTs = lastReloadRaw ? Number(lastReloadRaw) : 0;
+        const now = Date.now();
+        if (!Number.isFinite(lastReloadTs) || now - lastReloadTs > 15000) {
+          window.sessionStorage.setItem(CHUNK_RELOAD_GUARD_KEY, String(now));
+          window.location.reload();
+        }
+      } catch {
+        // ignore storage errors
+      }
+    }
   }
 
   private handleReset = () => {
@@ -33,6 +49,10 @@ export class ErrorBoundary extends Component<Props, State> {
   };
 
   private handleSoftRecover = () => {
+    if (typeof window !== 'undefined' && isChunkLoadError(this.state.error)) {
+      window.location.reload();
+      return;
+    }
     try {
       if (typeof window !== 'undefined') {
         window.sessionStorage.removeItem('sapro_nav_tree_state_v1');

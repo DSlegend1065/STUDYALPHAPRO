@@ -627,7 +627,12 @@
         "firstSeenAt": { "type": "integer" },
         "lastSeenAt": { "type": "integer" },
         "currentPage": { "type": "string", "maxLength": 80 },
-        "customName": { "type": "string", "maxLength": 60 }
+        "customName": { "type": "string", "maxLength": 60 },
+        "avatarDataUrl": { "type": "string", "maxLength": 250000 },
+        "age": { "type": "integer" },
+        "hardwareCluster": { "type": "string", "maxLength": 128 },
+        "proxyStatus": { "type": "string", "enum": ["verified", "flagged", "blocked"] },
+        "proxyReason": { "type": "string", "maxLength": 200 }
       },
       "required": ["deviceId", "deviceName", "os", "browser", "uiMode", "isActive", "firstSeenAt", "lastSeenAt"]
     },
@@ -722,6 +727,9 @@
         "age": { "type": "integer" },
         "uiChoice": { "type": "string", "enum": ["pending", "varom", "old"] },
         "uiLocked": { "type": "boolean" },
+        "nicknameCustomized": { "type": "boolean" },
+        "setupCompletedAt": { "type": "integer" },
+        "hardwareCluster": { "type": "string", "maxLength": 128 },
         "createdAt": { "type": "integer" },
         "updatedAt": { "type": "integer" }
       },

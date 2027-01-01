@@ -222,6 +222,30 @@ const FADED_SUBJECT_PALETTES: Record<string, FadedSubjectPalette> = {
     lightBase: '#FBE6F2',
     darkBase: '#24111D'
   },
+  english_a_literature: {
+    lightWash: 'rgba(253, 230, 236, 0.84)',
+    darkWash: 'rgba(54, 24, 34, 0.82)',
+    lightBase: '#FCE8EE',
+    darkBase: '#231218'
+  },
+  english_a_grammar: {
+    lightWash: 'rgba(253, 230, 236, 0.84)',
+    darkWash: 'rgba(54, 24, 34, 0.82)',
+    lightBase: '#FCE8EE',
+    darkBase: '#231218'
+  },
+  english_b_literature: {
+    lightWash: 'rgba(252, 228, 241, 0.84)',
+    darkWash: 'rgba(56, 22, 42, 0.82)',
+    lightBase: '#FBE6F2',
+    darkBase: '#24111D'
+  },
+  english_b_grammar: {
+    lightWash: 'rgba(252, 228, 241, 0.84)',
+    darkWash: 'rgba(56, 22, 42, 0.82)',
+    lightBase: '#FBE6F2',
+    darkBase: '#24111D'
+  },
   hindi: {
     lightWash: 'rgba(254, 237, 224, 0.84)',
     darkWash: 'rgba(54, 32, 20, 0.82)',
@@ -418,6 +442,10 @@ export const FolderIcon: React.FC<FolderIconProps> = ({
       case 'english':
       case 'english_a':
       case 'english_b':
+      case 'english_a_literature':
+      case 'english_a_grammar':
+      case 'english_b_literature':
+      case 'english_b_grammar':
         return BookOpen;
       case 'hindi':
       case 'hindi_a':

@@ -39,6 +39,7 @@ import { registerInstagramLiveRoutes } from './server/instagramLive.ts';
 import { registerTelegramLiveRoutes } from './server/telegramLive.ts';
 import { registerMaterialValidationRoutes } from './server/materialDedupeBackend.ts';
 import { registerSiteStateRoutes } from './server/siteStateBackend.ts';
+import { registerDeviceIdentityRoutes } from './server/deviceIdentityBackend.ts';
 import { registerProtonDriveRoutes } from './server/protonDriveBackend.ts';
 import { PhotoEditorAiError, analyzePhotoEditWithAi } from './server/photoEditorAi.ts';
 
@@ -256,6 +257,7 @@ app.use((req, res, next) => {
     req.path === '/api/ai/edit-image' ||
     req.path.startsWith('/api/materials/') ||
     req.path.startsWith('/api/site-state/') ||
+    req.path.startsWith('/api/device/') ||
     req.path === '/api/admin/unlock'
   ) {
     next();
@@ -7091,6 +7093,7 @@ registerInstagramLiveRoutes(app);
 registerTelegramLiveRoutes(app);
 registerMaterialValidationRoutes(app, PROJECT_ROOT);
 registerSiteStateRoutes(app, PROJECT_ROOT);
+registerDeviceIdentityRoutes(app, PROJECT_ROOT);
 
 async function startServer() {
   const isProd =

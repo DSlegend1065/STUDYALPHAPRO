@@ -4,10 +4,14 @@ import { Camera, Check, Loader2, Lock, Mail, Trash2, User, X, Calendar } from 'l
 import { useModalScrollLock } from '../utils/useModalScrollLock';
 import { AdminImageCropperModal } from './AdminImageCropperModal';
 import {
+  PRESET_AVATARS,
+  generatePresetAvatarDataUrl,
   getCachedDeviceProfile,
   fetchDeviceProfileFromCloud,
+  isDefaultHardwareDisplayName,
   saveDeviceProfile
 } from '../services/deviceProfileService';
+import { registerCompletedOnboardingProfile } from '../services/deviceIdentityGuard';
 import { detectDeviceMetadata, getPublicDeviceName } from '../utils/deviceKeyVerification';
 import { playSound, triggerHaptic } from '../utils/soundAndHaptics';
 import { useStudy } from '../context/StudyContext';
@@ -120,8 +124,8 @@ export const DeviceProfileModal: React.FC<DeviceProfileModalProps> = ({ isOpen, 
     if (isSaving) return;
 
     const trimmedName = displayName.trim();
-    if (!trimmedName) {
-      showToast('Please enter a name for your device.', 'error');
+    if (!trimmedName || trimmedName.length < 2) {
+      showToast('Please enter a nickname for your device.', 'error');
       return;
     }
 
@@ -145,11 +149,26 @@ export const DeviceProfileModal: React.FC<DeviceProfileModalProps> = ({ isOpen, 
     setIsSaving(true);
     playSound('click', soundEnabled);
     try {
+      const isCustomName = !isDefaultHardwareDisplayName(trimmedName);
+      const effectivePhoto =
+        photoDataUrl ||
+        generatePresetAvatarDataUrl(PRESET_AVATARS[0].id, trimmedName);
+
+      if (isCustomName && parsedAge !== null && effectivePhoto) {
+        await registerCompletedOnboardingProfile({
+          displayName: trimmedName,
+          age: parsedAge,
+          photoDataUrl: effectivePhoto
+        });
+      }
+
       await saveDeviceProfile({
         displayName: trimmedName,
-        photoDataUrl,
+        photoDataUrl: effectivePhoto,
         gmail: trimmedGmail || undefined,
-        age: parsedAge
+        age: parsedAge,
+        nicknameCustomized: isCustomName,
+        markSetupComplete: isCustomName
       });
       playSound('success', soundEnabled);
       triggerHaptic('success', hapticsEnabled);
@@ -191,7 +210,7 @@ export const DeviceProfileModal: React.FC<DeviceProfileModalProps> = ({ isOpen, 
               isOldUi ? 'border-white/10' : 'border-slate-100'
             }`}
           >
-            <h2 className="text-sm font-bold tracking-tight">Dev. Option</h2>
+            <h2 className="text-sm font-bold tracking-tight">Your Profile</h2>
             <button
               type="button"
               onClick={onClose}
@@ -207,15 +226,15 @@ export const DeviceProfileModal: React.FC<DeviceProfileModalProps> = ({ isOpen, 
             </button>
           </div>
 
-          <div className="px-6 py-6 space-y-5">
+          <div className="px-6 py-5 space-y-4">
             {/* Big Centered Circular DP Picker */}
-            <div className="flex flex-col items-center gap-2.5">
+            <div className="flex flex-col items-center gap-3">
               <div className="relative">
                 <button
                   type="button"
                   onClick={handlePickFile}
                   aria-label="Select profile picture from gallery"
-                  className={`no-liquid group relative w-28 h-28 rounded-full overflow-hidden border-2 flex items-center justify-center cursor-pointer transition-transform active:scale-95 shadow-lg ${
+                  className={`no-liquid group relative w-24 h-24 rounded-full overflow-hidden border-2 flex items-center justify-center cursor-pointer transition-transform active:scale-95 shadow-lg ${
                     isOldUi
                       ? 'bg-slate-800 border-sky-400/50 hover:border-sky-400'
                       : 'bg-slate-100 border-slate-300 hover:border-sky-500'
@@ -230,7 +249,7 @@ export const DeviceProfileModal: React.FC<DeviceProfileModalProps> = ({ isOpen, 
                   ) : (
                     <div className="flex flex-col items-center justify-center gap-1">
                       <Camera
-                        className={`w-8 h-8 ${isOldUi ? 'text-slate-300' : 'text-slate-400'}`}
+                        className={`w-7 h-7 ${isOldUi ? 'text-slate-300' : 'text-slate-400'}`}
                       />
                       <span
                         className={`text-[11px] font-semibold ${
@@ -260,6 +279,32 @@ export const DeviceProfileModal: React.FC<DeviceProfileModalProps> = ({ isOpen, 
                     <Trash2 className="w-3.5 h-3.5" />
                   </button>
                 )}
+              </div>
+
+              {/* Quick Preset DPs */}
+              <div className="w-full grid grid-cols-6 gap-2 pt-0.5">
+                {PRESET_AVATARS.map((preset) => {
+                  const initials = displayName.trim().replace(/[^a-zA-Z0-9]/g, '').slice(0, 2).toUpperCase();
+                  return (
+                    <button
+                      key={preset.id}
+                      type="button"
+                      onClick={() => {
+                        playSound('click', soundEnabled);
+                        const generated = generatePresetAvatarDataUrl(preset.id, displayName);
+                        if (generated) setPhotoDataUrl(generated);
+                      }}
+                      title={preset.label}
+                      aria-label={`Choose ${preset.label} DP`}
+                      style={{
+                        backgroundImage: `linear-gradient(135deg, ${preset.from}, ${preset.to})`
+                      }}
+                      className="no-liquid aspect-square rounded-full flex items-center justify-center text-white text-xs font-extrabold cursor-pointer transition-transform hover:scale-105 active:scale-95 shadow-sm"
+                    >
+                      {initials || preset.glyph}
+                    </button>
+                  );
+                })}
               </div>
 
               <input

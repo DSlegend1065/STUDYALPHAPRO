@@ -7,9 +7,11 @@ import {
   Shield,
   ArrowLeft,
   GraduationCap,
-  Headphones
+  Headphones,
+  User
 } from 'lucide-react';
 import { playSound, triggerHaptic } from '../utils/soundAndHaptics';
+import { useDeviceProfileIdentity } from '../hooks/useDeviceProfileIdentity';
 
 export type MainNavTab = 'explore' | 'support';
 
@@ -17,6 +19,7 @@ interface HeaderProps {
   activeNavTab: MainNavTab;
   setActiveNavTab: (tab: MainNavTab) => void;
   onOpenAdminPinModal: () => void;
+  onOpenProfile?: () => void;
 }
 
 const TELEGRAM_GROUP_URL = 'https://t.me/+7ZRui0Iw2aRiZDZl';
@@ -96,7 +99,8 @@ const FloatingNavSegment: React.FC<FloatingNavSegmentProps> = ({
 export const Header: React.FC<HeaderProps> = ({
   activeNavTab,
   setActiveNavTab,
-  onOpenAdminPinModal
+  onOpenAdminPinModal,
+  onOpenProfile
 }) => {
   const {
     selectedSubjectId,
@@ -108,6 +112,17 @@ export const Header: React.FC<HeaderProps> = ({
     hapticsEnabled,
     showToast
   } = useStudy();
+  const profileIdentity = useDeviceProfileIdentity();
+
+  const handleOpenProfile = () => {
+    playSound('click', soundEnabled);
+    triggerHaptic('light', hapticsEnabled);
+    if (onOpenProfile) {
+      onOpenProfile();
+    } else if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('sapro-open-device-profile'));
+    }
+  };
 
   const toggleSound = () => {
     const next = !soundEnabled;
@@ -172,6 +187,29 @@ export const Header: React.FC<HeaderProps> = ({
 
             {/* Right Actions */}
             <div className="flex items-center gap-1.5 shrink-0 pr-0.5">
+              <button
+                type="button"
+                onClick={handleOpenProfile}
+                aria-label="Edit your profile DP and nickname"
+                title={profileIdentity.customName || profileIdentity.name}
+                className="no-liquid inline-flex items-center gap-2 h-9 pl-1 pr-3 rounded-full bg-sky-50/90 hover:bg-sky-100 border border-sky-200/90 text-slate-800 whitespace-nowrap shrink-0 cursor-pointer transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40"
+              >
+                <span className="w-7 h-7 rounded-full overflow-hidden border border-sky-300/80 bg-white flex items-center justify-center shrink-0">
+                  {profileIdentity.avatarDataUrl ? (
+                    <img
+                      src={profileIdentity.avatarDataUrl}
+                      alt={profileIdentity.customName || profileIdentity.name}
+                      className="w-full h-full object-cover object-center"
+                    />
+                  ) : (
+                    <User className="w-3.5 h-3.5 text-sky-600" />
+                  )}
+                </span>
+                <span className="max-w-[96px] truncate text-xs font-bold text-slate-800">
+                  {profileIdentity.customName || 'Set Profile'}
+                </span>
+              </button>
+
               <a
                 href={TELEGRAM_GROUP_URL}
                 target="_blank"
@@ -257,6 +295,29 @@ export const Header: React.FC<HeaderProps> = ({
             />
 
             <div className="flex items-center gap-1 shrink-0">
+              <button
+                type="button"
+                onClick={handleOpenProfile}
+                aria-label="Your Profile"
+                title={profileIdentity.customName || profileIdentity.name}
+                className="no-liquid inline-flex items-center gap-1.5 h-8 pl-0.5 pr-2 rounded-full bg-sky-50/90 hover:bg-sky-100 border border-sky-200 text-slate-800 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+              >
+                <span className="w-6 h-6 rounded-full overflow-hidden border border-sky-300 bg-white flex items-center justify-center shrink-0">
+                  {profileIdentity.avatarDataUrl ? (
+                    <img
+                      src={profileIdentity.avatarDataUrl}
+                      alt={profileIdentity.customName || profileIdentity.name}
+                      className="w-full h-full object-cover object-center"
+                    />
+                  ) : (
+                    <User className="w-3 h-3 text-sky-600" />
+                  )}
+                </span>
+                <span className="hidden min-[380px]:inline max-w-[64px] truncate text-[11px] font-bold text-slate-800">
+                  {profileIdentity.customName || 'Profile'}
+                </span>
+              </button>
+
               <a
                 href={TELEGRAM_GROUP_URL}
                 target="_blank"
@@ -264,7 +325,7 @@ export const Header: React.FC<HeaderProps> = ({
                 onClick={() => triggerHaptic('light', hapticsEnabled)}
                 aria-label="Join Telegram Group"
                 title="Join Telegram Group"
-                className="no-liquid hidden min-[400px]:flex items-center justify-center h-8 w-8 rounded-full bg-sky-50 border border-sky-200 text-sky-600 hover:bg-sky-500 hover:text-white cursor-pointer transition-colors duration-150"
+                className="no-liquid hidden min-[440px]:flex items-center justify-center h-8 w-8 rounded-full bg-sky-50 border border-sky-200 text-sky-600 hover:bg-sky-500 hover:text-white cursor-pointer transition-colors duration-150"
               >
                 <TelegramLogoIcon className="w-3.5 h-3.5 -ml-0.5" />
               </a>
@@ -297,7 +358,7 @@ export const Header: React.FC<HeaderProps> = ({
                 }`}
               >
                 <Shield className="w-3.5 h-3.5 shrink-0" />
-                <span className="hidden min-[410px]:inline">Admin</span>
+                <span className="hidden min-[420px]:inline">Admin</span>
               </button>
             </div>
           </div>

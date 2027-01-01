@@ -123,7 +123,9 @@ if (typeof window !== 'undefined' && 'serviceWorker' in navigator) {
 }
 
 const LECTURE_ALERTS_SUB_KEY = 'sapro_lecture_alerts_subscribed';
+const LECTURE_ALERTS_SUB_AT_KEY = 'sapro_lecture_alerts_subscribed_at';
 const NOTIFIED_LECTURE_IDS_KEY = 'sapro_notified_lecture_ids_v1';
+export const LECTURE_ALERT_WINDOW_EVENT = 'sapro-lecture-alert';
 
 export function isLectureAlertsSubscribed(): boolean {
   if (typeof window === 'undefined') return false;
@@ -134,10 +136,28 @@ export function isLectureAlertsSubscribed(): boolean {
   }
 }
 
+export function getLectureAlertsSubscribedAt(): number {
+  if (typeof window === 'undefined') return 0;
+  try {
+    const raw = Number(localStorage.getItem(LECTURE_ALERTS_SUB_AT_KEY) || '0');
+    return Number.isFinite(raw) && raw > 0 ? raw : 0;
+  } catch {
+    return 0;
+  }
+}
+
 export function setLectureAlertsSubscribed(enabled: boolean): void {
   if (typeof window === 'undefined') return;
   try {
     localStorage.setItem(LECTURE_ALERTS_SUB_KEY, enabled ? 'true' : 'false');
+    if (enabled) {
+      if (!localStorage.getItem(LECTURE_ALERTS_SUB_AT_KEY)) {
+        localStorage.setItem(LECTURE_ALERTS_SUB_AT_KEY, String(Date.now()));
+      }
+      void registerServiceWorker().catch(() => {});
+    } else {
+      localStorage.removeItem(LECTURE_ALERTS_SUB_AT_KEY);
+    }
   } catch {}
 }
 
@@ -159,10 +179,18 @@ function markLectureIdNotified(lectureId: string): void {
     const next = Array.isArray(prev) ? prev.filter((x: unknown) => typeof x === 'string') : [];
     if (!next.includes(lectureId)) {
       next.push(lectureId);
-      if (next.length > 200) next.splice(0, next.length - 200);
+      if (next.length > 250) next.splice(0, next.length - 250);
       localStorage.setItem(NOTIFIED_LECTURE_IDS_KEY, JSON.stringify(next));
     }
   } catch {}
+}
+
+export function sanitizeNotificationImageUrl(raw?: string | null): string {
+  const s = typeof raw === 'string' ? raw.trim() : '';
+  if (!s || s.length > 2048) return '/pwa-192x192.png';
+  if (/\.svg(\?|$)/i.test(s)) return '/pwa-192x192.png';
+  if (/^(https?:\/\/|\/)/i.test(s)) return s;
+  return '/pwa-192x192.png';
 }
 
 /**
@@ -222,7 +250,7 @@ export async function requestLiveNotificationPermission(options?: {
           options?.welcomeBody ||
           'You will receive real-time notifications on this device when teachers start a live class.',
         subjectName: 'Study Alpha pro',
-        customImageUrl: '/a_polished_high_contrast_futuristic_neon_gaming.png',
+        customImageUrl: '/pwa-192x192.png',
         timestamp: Date.now()
       });
     }
@@ -233,8 +261,13 @@ export async function requestLiveNotificationPermission(options?: {
   }
 }
 
+export interface LectureAlertDetail extends LiveNotificationPayload {
+  materialId: string;
+}
+
 /**
- * Trigger a browser notification when a new lecture is added live (for subscribed users).
+ * Trigger both an in-app live alert banner and a native OS/Chrome notification
+ * when a new lecture is added live (for subscribed users).
  */
 export async function notifyNewLectureAlert(params: {
   id: string;
@@ -244,28 +277,87 @@ export async function notifyNewLectureAlert(params: {
 }): Promise<void> {
   if (!params.id || !params.title) return;
   if (!isLectureAlertsSubscribed()) return;
-  if (typeof window === 'undefined' || !('Notification' in window)) return;
-  if (Notification.permission !== 'granted') return;
+  if (typeof window === 'undefined') return;
   if (hasNotifiedLectureId(params.id)) return;
 
   markLectureIdNotified(params.id);
-  await triggerNativeNotification({
+
+  const safeImage = sanitizeNotificationImageUrl(params.thumbnailUrl);
+  const lectureUrl = `/?lecture=${encodeURIComponent(params.id)}`;
+  const detail: LectureAlertDetail = {
     id: `lecture_${params.id}`,
+    materialId: params.id,
+    classId: params.id,
     title: `New Lecture · ${params.subjectName}`,
     body: params.title,
     subjectName: params.subjectName,
-    customImageUrl: params.thumbnailUrl || '/a_polished_high_contrast_futuristic_neon_gaming.png',
-    classroomUrl: '/',
+    customImageUrl: safeImage,
+    classroomUrl: lectureUrl,
+    meetUrl: lectureUrl,
     timestamp: Date.now()
-  });
+  };
+
+  try {
+    window.dispatchEvent(new CustomEvent(LECTURE_ALERT_WINDOW_EVENT, { detail }));
+  } catch {}
+
+  if ('Notification' in window && Notification.permission === 'granted') {
+    await triggerNativeNotification(detail);
+  }
 }
 
 /**
- * Display persistent browser push notification via Service Worker
+ * Publish a compact lecture alert document to `live_notifications` in Firestore
+ * so every active client receives an immediate lightweight push trigger.
  */
-export async function triggerNativeNotification(payload: LiveNotificationPayload) {
+export async function broadcastLectureAlertToCloud(params: {
+  id: string;
+  title: string;
+  subjectName: string;
+  thumbnailUrl?: string;
+}): Promise<void> {
+  const cleanMatId = String(params.id || '').replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 110);
+  if (!cleanMatId) return;
+  const notifId = `lecnotif_${cleanMatId}`.slice(0, 128);
+  const safeTitle = String(`New Lecture · ${params.subjectName}`).trim().slice(0, 235) || 'New Lecture';
+  const safeBody = String(params.title || 'A new lecture was just uploaded.').trim().slice(0, 990);
+  const safeSubject = String(params.subjectName || 'Study Alpha pro').trim().slice(0, 135);
+  const safeImage = sanitizeNotificationImageUrl(params.thumbnailUrl);
+  const lectureUrl = `/?lecture=${encodeURIComponent(cleanMatId)}`.slice(0, 2000);
+
+  const payload: LiveNotificationPayload = {
+    id: notifId,
+    classId: cleanMatId,
+    title: safeTitle,
+    body: safeBody,
+    subjectName: safeSubject,
+    customImageUrl: safeImage,
+    classroomUrl: lectureUrl,
+    meetUrl: lectureUrl,
+    timestamp: Date.now()
+  };
+
+  await setDoc(doc(db, 'live_notifications', notifId), payload).catch(() => {});
+}
+
+/**
+ * Display persistent browser push notification via Service Worker (awaited with fallback)
+ */
+export async function triggerNativeNotification(
+  payload: LiveNotificationPayload & { materialId?: string }
+) {
   if (typeof window === 'undefined' || !('Notification' in window)) return;
   if (Notification.permission !== 'granted') return;
+
+  const safeIcon = sanitizeNotificationImageUrl(payload.customImageUrl);
+  const targetUrl = payload.classroomUrl || payload.meetUrl || '/';
+  const notifTag = payload.id || 'live_class_' + Date.now();
+  const isWelcome =
+    typeof payload.id === 'string' &&
+    (payload.id.startsWith('sub_ok_') || payload.id.startsWith('welcome_'));
+  const isLecture =
+    typeof payload.id === 'string' &&
+    (payload.id.startsWith('lecture_') || payload.id.startsWith('lecnotif_'));
 
   try {
     if ('serviceWorker' in navigator) {
@@ -274,44 +366,74 @@ export async function triggerNativeNotification(payload: LiveNotificationPayload
         (await navigator.serviceWorker.getRegistration('/')) ||
         (await registerServiceWorker());
 
-      if (reg) {
-        if (reg.active) {
-          reg.active.postMessage({
-            type: 'SHOW_NOTIFICATION',
-            payload
-          });
-          return;
-        } else if (reg.showNotification) {
+      if (reg && typeof reg.showNotification === 'function') {
+        try {
           await reg.showNotification(payload.title, {
             body: payload.body,
-            icon: payload.customImageUrl || '/thunder-logo.svg',
-            badge: '/thunder-logo.svg',
-            tag: payload.id || 'live_class_' + Date.now(),
-            requireInteraction: true,
-            data: { classroomUrl: payload.classroomUrl || payload.meetUrl || '/' }
-          });
+            icon: safeIcon,
+            badge: '/pwa-192x192.png',
+            tag: notifTag,
+            requireInteraction: !isWelcome,
+            data: {
+              url: targetUrl,
+              meetUrl: targetUrl,
+              id: payload.id,
+              materialId: payload.materialId
+            },
+            ...(isWelcome
+              ? {}
+              : {
+                  actions: [
+                    { action: 'open', title: isLecture ? 'Watch Lecture' : 'Join Lecture' },
+                    { action: 'dismiss', title: 'Dismiss' }
+                  ]
+                })
+          } as NotificationOptions);
           return;
+        } catch {
+          try {
+            await reg.showNotification(payload.title, {
+              body: payload.body,
+              icon: '/pwa-192x192.png',
+              badge: '/pwa-192x192.png',
+              tag: notifTag,
+              data: { url: targetUrl, id: payload.id, materialId: payload.materialId }
+            });
+            return;
+          } catch {
+            // Fall through to Window Notification fallback
+          }
         }
+      } else if (reg?.active) {
+        reg.active.postMessage({
+          type: 'SHOW_NOTIFICATION',
+          payload: { ...payload, customImageUrl: safeIcon }
+        });
+        return;
       }
     }
 
-    // Fallback if Service Worker is unavailable
-    const icon = payload.customImageUrl || '/thunder-logo.svg';
     const notif = new Notification(payload.title, {
       body: payload.body,
-      icon,
-      badge: '/thunder-logo.svg',
-      tag: payload.id || 'live_class_' + Date.now(),
-      requireInteraction: true
+      icon: safeIcon,
+      badge: '/pwa-192x192.png',
+      tag: notifTag,
+      requireInteraction: !isWelcome
     });
 
-    const joinUrl = payload.classroomUrl || payload.meetUrl;
     notif.onclick = () => {
       window.focus();
-      if (joinUrl) {
+      if (payload.materialId) {
+        try {
+          window.dispatchEvent(
+            new CustomEvent('sapro-open-lecture-by-id', {
+              detail: { materialId: payload.materialId }
+            })
+          );
+        } catch {}
+      } else if (targetUrl && targetUrl !== '/') {
         const link = document.createElement('a');
-        link.href = joinUrl;
-        link.target = '_blank';
+        link.href = targetUrl;
         link.rel = 'noopener noreferrer';
         document.body.appendChild(link);
         link.click();

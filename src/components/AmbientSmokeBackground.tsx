@@ -45,22 +45,14 @@ export const AmbientSmokeBackground: React.FC<AmbientSmokeBackgroundProps> = ({
       opacity: number;
       variant: 'a' | 'b' | 'c';
     }> = [
-      { id: 1, left: '3%', size: 18, delay: '-2.0s', duration: '15.5s', flutterDuration: '4.1s', flutterDelay: '-0.8s', sway: 46, kind: 'emerald', rotateStart: -22, opacity: 0.50, variant: 'a' },
-      { id: 2, left: '9%', size: 15, delay: '-11.4s', duration: '18.5s', flutterDuration: '5.2s', flutterDelay: '-2.3s', sway: -38, kind: 'mint', rotateStart: 18, opacity: 0.44, variant: 'b' },
-      { id: 3, left: '16%', size: 21, delay: '-5.8s', duration: '16.2s', flutterDuration: '4.6s', flutterDelay: '-1.5s', sway: 54, kind: 'forest', rotateStart: -14, opacity: 0.48, variant: 'c' },
-      { id: 4, left: '23%', size: 16, delay: '-14.2s', duration: '20.2s', flutterDuration: '5.7s', flutterDelay: '-3.1s', sway: -44, kind: 'sage', rotateStart: 28, opacity: 0.42, variant: 'b' },
-      { id: 5, left: '30%', size: 20, delay: '-8.1s', duration: '17.0s', flutterDuration: '3.9s', flutterDelay: '-0.4s', sway: 50, kind: 'emerald', rotateStart: -26, opacity: 0.52, variant: 'a' },
-      { id: 6, left: '36%', size: 15, delay: '-1.2s', duration: '19.4s', flutterDuration: '4.9s', flutterDelay: '-2.8s', sway: -42, kind: 'mint', rotateStart: 14, opacity: 0.46, variant: 'c' },
-      { id: 7, left: '42%', size: 22, delay: '-12.6s', duration: '15.8s', flutterDuration: '4.3s', flutterDelay: '-1.1s', sway: 58, kind: 'forest', rotateStart: -19, opacity: 0.48, variant: 'a' },
-      { id: 8, left: '48%', size: 15, delay: '-6.4s', duration: '18.2s', flutterDuration: '5.4s', flutterDelay: '-3.7s', sway: -36, kind: 'sage', rotateStart: 24, opacity: 0.40, variant: 'b' },
-      { id: 9, left: '54%', size: 19, delay: '-15.5s', duration: '16.6s', flutterDuration: '4.2s', flutterDelay: '-1.9s', sway: 48, kind: 'emerald', rotateStart: -20, opacity: 0.52, variant: 'c' },
-      { id: 10, left: '60%', size: 16, delay: '-3.9s', duration: '21.0s', flutterDuration: '5.8s', flutterDelay: '-0.6s', sway: -46, kind: 'mint', rotateStart: 16, opacity: 0.44, variant: 'b' },
-      { id: 11, left: '66%', size: 21, delay: '-9.7s', duration: '16.4s', flutterDuration: '4.5s', flutterDelay: '-2.5s', sway: 52, kind: 'forest', rotateStart: -16, opacity: 0.50, variant: 'a' },
-      { id: 12, left: '72%', size: 15, delay: '-17.1s', duration: '19.2s', flutterDuration: '5.1s', flutterDelay: '-1.2s', sway: -40, kind: 'sage', rotateStart: 26, opacity: 0.42, variant: 'c' },
-      { id: 13, left: '78%', size: 20, delay: '-4.8s', duration: '15.2s', flutterDuration: '3.8s', flutterDelay: '-2.9s', sway: 54, kind: 'emerald', rotateStart: -24, opacity: 0.52, variant: 'a' },
-      { id: 14, left: '84%', size: 16, delay: '-13.3s', duration: '20.0s', flutterDuration: '5.5s', flutterDelay: '-0.9s', sway: -44, kind: 'mint', rotateStart: 20, opacity: 0.46, variant: 'b' },
-      { id: 15, left: '90%', size: 18, delay: '-7.5s', duration: '17.6s', flutterDuration: '4.4s', flutterDelay: '-2.1s', sway: 46, kind: 'forest', rotateStart: -15, opacity: 0.48, variant: 'c' },
-      { id: 16, left: '95%', size: 16, delay: '-10.9s', duration: '18.8s', flutterDuration: '5.0s', flutterDelay: '-3.4s', sway: -42, kind: 'sage', rotateStart: 22, opacity: 0.44, variant: 'b' }
+      { id: 1, left: '6%', size: 18, delay: '-2.0s', duration: '15.5s', flutterDuration: '4.1s', flutterDelay: '-0.8s', sway: 46, kind: 'emerald', rotateStart: -22, opacity: 0.48, variant: 'a' },
+      { id: 2, left: '19%', size: 20, delay: '-11.4s', duration: '18.5s', flutterDuration: '5.2s', flutterDelay: '-2.3s', sway: -38, kind: 'mint', rotateStart: 18, opacity: 0.42, variant: 'b' },
+      { id: 3, left: '32%', size: 19, delay: '-5.8s', duration: '16.2s', flutterDuration: '4.6s', flutterDelay: '-1.5s', sway: 52, kind: 'forest', rotateStart: -14, opacity: 0.46, variant: 'c' },
+      { id: 4, left: '46%', size: 16, delay: '-14.2s', duration: '20.2s', flutterDuration: '5.7s', flutterDelay: '-3.1s', sway: -44, kind: 'sage', rotateStart: 28, opacity: 0.40, variant: 'b' },
+      { id: 5, left: '59%', size: 20, delay: '-8.1s', duration: '17.0s', flutterDuration: '3.9s', flutterDelay: '-0.4s', sway: 48, kind: 'emerald', rotateStart: -26, opacity: 0.50, variant: 'a' },
+      { id: 6, left: '72%', size: 16, delay: '-1.2s', duration: '19.4s', flutterDuration: '4.9s', flutterDelay: '-2.8s', sway: -42, kind: 'mint', rotateStart: 14, opacity: 0.44, variant: 'c' },
+      { id: 7, left: '84%', size: 21, delay: '-12.6s', duration: '15.8s', flutterDuration: '4.3s', flutterDelay: '-1.1s', sway: 54, kind: 'forest', rotateStart: -19, opacity: 0.46, variant: 'a' },
+      { id: 8, left: '94%', size: 16, delay: '-6.4s', duration: '18.2s', flutterDuration: '5.4s', flutterDelay: '-3.7s', sway: -36, kind: 'sage', rotateStart: 24, opacity: 0.40, variant: 'b' }
     ];
 
     const renderLeafGlyph = (kind: 'emerald' | 'mint' | 'forest' | 'sage') => {

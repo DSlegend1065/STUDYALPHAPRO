@@ -356,6 +356,38 @@ const SUBJECT_FOLDER_THEMES: Record<string, SubjectFolderEmojiTheme> = {
     glyphColor: '#831843',
     tag: 'E-B'
   },
+  english_a_literature: {
+    backColor: '#E11D48',
+    frontColor: '#FDA4AF',
+    paperColor: '#FFF1F2',
+    strokeColor: '#BE123C',
+    glyphColor: '#881337',
+    tag: 'E-A'
+  },
+  english_a_grammar: {
+    backColor: '#E11D48',
+    frontColor: '#FDA4AF',
+    paperColor: '#FFF1F2',
+    strokeColor: '#BE123C',
+    glyphColor: '#881337',
+    tag: 'E-A'
+  },
+  english_b_literature: {
+    backColor: '#BE185D',
+    frontColor: '#F9A8D4',
+    paperColor: '#FDF2F8',
+    strokeColor: '#9D174D',
+    glyphColor: '#831843',
+    tag: 'E-B'
+  },
+  english_b_grammar: {
+    backColor: '#BE185D',
+    frontColor: '#F9A8D4',
+    paperColor: '#FDF2F8',
+    strokeColor: '#9D174D',
+    glyphColor: '#831843',
+    tag: 'E-B'
+  },
   hindi: {
     backColor: '#EA580C',
     frontColor: '#FDBA74',

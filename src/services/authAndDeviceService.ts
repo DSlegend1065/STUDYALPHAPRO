@@ -367,32 +367,105 @@ export function warmGapiIframeLibrary(): Promise<void> {
   return gapiWarmPromise;
 }
 
+const CANONICAL_COOKIE_NAME = 'sapro_cid';
+
 function sanitizeFirestoreId(raw: string): string {
   const cleaned = raw.replace(/[^a-zA-Z0-9_-]/g, '');
   return cleaned.slice(0, 120) || 'dev_standard_browser';
 }
 
+function readCanonicalCookieId(): string {
+  if (typeof document === 'undefined') return '';
+  try {
+    const cookies = document.cookie ? document.cookie.split(';') : [];
+    for (const part of cookies) {
+      const idx = part.indexOf('=');
+      if (idx <= 0) continue;
+      const k = part.slice(0, idx).trim();
+      if (k !== CANONICAL_COOKIE_NAME) continue;
+      const v = decodeURIComponent(part.slice(idx + 1).trim());
+      if (/^[a-zA-Z0-9_-]{8,120}$/.test(v)) return v;
+    }
+  } catch {}
+  return '';
+}
+
+function writeCanonicalCookieId(id: string): void {
+  if (typeof document === 'undefined' || !id) return;
+  try {
+    document.cookie = `${CANONICAL_COOKIE_NAME}=${encodeURIComponent(id)}; Max-Age=31536000; Path=/; SameSite=Lax`;
+  } catch {}
+}
+
+let cachedWebGlRenderer: string | null = null;
+function getStableWebGlRenderer(): string {
+  if (cachedWebGlRenderer !== null) return cachedWebGlRenderer;
+  if (typeof document === 'undefined') {
+    cachedWebGlRenderer = '';
+    return '';
+  }
+  try {
+    const canvas = document.createElement('canvas');
+    const gl =
+      (canvas.getContext('webgl') as WebGLRenderingContext | null) ||
+      (canvas.getContext('experimental-webgl') as WebGLRenderingContext | null);
+    if (!gl) {
+      cachedWebGlRenderer = '';
+      return '';
+    }
+    const dbg = gl.getExtension('WEBGL_debug_renderer_info');
+    const raw = dbg
+      ? String(gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) || '')
+      : String(gl.getParameter(gl.RENDERER) || '');
+    cachedWebGlRenderer = raw.replace(/\s+/g, ' ').trim().slice(0, 64);
+    return cachedWebGlRenderer;
+  } catch {
+    cachedWebGlRenderer = '';
+    return '';
+  }
+}
+
+function getStableOsFamily(ua: string, platform: string): string {
+  const combined = `${ua} ${platform}`.toLowerCase();
+  if (combined.includes('android')) return 'android';
+  if (combined.includes('iphone') || combined.includes('ipad') || combined.includes('ipod')) return 'ios';
+  if (combined.includes('win')) return 'windows';
+  if (combined.includes('mac')) return 'macos';
+  if (combined.includes('cros')) return 'chromeos';
+  if (combined.includes('linux')) return 'linux';
+  return 'web';
+}
+
 /**
- * Generates an anonymized deterministic hardware + browser capability signature
+ * Generates an anonymized deterministic hardware cluster ID that remains invariant
+ * across browser minor/major version updates and tab switches on the same device.
  */
 export function buildHardwareSignature(): string {
   if (typeof window === 'undefined') return 'ssr-server';
-  const nav = window.navigator;
+  const nav = window.navigator as Navigator & { deviceMemory?: number };
   const scr = window.screen;
   const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
-  const uaCore = (nav.userAgent || '')
-    .replace(/\s+/g, ' ')
-    .trim()
-    .slice(0, 120);
+  const ua = nav.userAgent || '';
+  const osFamily = getStableOsFamily(ua, nav.platform || '');
+  const gpu = getStableWebGlRenderer();
+  const minW = Math.min(scr?.width || 0, scr?.height || 0);
+  const maxH = Math.max(scr?.width || 0, scr?.height || 0);
   const traits = [
+    osFamily,
     nav.platform || 'web',
-    `${Math.min(scr?.width || 0, scr?.height || 0)}x${Math.max(scr?.width || 0, scr?.height || 0)}x${scr?.colorDepth || 24}`,
+    `${minW}x${maxH}x${scr?.colorDepth || 24}`,
     `c${nav.hardwareConcurrency || 4}`,
+    `m${nav.deviceMemory || 0}`,
     `t${nav.maxTouchPoints || 0}`,
     tz,
-    uaCore
+    gpu || 'nogpu'
   ].join('|');
   return traits.slice(0, 240);
+}
+
+export function buildStableHardwareCluster(): string {
+  const sig = buildHardwareSignature();
+  return `hw_${hashStringToId(sig)}`.slice(0, 120);
 }
 
 function hashStringToId(input: string): string {
@@ -410,23 +483,59 @@ function hashStringToId(input: string): string {
 }
 
 /**
- * Deterministic Device ID backed by hardware + browser signature so a single physical device
- * always maps to ONE canonical deviceId (even if localStorage is cleared or refreshed).
+ * Sticky Canonical Device ID backed by stable hardware traits + first-party cookie + localStorage.
+ * NEVER overwrites an already-assigned valid canonical ID when Chrome/OS minor strings shift.
  */
 export function getOrCreateRecognizedDeviceId(): string {
+  try {
+    const existingLocal = localStorage.getItem(DEVICE_ID_STORAGE_KEY);
+    if (existingLocal && /^[a-zA-Z0-9_-]{8,120}$/.test(existingLocal)) {
+      writeCanonicalCookieId(existingLocal);
+      return existingLocal;
+    }
+  } catch {}
+
+  const existingCookie = readCanonicalCookieId();
+  if (existingCookie) {
+    try {
+      localStorage.setItem(DEVICE_ID_STORAGE_KEY, existingCookie);
+    } catch {}
+    return existingCookie;
+  }
+
   const hw = buildHardwareSignature();
   const canonicalId = sanitizeFirestoreId(`sapro_dev_${hashStringToId(hw)}`);
-
   try {
-    const existing = localStorage.getItem(DEVICE_ID_STORAGE_KEY);
-    if (existing && existing !== canonicalId && /^[a-zA-Z0-9_-]{8,120}$/.test(existing)) {
-      if (!pendingLegacyDeviceIdsToRemove.includes(existing)) {
-        pendingLegacyDeviceIdsToRemove.push(existing);
-      }
-    }
     localStorage.setItem(DEVICE_ID_STORAGE_KEY, canonicalId);
   } catch {}
+  writeCanonicalCookieId(canonicalId);
   return canonicalId;
+}
+
+/**
+ * Adopts an authoritative canonical device ID recovered from server/IndexedDB so
+ * the exact same physical device never splits across multiple IDs in Admin Portal.
+ */
+export function adoptCanonicalDeviceId(canonicalId: string): string {
+  const clean = sanitizeFirestoreId(canonicalId);
+  if (!clean || clean.length < 8) return getOrCreateRecognizedDeviceId();
+  try {
+    const prev = localStorage.getItem(DEVICE_ID_STORAGE_KEY);
+    if (prev && prev !== clean && /^[a-zA-Z0-9_-]{8,120}$/.test(prev)) {
+      if (!pendingLegacyDeviceIdsToRemove.includes(prev)) {
+        pendingLegacyDeviceIdsToRemove.push(prev);
+      }
+    }
+    localStorage.setItem(DEVICE_ID_STORAGE_KEY, clean);
+  } catch {}
+  writeCanonicalCookieId(clean);
+  return clean;
+}
+
+export function drainPendingLegacyDeviceIds(): string[] {
+  const copy = [...pendingLegacyDeviceIdsToRemove];
+  pendingLegacyDeviceIdsToRemove = [];
+  return copy;
 }
 
 /**

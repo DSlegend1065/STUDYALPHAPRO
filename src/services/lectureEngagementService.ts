@@ -487,9 +487,14 @@ export function subscribeToDeviceSubscription(
   return onSnapshot(
     subRef,
     (snap) => {
+      if (snap.metadata?.fromCache && !snap.exists()) {
+        return;
+      }
       onUpdate(snap.exists());
     },
-    () => onUpdate(false)
+    () => {
+      // Keep existing local subscription status intact on transient network/quota errors
+    }
   );
 }
 

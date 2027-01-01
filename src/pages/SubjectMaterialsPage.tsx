@@ -4,12 +4,12 @@ import { useStudy } from '../context/StudyContext';
 import { NEXT_TOPPERS_SUBJECT_DPS, EXTRA_BATCH_DPS } from '../data/initialData';
 import {
   doesMaterialBelongToSubject,
+  doesMaterialMatchCourseSection,
+  doesMaterialMatchCourseTrack,
   resolveConsolidatedScienceSubjectId,
   resolveMaterialPrimarySubFolderId,
   getLanguageCourseTracksForSubject,
   getCourseSectionsForTrack,
-  resolveMaterialLanguageCourseTrack,
-  resolveMaterialCourseSection,
   LanguageCourseTrackId,
   LanguageCourseSectionId
 } from '../utils/scienceConsolidation';
@@ -76,21 +76,14 @@ const AARAMBH_BATCH_SUBJECT_IDS = new Set([
 const FAST_EASE = [0.16, 1, 0.3, 1] as const;
 
 const getCardPopMotion = (idx: number, isLowEnd: boolean) => {
-  const cappedIdx = Math.min(idx, 5);
-  if (isLowEnd) {
-    return {
-      initial: { opacity: 0, scale: 0.985, y: 0 },
-      animate: { opacity: 1, scale: 1, y: 0 },
-      transition: { duration: 0.08, ease: FAST_EASE, delay: cappedIdx * 0.008 }
-    };
-  }
+  const cappedIdx = Math.min(idx, 4);
   return {
-    initial: { opacity: 0, scale: 0.985, y: 0 },
-    animate: { opacity: 1, scale: 1, y: 0 },
+    initial: { opacity: 0 },
+    animate: { opacity: 1 },
     transition: {
-      duration: 0.1,
+      duration: isLowEnd ? 0.08 : 0.11,
       ease: FAST_EASE,
-      delay: cappedIdx * 0.01
+      delay: cappedIdx * 0.008
     }
   };
 };
@@ -316,14 +309,16 @@ export const SubjectMaterialsPage: React.FC<SubjectMaterialsPageProps> = ({
   const trackScopedMaterials = useMemo(() => {
     if (!hasCourseTrackLevel) return subjectMaterials;
     if (!selectedCourseTrackId) return subjectMaterials;
-    const byTrack = subjectMaterials.filter(
-      (m) => resolveMaterialLanguageCourseTrack(m, customFolders) === selectedCourseTrackId
+    const byTrack = subjectMaterials.filter((m) =>
+      doesMaterialMatchCourseTrack(m, selectedCourseTrackId, customFolders)
     );
     if (!hasCourseSectionLevel || !selectedCourseSectionId) {
-      return byTrack;
+      return deduplicateMaterialsList(byTrack);
     }
-    return byTrack.filter(
-      (m) => resolveMaterialCourseSection(m, customFolders) === selectedCourseSectionId
+    return deduplicateMaterialsList(
+      byTrack.filter((m) =>
+        doesMaterialMatchCourseSection(m, selectedCourseSectionId, customFolders)
+      )
     );
   }, [
     hasCourseTrackLevel,
@@ -335,10 +330,14 @@ export const SubjectMaterialsPage: React.FC<SubjectMaterialsPageProps> = ({
   ]);
 
   const getCourseTrackStats = (trackId: LanguageCourseTrackId) => {
+    const matched = deduplicateMaterialsList(
+      subjectMaterials.filter((m) =>
+        doesMaterialMatchCourseTrack(m, trackId, customFolders)
+      )
+    );
     let lectures = 0;
     let docs = 0;
-    for (const m of subjectMaterials) {
-      if (resolveMaterialLanguageCourseTrack(m, customFolders) !== trackId) continue;
+    for (const m of matched) {
       if (resolveMaterialPrimarySubFolderId(m) === 'lecture') lectures += 1;
       else docs += 1;
     }
@@ -346,12 +345,16 @@ export const SubjectMaterialsPage: React.FC<SubjectMaterialsPageProps> = ({
   };
 
   const getCourseSectionStats = (sectionId: LanguageCourseSectionId) => {
+    const matched = deduplicateMaterialsList(
+      subjectMaterials.filter((m) =>
+        doesMaterialMatchCourseSection(m, sectionId, customFolders)
+      )
+    );
     let videos = 0;
     let pdfs = 0;
     let tests = 0;
     const populatedSubFolders = new Set<string>();
-    for (const m of subjectMaterials) {
-      if (resolveMaterialCourseSection(m, customFolders) !== sectionId) continue;
+    for (const m of matched) {
       const sfId = resolveMaterialPrimarySubFolderId(m);
       populatedSubFolders.add(sfId);
       if (sfId === 'lecture' || m.type === 'video') {
@@ -455,9 +458,9 @@ export const SubjectMaterialsPage: React.FC<SubjectMaterialsPageProps> = ({
         .filter(Boolean);
 
       if (videoCandidates.length > 0) {
-        prewarmVideoDurations(videoCandidates, 12);
+        prewarmVideoDurations(videoCandidates, 6);
       }
-    }, 100);
+    }, 350);
 
     return () => window.clearTimeout(timer);
   }, [subjectMaterials, selectedSubFolderId]);

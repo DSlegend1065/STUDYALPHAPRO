@@ -35,15 +35,27 @@ export const AppLoadingScreen: React.FC<AppLoadingScreenProps> = ({
 
     const titleTimer = window.setTimeout(() => {
       setBootPhase((prev) => (prev === 'dp' ? 'title' : prev));
-    }, 320);
+    }, 120);
 
     const readyTimer = window.setTimeout(() => {
       setBootPhase('ready');
-    }, 1350);
+    }, 420);
+
+    const autoAdvanceTimer = window.setTimeout(() => {
+      if (completedRef.current) return;
+      setIsDismissing(true);
+      emitCrispBlurTransition('home');
+      exitTimerRef.current = window.setTimeout(() => {
+        if (completedRef.current) return;
+        completedRef.current = true;
+        onCompleteRef.current();
+      }, 140);
+    }, 760);
 
     return () => {
       window.clearTimeout(titleTimer);
       window.clearTimeout(readyTimer);
+      window.clearTimeout(autoAdvanceTimer);
       if (exitTimerRef.current !== null) {
         window.clearTimeout(exitTimerRef.current);
         exitTimerRef.current = null;
@@ -65,7 +77,7 @@ export const AppLoadingScreen: React.FC<AppLoadingScreenProps> = ({
       if (completedRef.current) return;
       completedRef.current = true;
       onCompleteRef.current();
-    }, isLowEndDevice ? 180 : 280);
+    }, 140);
   };
 
   const splashContent = (

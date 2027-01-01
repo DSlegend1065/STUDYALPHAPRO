@@ -13,13 +13,19 @@ import { StudyMaterial, Subject, SubFolder, CustomFolderRecord } from '../types'
 import { emitCrispBlurTransition } from './MotionBlurContext';
 import { INITIAL_SUBJECTS, SUB_FOLDERS, MASTER_DRIVE_FOLDER_URL, INITIAL_MATERIALS } from '../data/initialData';
 import {
+  getLanguageCourseParentSubjectKey,
+  isEnglishGrammarContentMaterial,
   isSeparateScienceBranch,
   isSeparateLanguageCourseFolder,
   resolveConsolidatedScienceSubjectId,
   resolveMaterialCategoryFolderId
 } from '../utils/scienceConsolidation';
 import { auth, db, handleFirestoreError, OperationType } from '../firebase/config';
-import { notifyNewLectureAlert } from '../utils/liveClassroomService';
+import {
+  broadcastLectureAlertToCloud,
+  getLectureAlertsSubscribedAt,
+  notifyNewLectureAlert
+} from '../utils/liveClassroomService';
 import { verifyAdminPortalPassword } from '../services/adminPasswordService';
 import {
   clearAdminBearerToken,
@@ -37,6 +43,7 @@ import {
   getDocs,
   getDocsFromServer,
   query,
+  where,
   orderBy,
   limit,
   startAfter,
@@ -115,6 +122,10 @@ import {
   getCachedDeviceProfile,
   lockDeviceUiPermanently
 } from '../services/deviceProfileService';
+import {
+  evaluateDeviceIdentityAndProxy,
+  getLatestProxyEvaluation
+} from '../services/deviceIdentityGuard';
 import { clearFolderDpIndexedDbCache } from '../utils/imagePreloader';
 import {
   getStoredWorkerBaseUrl,
@@ -526,7 +537,7 @@ function getMaterialsSignature(list: StudyMaterial[]): string {
   let sig = `${list.length}:`;
   for (let i = 0; i < list.length; i++) {
     const m = list[i];
-    sig += `${m.id}|${m.title || ''}|${m.subFolderId || ''}|${m.chapter || ''}|${m.driveUrl || ''}|${m.updatedAt || ''}|${m.orderIndex ?? ''};`;
+    sig += `${m.id}|${m.title || ''}|${m.subjectId || ''}|${m.categoryFolderId || ''}|${m.subFolderId || ''}|${m.chapter || ''}|${m.driveUrl || ''}|${m.pdfUrl || ''}|${m.updatedAt || ''}|${m.orderIndex ?? ''};`;
   }
   return sig;
 }
@@ -639,8 +650,8 @@ function saveVault(materials: StudyMaterial[], immediate: boolean = false) {
 function cleanObject<T extends Record<string, any>>(obj: T): T {
   const result: any = {};
   for (const [k, v] of Object.entries(obj)) {
-    if (v !== undefined) {
-      result[k] = typeof v === 'object' && v !== null && !Array.isArray(v) && !(v instanceof Date) ? cleanObject(v) : v;
+    if (v !== undefined && v !== null) {
+      result[k] = typeof v === 'object' && !Array.isArray(v) && !(v instanceof Date) ? cleanObject(v) : v;
     }
   }
   return result;
@@ -802,19 +813,49 @@ function sanitizeMaterialForFirestore(
         : 'PDF'
       : cleanedSize || undefined;
 
+  const safeCode =
+    typeof mat.code === 'string' && mat.code.trim()
+      ? mat.code.trim().slice(0, 78)
+      : undefined;
+  const safeDescription =
+    typeof mat.description === 'string' && mat.description.trim()
+      ? mat.description.trim().slice(0, 1950)
+      : undefined;
+  const safeContent =
+    typeof mat.content === 'string' && mat.content.length > 0
+      ? mat.content.slice(0, 195000)
+      : undefined;
+  const safeOrderIndex =
+    typeof mat.orderIndex === 'number' && Number.isFinite(mat.orderIndex)
+      ? Math.floor(mat.orderIndex)
+      : undefined;
+  const rawDurationSeconds = (mat as { durationSeconds?: unknown }).durationSeconds;
+  const safeDurationSeconds =
+    typeof rawDurationSeconds === 'number' && Number.isFinite(rawDurationSeconds)
+      ? Math.max(0, Math.floor(rawDurationSeconds))
+      : undefined;
+
   return cleanObject({
-    ...mat,
     id: safeId,
     title: safeTitle,
     subjectId: safeSubjectId,
     categoryFolderId: safeCategoryFolderId,
-    subFolderId: sub || (isPhoto ? 'photos' : isYouTube ? 'lecture' : safeType === 'link' ? 'online_mcq' : 'notes'),
+    subFolderId:
+      (sub || (isPhoto ? 'photos' : isYouTube ? 'lecture' : safeType === 'link' ? 'online_mcq' : 'notes')).slice(
+        0,
+        95
+      ),
     type: safeType,
+    code: safeCode,
+    chapter: mat.chapter ? String(mat.chapter).trim().slice(0, 290) : undefined,
+    description: safeDescription,
+    size: safeSize,
     driveUrl: primaryUrl,
     pdfUrl: secondaryPdfUrl,
-    chapter: mat.chapter ? String(mat.chapter).trim().slice(0, 290) : undefined,
-    size: safeSize,
-    thumbnailUrl: safeThumb,
+    thumbnailUrl: safeThumb ? String(safeThumb).slice(0, 880000) : safeThumb === '' ? '' : undefined,
+    content: safeContent,
+    orderIndex: safeOrderIndex,
+    durationSeconds: safeDurationSeconds,
     createdAt: mat.createdAt ? String(mat.createdAt).slice(0, 60) : new Date().toISOString(),
     updatedAt: mat.updatedAt ? String(mat.updatedAt).slice(0, 60) : new Date().toISOString()
   });
@@ -1093,7 +1134,12 @@ export const StudyProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     return [...base, ...customSubFolders];
   }, [customFolders, folderDpOverrides]);
 
+  const subjectsRef = useRef<Subject[]>(subjects);
+  subjectsRef.current = subjects;
+
   const [materials, setMaterials] = useState<StudyMaterial[]>(() => mergeMaterials([]));
+  const materialsRef = useRef<StudyMaterial[]>(materials);
+  materialsRef.current = materials;
   const [hasMoreMaterials, setHasMoreMaterials] = useState<boolean>(false);
   const [isLoadingMoreMaterials, setIsLoadingMoreMaterials] = useState<boolean>(false);
   const lastMaterialCursorRef = useRef<QueryDocumentSnapshot<DocumentData> | null>(null);
@@ -1295,7 +1341,7 @@ export const StudyProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const openFolderWithLoading = useCallback(
     (
       onLoadAction: () => void,
-      options?: {
+      _options?: {
         label?: string;
         tone?: 'blue' | 'emerald' | 'dark';
         minDurationMs?: number;
@@ -1304,7 +1350,7 @@ export const StudyProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       try {
         playSound('pop', soundEnabled);
         triggerHaptic('light', hapticsEnabled);
-        emitCrispBlurTransition('hard');
+        emitCrispBlurTransition('crisp');
       } catch {}
       if (folderOpenTimerRef.current !== null) {
         window.clearTimeout(folderOpenTimerRef.current);
@@ -1314,43 +1360,9 @@ export const StudyProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         window.clearTimeout(pageLoadingDismissTimerRef.current);
         pageLoadingDismissTimerRef.current = null;
       }
-      if (
-        typeof window !== 'undefined' &&
-        window.matchMedia &&
-        window.matchMedia('(prefers-reduced-motion: reduce)').matches
-      ) {
-        setIsFolderLoading(false);
-        setPageTransitionLoading((prev) => ({ ...prev, active: false }));
-        onLoadAction();
-        return;
-      }
-
-      const nextLabel = options?.label || 'Loading Page...';
-      const nextTone = options?.tone || 'blue';
-      const totalDuration = Math.max(260, options?.minDurationMs ?? 420);
-      const swapAtMs = Math.min(125, Math.floor(totalDuration * 0.32));
-
-      setIsFolderLoading(true);
-      setPageTransitionLoading({
-        active: true,
-        label: nextLabel,
-        tone: nextTone
-      });
-
-      folderOpenTimerRef.current = window.setTimeout(() => {
-        folderOpenTimerRef.current = null;
-        onLoadAction();
-      }, swapAtMs);
-
-      pageLoadingDismissTimerRef.current = window.setTimeout(() => {
-        pageLoadingDismissTimerRef.current = null;
-        window.requestAnimationFrame(() => {
-          window.requestAnimationFrame(() => {
-            setIsFolderLoading(false);
-            setPageTransitionLoading((prev) => ({ ...prev, active: false }));
-          });
-        });
-      }, totalDuration);
+      setIsFolderLoading(false);
+      setPageTransitionLoading((prev) => (prev.active ? { ...prev, active: false } : prev));
+      onLoadAction();
     },
     [soundEnabled, hapticsEnabled]
   );
@@ -2043,12 +2055,21 @@ export const StudyProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       if (!active) return;
       if (!force && Date.now() - lastDeviceHbAt < 90_000) return;
       lastDeviceHbAt = Date.now();
+      const proxyEval = getLatestProxyEvaluation();
       upsertLiveDeviceHeartbeat({
         uiMode: onboardingRequired ? 'pending' : uiMode,
         isActive: isOnline,
+        proxyStatus: proxyEval.proxyStatus,
+        proxyReason: proxyEval.proxyReasons[0],
         force
       }).catch(() => {});
     };
+
+    void evaluateDeviceIdentityAndProxy()
+      .then(() => {
+        if (active) pushDeviceHeartbeat(document.visibilityState !== 'hidden', true);
+      })
+      .catch(() => {});
 
     pushDeviceHeartbeat(document.visibilityState !== 'hidden', false);
     const timer = window.setInterval(() => {
@@ -2082,6 +2103,42 @@ export const StudyProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     };
   }, [uiMode, onboardingRequired]);
 
+  const appMountTimeRef = useRef<number>(Date.now());
+
+  const resolveSubjectLabel = useCallback((subjectId?: string | null): string => {
+    const clean = (subjectId || '').trim().toLowerCase();
+    if (!clean) return 'Study Alpha pro';
+    const match =
+      subjectsRef.current.find((s) => s.id.toLowerCase() === clean) ||
+      INITIAL_SUBJECTS.find((s) => s.id.toLowerCase() === clean);
+    return match?.title || subjectId || 'Study Alpha pro';
+  }, []);
+
+  const notifyFreshLectures = useCallback(
+    (candidates: StudyMaterial[]) => {
+      if (!Array.isArray(candidates) || candidates.length === 0) return;
+      const freshLectures = candidates.filter(
+        (m) =>
+          m?.id &&
+          !knownLectureIdsRef.current.has(m.id) &&
+          (m.type === 'video' || (m.subFolderId || '').toLowerCase() === 'lecture')
+      );
+      for (const m of candidates) {
+        if (m?.id) knownLectureIdsRef.current.add(m.id);
+      }
+      if (freshLectures.length === 0) return;
+      for (const lec of freshLectures.slice(0, 3)) {
+        void notifyNewLectureAlert({
+          id: lec.id,
+          title: lec.title,
+          subjectName: resolveSubjectLabel(lec.subjectId),
+          thumbnailUrl: lec.thumbnailUrl
+        });
+      }
+    },
+    [resolveSubjectLabel]
+  );
+
   // Real-time Single-Database Firestore Sync (studyMaterials is the authoritative catalog source)
   useEffect(() => {
     let active = true;
@@ -2094,6 +2151,14 @@ export const StudyProvider: React.FC<{ children: React.ReactNode }> = ({ childre
           if (!active) return;
           const { type, payload } = ev.data || {};
           if (type === 'MATERIALS_SYNC' && Array.isArray(payload)) {
+            if (lectureAlertsPrimedRef.current) {
+              notifyFreshLectures(payload as StudyMaterial[]);
+            } else {
+              (payload as StudyMaterial[]).forEach((m) => {
+                if (m?.id) knownLectureIdsRef.current.add(m.id);
+              });
+            }
+            invalidateDirectoryTreeCaches();
             setMaterials((curr) => {
               const merged = mergeMaterials(payload, curr, { authoritativeServer: true });
               const sig = getMaterialsSignature(merged);
@@ -2106,6 +2171,7 @@ export const StudyProvider: React.FC<{ children: React.ReactNode }> = ({ childre
             inFlightDeleteIdsRef.current.add(payload);
             addManuallyDeletedId(payload);
             addDeletedId(payload);
+            invalidateDirectoryTreeCaches();
             setActivePreviewMaterial((curr) => (curr?.id === payload ? null : curr));
             setMaterials((curr) => {
               const filtered = curr.filter((m) => m.id !== payload);
@@ -2332,12 +2398,16 @@ export const StudyProvider: React.FC<{ children: React.ReactNode }> = ({ childre
             !inFlightDeleteIdsRef.current.has(m.id)
         );
         extraPagedMaterialsRef.current = filteredExtra;
+        filteredExtra.forEach((m) => {
+          if (m?.id) knownLectureIdsRef.current.add(m.id);
+        });
         didDrainRemainingPagesRef.current = true;
         setHasMoreMaterials(false);
 
         const incomingIds = new Set(latestIncomingMaterials.map((m) => m.id));
         const extraRemaining = filteredExtra.filter((m) => !incomingIds.has(m.id));
 
+        invalidateDirectoryTreeCaches();
         setMaterials((curr) => {
           const inFlightLocal = curr.filter(
             (m) =>
@@ -2454,41 +2524,39 @@ export const StudyProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
       const awaitingFullDrain = needsRemainingPages && !didDrainRemainingPagesRef.current;
 
-      if (!isFromCache && !awaitingFullDrain) {
+      if (!isFromCache) {
         if (!lectureAlertsPrimedRef.current) {
-          incoming.forEach((m) => {
+          const subscribedAt = getLectureAlertsSubscribedAt();
+          const postSubscribeThreshold =
+            subscribedAt > 0 ? Math.max(subscribedAt, appMountTimeRef.current - 5_000) : 0;
+          const postSubscribeFresh: StudyMaterial[] = [];
+
+          materialsRef.current.forEach((m) => {
             if (m?.id) knownLectureIdsRef.current.add(m.id);
+          });
+          extraPagedMaterialsRef.current.forEach((m) => {
+            if (m?.id) knownLectureIdsRef.current.add(m.id);
+          });
+
+          incoming.forEach((m) => {
+            if (!m?.id) return;
+            const createdMs = m.createdAt ? new Date(m.createdAt).getTime() : 0;
+            if (postSubscribeThreshold > 0 && createdMs > postSubscribeThreshold) {
+              postSubscribeFresh.push(m);
+            } else {
+              knownLectureIdsRef.current.add(m.id);
+            }
           });
           lectureAlertsPrimedRef.current = true;
-        } else {
-          const freshLectures = incoming.filter(
-            (m) =>
-              m?.id &&
-              !knownLectureIdsRef.current.has(m.id) &&
-              !inFlightUploadIdsRef.current.has(m.id) &&
-              (m.type === 'video' || (m.subFolderId || '').toLowerCase() === 'lecture')
-          );
-          incoming.forEach((m) => {
-            if (m?.id) knownLectureIdsRef.current.add(m.id);
-          });
-          if (freshLectures.length > 0) {
-            const newest = freshLectures[0];
-            const subjectLabel =
-              INITIAL_SUBJECTS.find(
-                (s) => s.id.toLowerCase() === (newest.subjectId || '').toLowerCase()
-              )?.title ||
-              newest.subjectId ||
-              'Study Alpha Pro';
-            void notifyNewLectureAlert({
-              id: newest.id,
-              title: newest.title,
-              subjectName: subjectLabel,
-              thumbnailUrl: newest.thumbnailUrl
-            });
+          if (postSubscribeFresh.length > 0) {
+            notifyFreshLectures(postSubscribeFresh);
           }
+        } else {
+          notifyFreshLectures(incoming);
         }
       }
 
+      invalidateDirectoryTreeCaches();
       setMaterials((curr) => {
         const inFlightLocal = curr.filter(
           (m) =>
@@ -2510,9 +2578,7 @@ export const StudyProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         const sig = getMaterialsSignature(merged);
         if (sig === lastMaterialsSigRef.current) return curr;
         lastMaterialsSigRef.current = sig;
-        if (!awaitingFullDrain) {
-          saveVault(merged, true);
-        }
+        saveVault(merged, true);
         return merged;
       });
     };
@@ -2585,6 +2651,42 @@ export const StudyProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       window.addEventListener('storage', handleStorageEvent);
     }
 
+    // Lightweight Firestore live_notifications listener for real-time lecture alert pushes
+    const unsubLectureNotifs = onSnapshot(
+      query(
+        collection(db, 'live_notifications'),
+        where('timestamp', '>=', appMountTimeRef.current - 10_000),
+        orderBy('timestamp', 'desc'),
+        limit(15)
+      ),
+      (snap) => {
+        if (!active) return;
+        snap.docChanges().forEach((change) => {
+          if (change.type !== 'added' && change.type !== 'modified') return;
+          const docId = change.doc.id || '';
+          if (!docId.startsWith('lecnotif_')) return;
+          const data = change.doc.data() as {
+            classId?: string;
+            title?: string;
+            body?: string;
+            subjectName?: string;
+            customImageUrl?: string;
+            timestamp?: number;
+          };
+          const materialId = data?.classId || docId.replace(/^lecnotif_/, '');
+          if (!materialId) return;
+          knownLectureIdsRef.current.add(materialId);
+          void notifyNewLectureAlert({
+            id: materialId,
+            title: data?.body || data?.title || 'New lecture uploaded',
+            subjectName: data?.subjectName || 'Study Alpha pro',
+            thumbnailUrl: data?.customImageUrl
+          });
+        });
+      },
+      () => {}
+    );
+
     return () => {
       active = false;
       drainingRemainingPagesRef.current = false;
@@ -2600,8 +2702,9 @@ export const StudyProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       unsubManualDeleted();
       unsubMaterials();
       unsubLiveConfig();
+      unsubLectureNotifs();
     };
-  }, []);
+  }, [notifyFreshLectures]);
 
   const loadMoreMaterials = useCallback(async () => {
     if (isLoadingMoreMaterials || !hasMoreMaterials || !lastMaterialCursorRef.current) {
@@ -2828,8 +2931,9 @@ export const StudyProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       autoSyncedIdsRef.current.add(newMat.id);
 
       try {
+        const currentCatalog = materialsRef.current;
         // 1. Check active live-synced catalog (in-memory + real-time onSnapshot, zero redundant getDocs(400) reads)
-        const localDup = findDuplicateMatch(newMat, materials);
+        const localDup = findDuplicateMatch(newMat, currentCatalog);
         if (localDup.isDuplicate) {
           const msg = localDup.reason || `Duplicate blocked: "${newMat.title}" already exists.`;
           if (!options?.silent) showToast(msg, 'error');
@@ -2838,7 +2942,7 @@ export const StudyProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
         // 3. Server-side validation & atomic concurrent lock reservation
         if (!isStaticOnlyHostingOrigin()) {
-          const compactExisting = materials.slice(0, 1200).map((m) => toCompactDedupeRecord(m));
+          const compactExisting = currentCatalog.slice(0, 1200).map((m) => toCompactDedupeRecord(m));
           try {
             const resp = await fetchApiWithFallback(
               '/api/materials/validate',
@@ -2879,20 +2983,36 @@ export const StudyProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         }
 
         await setDoc(doc(db, 'studyMaterials', newMat.id), newMat, { merge: true });
-        await setDoc(
-          doc(db, 'liveMaterialsConfig', 'current'),
-          cleanObject({
-            materialsCount: increment(1),
-            masterDriveFolderUrl: MASTER_DRIVE_FOLDER_URL,
-            updatedAt: nowIso
-          }),
-          { merge: true }
-        ).catch(() => {});
 
-        void syncAdminSiteStateRequest('/api/site-state/materials', {
-          action: 'upsert',
-          item: newMat
-        }).catch(() => {});
+        const isNewLecture =
+          newMat.type === 'video' || (newMat.subFolderId || '').toLowerCase() === 'lecture';
+        const subjectTitleForAlert = resolveSubjectLabel(newMat.subjectId);
+
+        await Promise.allSettled([
+          setDoc(
+            doc(db, 'liveMaterialsConfig', 'current'),
+            cleanObject({
+              materialsCount: increment(1),
+              masterDriveFolderUrl: MASTER_DRIVE_FOLDER_URL,
+              updatedAt: nowIso
+            }),
+            { merge: true }
+          ),
+          syncAdminSiteStateRequest('/api/site-state/materials', {
+            action: 'upsert',
+            item: newMat
+          }),
+          ...(isNewLecture
+            ? [
+                broadcastLectureAlertToCloud({
+                  id: newMat.id,
+                  title: newMat.title,
+                  subjectName: subjectTitleForAlert,
+                  thumbnailUrl: newMat.thumbnailUrl
+                })
+              ]
+            : [])
+        ]);
 
         if (!isStaticOnlyHostingOrigin()) {
           void fetchApiWithFallback('/api/materials/commit', {
@@ -2910,6 +3030,7 @@ export const StudyProvider: React.FC<{ children: React.ReactNode }> = ({ childre
           ...serverOverlayMaterialsRef.current.filter((m) => m.id !== newMat.id)
         ];
 
+        invalidateDirectoryTreeCaches();
         setMaterials((curr) => {
           const next = deduplicateMaterialsList([newMat, ...curr.filter((m) => m.id !== newMat.id)]);
           lastMaterialsSigRef.current = getMaterialsSignature(next);
@@ -2963,7 +3084,7 @@ export const StudyProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         }
       }
     },
-    [customFolders, materials, showToast, soundEnabled, hapticsEnabled]
+    [customFolders, resolveSubjectLabel, showToast, soundEnabled, hapticsEnabled]
   );
 
   const refreshCloudConnection = useCallback(async (): Promise<boolean> => {
@@ -3114,7 +3235,7 @@ export const StudyProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       }
 
       // Filter intra-batch duplicates and items already present in the live-synced catalog (zero redundant 400-doc reads)
-      const existingCatalog: StudyMaterial[] = [...materials];
+      const existingCatalog: StudyMaterial[] = [...materialsRef.current];
 
       let createdList: StudyMaterial[] = [];
       let skippedDuplicates = 0;
@@ -3206,20 +3327,33 @@ export const StudyProvider: React.FC<{ children: React.ReactNode }> = ({ childre
           syncedCount += chunk.length;
         }
 
-        await setDoc(
-          doc(db, 'liveMaterialsConfig', 'current'),
-          cleanObject({
-            materialsCount: increment(syncedCount),
-            masterDriveFolderUrl: MASTER_DRIVE_FOLDER_URL,
-            updatedAt: nowIso
-          }),
-          { merge: true }
-        ).catch(() => {});
+        const createdLectures = createdList.filter(
+          (m) => m.type === 'video' || (m.subFolderId || '').toLowerCase() === 'lecture'
+        );
 
-        void syncAdminSiteStateRequest('/api/site-state/materials', {
-          action: 'bulk-upsert',
-          items: createdList
-        }).catch(() => {});
+        await Promise.allSettled([
+          setDoc(
+            doc(db, 'liveMaterialsConfig', 'current'),
+            cleanObject({
+              materialsCount: increment(syncedCount),
+              masterDriveFolderUrl: MASTER_DRIVE_FOLDER_URL,
+              updatedAt: nowIso
+            }),
+            { merge: true }
+          ),
+          syncAdminSiteStateRequest('/api/site-state/materials', {
+            action: 'bulk-upsert',
+            items: createdList
+          }),
+          ...createdLectures.slice(0, 3).map((lec) =>
+            broadcastLectureAlertToCloud({
+              id: lec.id,
+              title: lec.title,
+              subjectName: resolveSubjectLabel(lec.subjectId),
+              thumbnailUrl: lec.thumbnailUrl
+            })
+          )
+        ]);
 
         if (!isStaticOnlyHostingOrigin()) {
           void fetchApiWithFallback('/api/materials/commit', {
@@ -3238,6 +3372,7 @@ export const StudyProvider: React.FC<{ children: React.ReactNode }> = ({ childre
           ...serverOverlayMaterialsRef.current.filter((m) => !existingOverlayIds.has(m.id))
         ];
 
+        invalidateDirectoryTreeCaches();
         setMaterials((curr) => {
           const existingIdSet = new Set(createdList.map((m) => m.id));
           const next = deduplicateMaterialsList([
@@ -4457,6 +4592,9 @@ export const StudyProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
   // Real-time Firestore listener & live mutations for Custom Folders & Folder DP Overrides across all devices
   const didCleanLegacyLangFoldersRef = useRef(false);
+  const didMigrateEnglishSectionsRef = useRef(false);
+  const englishSectionsMigratedCloudRef = useRef<boolean | null>(null);
+  const englishPoeticGrammarMigratedCloudRef = useRef<boolean | null>(null);
   const [rawFolderSyncTrigger, setRawFolderSyncTrigger] = useState(0);
 
   useEffect(() => {
@@ -4464,11 +4602,23 @@ export const StudyProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     const unsub = onSnapshot(
       ref,
       (snap) => {
-        if (!snap.exists()) return;
+        if (!snap.exists()) {
+          englishSectionsMigratedCloudRef.current = false;
+          englishPoeticGrammarMigratedCloudRef.current = false;
+          setRawFolderSyncTrigger((n) => n + 1);
+          return;
+        }
         const data = snap.data() as {
           folders?: CustomFolderRecord[];
           dpOverrides?: Record<string, string>;
+          englishSectionsMigratedV1?: boolean;
+          englishPoeticDeviceGrammarV1?: boolean;
         } | undefined;
+        englishSectionsMigratedCloudRef.current = Boolean(data?.englishSectionsMigratedV1);
+        englishPoeticGrammarMigratedCloudRef.current = Boolean(data?.englishPoeticDeviceGrammarV1);
+        if (!data?.englishSectionsMigratedV1 || !data?.englishPoeticDeviceGrammarV1) {
+          setRawFolderSyncTrigger((n) => n + 1);
+        }
         if (Array.isArray(data?.folders)) {
           rawCustomFoldersSnapshotRef.current = data.folders;
           if (data.folders.some((cf) => isLegacyDeprecatedCustomFolder(cf))) {
@@ -4613,6 +4763,31 @@ export const StudyProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         const nextSig = getMaterialsSignature(validOverlays);
         if (nextSig !== prevSig) {
           catalogChanged = true;
+          if (lectureAlertsPrimedRef.current) {
+            notifyFreshLectures(validOverlays);
+          }
+        }
+      }
+
+      if (Array.isArray(serverState.lectureAlerts) && serverState.lectureAlerts.length > 0) {
+        const subscribedAt = getLectureAlertsSubscribedAt();
+        const alertThreshold = Math.max(appMountTimeRef.current - 10_000, subscribedAt);
+        for (const alertItem of serverState.lectureAlerts) {
+          if (
+            alertItem &&
+            alertItem.materialId &&
+            alertItem.title &&
+            typeof alertItem.timestamp === 'number' &&
+            alertItem.timestamp >= alertThreshold
+          ) {
+            knownLectureIdsRef.current.add(alertItem.materialId);
+            void notifyNewLectureAlert({
+              id: alertItem.materialId,
+              title: alertItem.title,
+              subjectName: resolveSubjectLabel(alertItem.subjectId),
+              thumbnailUrl: alertItem.thumbnailUrl
+            });
+          }
         }
       }
 
@@ -4634,7 +4809,7 @@ export const StudyProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     });
 
     return () => unsub();
-  }, []);
+  }, [notifyFreshLectures, resolveSubjectLabel]);
 
   // Auto-clean deprecated standalone language course custom folders (e.g. "Hindi Course A")
   // once Admin is unlocked, migrating any linked materials to consolidated Hindi/English tracks.
@@ -4715,6 +4890,83 @@ export const StudyProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       }
     })();
   }, [authUser, isAdmin, customFolders, folderDpOverrides, materials, rawFolderSyncTrigger]);
+
+  // One-time Admin Firestore migration: permanently swaps legacy English A <-> English B materials
+  // and upgrades them into explicit Literature / Grammar sections so no future double-swap can happen.
+  useEffect(() => {
+    if (didMigrateEnglishSectionsRef.current) return;
+    if (!isAdmin && !authUser?.emailVerified) return;
+    const needsSectionMigration = englishSectionsMigratedCloudRef.current === false;
+    const needsGrammarMigration = englishPoeticGrammarMigratedCloudRef.current === false;
+    if (!needsSectionMigration && !needsGrammarMigration) return;
+
+    didMigrateEnglishSectionsRef.current = true;
+    const sourceFolders = rawCustomFoldersSnapshotRef.current ?? customFolders;
+    const folderTitleById = new Map(
+      sourceFolders.map((cf) => [(cf.id || '').trim().toLowerCase(), cf.title || ''])
+    );
+    const validEnglishSections = new Set([
+      'english_a_literature',
+      'english_a_grammar',
+      'english_b_literature',
+      'english_b_grammar'
+    ]);
+
+    void (async () => {
+      try {
+        const nowIso = new Date().toISOString();
+        const cloudDocs = await fetchAllPaginatedCollectionDocs('studyMaterials');
+        const docsToUpdate: StudyMaterial[] = [];
+
+        for (const docSnap of cloudDocs) {
+          const data = { ...(docSnap.data() as any), id: docSnap.id } as StudyMaterial;
+          const subjLow = (data.subjectId || '').trim().toLowerCase();
+          const isEnglish =
+            getLanguageCourseParentSubjectKey(subjLow) === 'english' ||
+            getLanguageCourseParentSubjectKey(folderTitleById.get(subjLow)) === 'english';
+          if (!isEnglish) continue;
+
+          const rawCat = String(data.categoryFolderId || '').trim().toLowerCase();
+          const isMisplacedGrammarInLit =
+            (rawCat === 'english_a_literature' || rawCat === 'english_b_literature') &&
+            isEnglishGrammarContentMaterial(data);
+          if (validEnglishSections.has(rawCat) && !isMisplacedGrammarInLit) continue;
+
+          docsToUpdate.push(data);
+        }
+
+        for (let i = 0; i < docsToUpdate.length; i += 150) {
+          const chunk = docsToUpdate.slice(i, i + 150);
+          const batch = writeBatch(db);
+          for (const mat of chunk) {
+            const migrated = sanitizeMaterialForFirestore(
+              {
+                ...mat,
+                updatedAt: nowIso
+              },
+              sourceFolders
+            );
+            batch.set(doc(db, 'studyMaterials', migrated.id), migrated, { merge: true });
+          }
+          await batch.commit();
+        }
+
+        await setDoc(
+          doc(db, 'liveMaterialsConfig', 'customFolders'),
+          cleanObject({
+            englishSectionsMigratedV1: true,
+            englishPoeticDeviceGrammarV1: true,
+            updatedAt: nowIso
+          }),
+          { merge: true }
+        );
+        englishSectionsMigratedCloudRef.current = true;
+        englishPoeticGrammarMigratedCloudRef.current = true;
+      } catch {
+        didMigrateEnglishSectionsRef.current = false;
+      }
+    })();
+  }, [authUser, isAdmin, customFolders, rawFolderSyncTrigger]);
 
   const createCustomFolderLive = useCallback(
     async (

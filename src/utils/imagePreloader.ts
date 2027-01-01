@@ -324,7 +324,7 @@ async function writeFolderDpRecordToIdb(record: CachedFolderDpRecord): Promise<v
 function pinAndDecodeImage(srcUrl: string, rawSrc: string, highPriority: boolean): void {
   if (typeof Image === 'undefined' || !srcUrl || PINNED_IMAGES.has(srcUrl)) return;
   const img = new Image();
-  img.decoding = highPriority ? 'sync' : 'async';
+  img.decoding = 'async';
   (img as HTMLImageElement & { fetchPriority?: string }).fetchPriority = highPriority
     ? 'high'
     : 'low';
@@ -628,10 +628,11 @@ export function ensureFolderDpCached(
   return task;
 }
 
-function warmBatch(urls: string[], highPriority = false): void {
-  urls.forEach((rawSrc) => {
-    void ensureFolderDpCached(rawSrc, highPriority);
-  });
+async function warmBatch(urls: string[], highPriority = false, concurrency = 3): Promise<void> {
+  for (let i = 0; i < urls.length; i += concurrency) {
+    const chunk = urls.slice(i, i + concurrency);
+    await Promise.allSettled(chunk.map((rawSrc) => ensureFolderDpCached(rawSrc, highPriority)));
+  }
 }
 
 export function warmUpAllFolderDps(): void {
@@ -641,34 +642,40 @@ export function warmUpAllFolderDps(): void {
   detectSupportedModernFormatSync();
   verifyAvifSupportInBackground();
 
-  // First hydrate all previously cached folder DPs from IndexedDB (~2–8ms on revisits).
-  // Race with a short 90ms guard so first-time visitors never wait if IndexedDB is slow.
+  // First hydrate previously cached folder DPs from IndexedDB (~2–8ms on revisits).
   const hydration = hydrateFolderDpsFromIndexedDb();
   const raceGuard = new Promise<void>((resolve) => {
-    window.setTimeout(resolve, 90);
+    window.setTimeout(resolve, 75);
   });
 
   void Promise.race([hydration, raceGuard]).then(() => {
-    // Tier 0: Ensure the 4 root main folder DPs + header logo are ready immediately
-    // (0 network calls on revisits where IndexedDB already hydrated them!)
-    warmBatch(ROOT_MAIN_FOLDER_DPS, true);
+    const runWarmup = () => {
+      void warmBatch(ROOT_MAIN_FOLDER_DPS, true, 3);
 
-    const slowNet = isSlowConnection();
+      const slowNet = isSlowConnection();
+      if (slowNet) return;
 
-    // Tier 1: Warm video/lectures folder DPs & top subject DPs shortly after first paint
-    window.setTimeout(() => {
-      warmBatch(TOP_SUBFOLDER_AND_VIDEO_DPS, false);
-    }, slowNet ? 260 : 80);
+      window.setTimeout(() => {
+        void warmBatch(TOP_SUBFOLDER_AND_VIDEO_DPS, false, 3);
+      }, 320);
 
-    // Tier 2: Warm remaining subfolder DPs in background
-    window.setTimeout(() => {
-      warmBatch(REMAINING_SUBFOLDER_DPS, false);
-    }, slowNet ? 580 : 220);
+      window.setTimeout(() => {
+        void warmBatch(REMAINING_SUBFOLDER_DPS, false, 2);
+      }, 950);
+    };
+
+    const winWithIdle = window as Window & {
+      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+    };
+    if (typeof winWithIdle.requestIdleCallback === 'function') {
+      winWithIdle.requestIdleCallback(runWarmup, { timeout: 900 });
+    } else {
+      window.setTimeout(runWarmup, 250);
+    }
   });
 }
 
-// Kick off IndexedDB hydration & warmup as soon as this module loads so folder DPs paint on frame 0
+// Hydrate from IndexedDB on load; defer network warmup until App mount / idle so hydration & bundle execution never compete with background fetches.
 if (typeof window !== 'undefined') {
   void hydrateFolderDpsFromIndexedDb();
-  warmUpAllFolderDps();
 }

@@ -1,4 +1,4 @@
-import React, { Suspense, lazy, useState, useMemo, useEffect, useRef } from 'react';
+import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { motion } from 'framer-motion';
 import { useStudy } from '../context/StudyContext';
 import { EXTRA_BATCH_DPS, NEXT_TOPPERS_SUBJECT_DPS } from '../data/initialData';
@@ -18,7 +18,8 @@ import {
   BookmarkCheck,
   BookmarkPlus,
   Lock,
-  SlidersHorizontal
+  SlidersHorizontal,
+  User
 } from 'lucide-react';
 import { playSound, triggerHaptic } from '../utils/soundAndHaptics';
 import { DefaultFolderIcon, ProgressiveFolderImage } from '../components/ProgressiveFolderImage';
@@ -26,13 +27,8 @@ import { MpsDpVideo } from '../components/MpsDpVideo';
 import { InstagramLiveFollowersCard } from '../components/InstagramLiveFollowersCard';
 import { useMotionBlur, emitCrispBlurTransition } from '../context/MotionBlurContext';
 
-const SubjectMaterialsPage = lazy(() =>
-  import('./SubjectMaterialsPage').then((m) => ({ default: m.SubjectMaterialsPage }))
-);
-import {
-  PageLoadingScreen,
-  PageLoaderTone
-} from '../components/PageTransitionLoader';
+import { SubjectMaterialsPage } from './SubjectMaterialsPage';
+import { PageLoaderTone } from '../components/PageTransitionLoader';
 import {
   NextToppersBatchCourseTabs,
   NextToppersCourseTab
@@ -46,6 +42,7 @@ import { AdminPinModal } from '../components/AdminPinModal';
 import { isDeviceVerified } from '../utils/deviceKeyVerification';
 import { LiquidTouchBatchCard } from '../components/LiquidTouchBatchCard';
 import { DeviceProfileModal } from '../components/DeviceProfileModal';
+import { useDeviceProfileIdentity } from '../hooks/useDeviceProfileIdentity';
 import {
   isMissionJeetTarget,
   isMissionJeetUnlocked,
@@ -204,6 +201,7 @@ export const HomePage: React.FC<HomePageProps> = ({
   } | null>(null);
   const [devOptionVisible, setDevOptionVisible] = useState<boolean>(false);
   const [isDevProfileOpen, setIsDevProfileOpen] = useState<boolean>(false);
+  const profileIdentity = useDeviceProfileIdentity();
   const logoTapCountRef = useRef<number>(0);
   const logoTapResetRef = useRef<number | null>(null);
   const lastNewYearBurstQueryRef = useRef<string>('');
@@ -223,7 +221,12 @@ export const HomePage: React.FC<HomePageProps> = ({
   }, [rootBatchSearch, searchQuery, soundEnabled]);
 
   useEffect(() => {
+    const handleOpenProfileModal = () => {
+      setIsDevProfileOpen(true);
+    };
+    window.addEventListener('sapro-open-device-profile', handleOpenProfileModal);
     return () => {
+      window.removeEventListener('sapro-open-device-profile', handleOpenProfileModal);
       if (logoTapResetRef.current !== null) {
         window.clearTimeout(logoTapResetRef.current);
       }
@@ -281,45 +284,27 @@ export const HomePage: React.FC<HomePageProps> = ({
   };
 
   const getFolderPopMotion = (idx: number) => {
-    const cappedIdx = Math.min(idx, 5);
-    if (isLowEndDevice) {
-      return {
-        initial: { opacity: 0, scale: 0.985, y: 0 },
-        animate: { opacity: 1, scale: 1, y: 0 },
-        transition: { duration: 0.09, ease: FAST_EASE, delay: cappedIdx * 0.008 }
-      };
-    }
+    const cappedIdx = Math.min(idx, 4);
     return {
-      initial: { opacity: 0, scale: 0.98, y: 0 },
-      animate: { opacity: 1, scale: 1, y: 0 },
+      initial: { opacity: 0 },
+      animate: { opacity: 1 },
       transition: {
-        duration: 0.11,
+        duration: isLowEndDevice ? 0.08 : 0.1,
         ease: FAST_EASE,
-        delay: cappedIdx * 0.01
+        delay: cappedIdx * 0.008
       }
     };
   };
 
   const getRootFolderPopMotion = (idx: number) => {
-    const cappedIdx = Math.min(idx, 5);
-    if (!playInitialFolderPop || isLowEndDevice) {
-      return {
-        initial: { opacity: 0, scale: 0.985, y: 0 },
-        animate: { opacity: 1, scale: 1, y: 0 },
-        transition: {
-          duration: 0.09,
-          ease: FAST_EASE,
-          delay: cappedIdx * 0.008
-        }
-      };
-    }
+    const cappedIdx = Math.min(idx, 4);
     return {
-      initial: { opacity: 0, scale: 0.975, y: 0 },
-      animate: { opacity: 1, scale: 1, y: 0 },
+      initial: { opacity: 0 },
+      animate: { opacity: 1 },
       transition: {
-        duration: 0.12,
+        duration: !playInitialFolderPop || isLowEndDevice ? 0.08 : 0.11,
         ease: FAST_EASE,
-        delay: cappedIdx * 0.012
+        delay: cappedIdx * 0.008
       }
     };
   };
@@ -1145,7 +1130,44 @@ export const HomePage: React.FC<HomePageProps> = ({
               className="sapro-crisp-blur-in space-y-6 sm:space-y-7"
             >
               {/* Simple Clean Brand Header */}
-              <section className="pt-4 sm:pt-6 pb-1 flex flex-col items-center text-center space-y-3">
+              <section className="pt-3 sm:pt-5 pb-1 flex flex-col items-center text-center space-y-3">
+                {/* Student Profile Identity Strip */}
+                <button
+                  type="button"
+                  onClick={() => {
+                    playSound('click', soundEnabled);
+                    triggerHaptic('light', hapticsEnabled);
+                    setIsDevProfileOpen(true);
+                  }}
+                  aria-label="Edit your profile DP and nickname"
+                  className="no-liquid inline-flex items-center gap-2.5 pl-1.5 pr-3.5 py-1 rounded-full bg-white/95 hover:bg-white border border-sky-200/90 shadow-[0_6px_18px_-8px_rgba(37,99,235,0.22)] cursor-pointer transition-colors max-w-full"
+                >
+                  <span className="w-8 h-8 rounded-full overflow-hidden border border-sky-300/80 bg-sky-50 flex items-center justify-center shrink-0">
+                    {profileIdentity.avatarDataUrl ? (
+                      <img
+                        src={profileIdentity.avatarDataUrl}
+                        alt={profileIdentity.customName || profileIdentity.name}
+                        className="w-full h-full object-cover object-center"
+                      />
+                    ) : (
+                      <User className="w-4 h-4 text-sky-600" />
+                    )}
+                  </span>
+                  <span className="flex items-center gap-1.5 min-w-0 text-left">
+                    <span className="text-xs sm:text-[13px] font-extrabold text-slate-900 truncate max-w-[165px] sm:max-w-[240px]">
+                      {profileIdentity.customName || profileIdentity.name}
+                    </span>
+                    {typeof profileIdentity.age === 'number' && (
+                      <span className="text-[11px] font-semibold text-slate-500 whitespace-nowrap shrink-0">
+                        · Age {profileIdentity.age}
+                      </span>
+                    )}
+                  </span>
+                  <span className="text-[11px] font-bold text-blue-600 pl-1 border-l border-sky-200 whitespace-nowrap shrink-0">
+                    Edit
+                  </span>
+                </button>
+
                 <button
                   type="button"
                   onClick={handleStudyAlphaLogoTap}
@@ -1174,7 +1196,7 @@ export const HomePage: React.FC<HomePageProps> = ({
                     className="no-liquid inline-flex items-center gap-1.5 px-4 py-1.5 rounded-lg bg-sky-50 border border-sky-200 text-blue-700 text-xs font-bold shadow-sm hover:bg-sky-100 active:scale-95 cursor-pointer transition"
                   >
                     <SlidersHorizontal className="w-3.5 h-3.5" />
-                    <span>Dev. Option</span>
+                    <span>Edit Profile</span>
                   </button>
                 )}
 
@@ -1332,23 +1354,13 @@ export const HomePage: React.FC<HomePageProps> = ({
               key={`subject-view-${selectedSubjectId}`}
               {...gpuViewMotion}
             >
-              <Suspense
-                fallback={
-                  <PageLoadingScreen
-                    variant="overlay"
-                    label="Loading Subject Materials..."
-                    tone={isPwStormView ? 'dark' : isNextToppersView ? 'emerald' : 'blue'}
-                  />
-                }
-              >
-                <SubjectMaterialsPage
-                  activeBatchId={effectiveBatchView}
-                  activeBatchTitle={activeParentBatchMeta?.title || null}
-                  onBack={handleBackFromSubject}
-                  onResetToBatches={handleResetToAllBatches}
-                  onOpenAdmin={onOpenAdmin}
-                />
-              </Suspense>
+              <SubjectMaterialsPage
+                activeBatchId={effectiveBatchView}
+                activeBatchTitle={activeParentBatchMeta?.title || null}
+                onBack={handleBackFromSubject}
+                onResetToBatches={handleResetToAllBatches}
+                onOpenAdmin={onOpenAdmin}
+              />
             </motion.div>
           ) : isNextToppersView ? (
             <motion.div
@@ -1401,14 +1413,43 @@ export const HomePage: React.FC<HomePageProps> = ({
                       </button>
                     </div>
 
-                    <button
-                      type="button"
-                      onClick={handleBackOneBatchLevel}
-                      className="no-liquid nt-glow-btn-soft inline-flex items-center gap-1.5 rounded-full h-9 px-3.5 sm:px-4 text-[13px] font-bold cursor-pointer whitespace-nowrap shrink-0"
-                    >
-                      <ArrowLeft className="w-3.5 h-3.5 shrink-0" />
-                      <span>All Batches</span>
-                    </button>
+                    <div className="flex items-center gap-2 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          playSound('click', soundEnabled);
+                          triggerHaptic('light', hapticsEnabled);
+                          setIsDevProfileOpen(true);
+                        }}
+                        aria-label="Edit your profile DP and nickname"
+                        title={profileIdentity.customName || profileIdentity.name}
+                        className="no-liquid inline-flex items-center gap-1.5 h-9 pl-1 pr-2.5 rounded-full bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-slate-900 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+                      >
+                        <span className="w-7 h-7 rounded-full overflow-hidden border border-emerald-300 bg-white flex items-center justify-center shrink-0">
+                          {profileIdentity.avatarDataUrl ? (
+                            <img
+                              src={profileIdentity.avatarDataUrl}
+                              alt={profileIdentity.customName || profileIdentity.name}
+                              className="w-full h-full object-cover object-center"
+                            />
+                          ) : (
+                            <User className="w-3.5 h-3.5 text-emerald-600" />
+                          )}
+                        </span>
+                        <span className="hidden xs:inline max-w-[84px] truncate text-xs font-bold text-slate-800">
+                          {profileIdentity.customName || 'Profile'}
+                        </span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={handleBackOneBatchLevel}
+                        className="no-liquid nt-glow-btn-soft inline-flex items-center gap-1.5 rounded-full h-9 px-3.5 sm:px-4 text-[13px] font-bold cursor-pointer whitespace-nowrap shrink-0"
+                      >
+                        <ArrowLeft className="w-3.5 h-3.5 shrink-0" />
+                        <span>All Batches</span>
+                      </button>
+                    </div>
                   </div>
 
                   <div className="px-3 sm:px-0 space-y-4 sm:space-y-5">
@@ -1739,14 +1780,43 @@ export const HomePage: React.FC<HomePageProps> = ({
                       </span>
                     </button>
 
-                    <button
-                      type="button"
-                      onClick={handleBackOneBatchLevel}
-                      className="no-liquid nt-glow-btn-soft inline-flex items-center gap-1.5 rounded-full h-9 px-3.5 sm:px-4 text-[13px] font-bold cursor-pointer whitespace-nowrap shrink-0"
-                    >
-                      <ArrowLeft className="w-3.5 h-3.5 shrink-0" />
-                      <span>All Batches</span>
-                    </button>
+                    <div className="flex items-center gap-2 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          playSound('click', soundEnabled);
+                          triggerHaptic('light', hapticsEnabled);
+                          setIsDevProfileOpen(true);
+                        }}
+                        aria-label="Edit your profile DP and nickname"
+                        title={profileIdentity.customName || profileIdentity.name}
+                        className="no-liquid inline-flex items-center gap-1.5 h-9 pl-1 pr-2.5 rounded-full bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-slate-900 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+                      >
+                        <span className="w-7 h-7 rounded-full overflow-hidden border border-emerald-300 bg-white flex items-center justify-center shrink-0">
+                          {profileIdentity.avatarDataUrl ? (
+                            <img
+                              src={profileIdentity.avatarDataUrl}
+                              alt={profileIdentity.customName || profileIdentity.name}
+                              className="w-full h-full object-cover object-center"
+                            />
+                          ) : (
+                            <User className="w-3.5 h-3.5 text-emerald-600" />
+                          )}
+                        </span>
+                        <span className="hidden xs:inline max-w-[84px] truncate text-xs font-bold text-slate-800">
+                          {profileIdentity.customName || 'Profile'}
+                        </span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={handleBackOneBatchLevel}
+                        className="no-liquid nt-glow-btn-soft inline-flex items-center gap-1.5 rounded-full h-9 px-3.5 sm:px-4 text-[13px] font-bold cursor-pointer whitespace-nowrap shrink-0"
+                      >
+                        <ArrowLeft className="w-3.5 h-3.5 shrink-0" />
+                        <span>All Batches</span>
+                      </button>
+                    </div>
                   </div>
 
                   <div className="px-3 sm:px-0 space-y-4 sm:space-y-5">
@@ -1840,22 +1910,61 @@ export const HomePage: React.FC<HomePageProps> = ({
                     </span>
                   </button>
 
-                  <button
-                    type="button"
-                    onClick={handleBackOneBatchLevel}
-                    className={`no-liquid inline-flex items-center gap-1.5 rounded-full border h-9 px-3.5 sm:px-4 text-[13px] font-semibold sm:font-bold cursor-pointer transition-colors whitespace-nowrap shrink-0 ${
-                      isPwStormView
-                        ? 'bg-[#0B152B] hover:bg-[#112244] border-sky-400/35 hover:border-sky-400 text-sky-200 shadow-[0_4px_16px_-4px_rgba(56,189,248,0.35)]'
-                        : 'bg-white hover:bg-[#EFF6FF] border-[#BFDBFE] hover:border-[#2563EB] text-[#2563EB] sm:text-[#0F172A] shadow-[0_2px_8px_-3px_rgba(37,99,235,0.22)] sm:shadow-sm'
-                    }`}
-                  >
-                    <ArrowLeft
-                      className={`w-3.5 h-3.5 shrink-0 ${
-                        isPwStormView ? 'text-sky-300' : 'text-[#2563EB]'
+                  <div className="flex items-center gap-2 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        playSound('click', soundEnabled);
+                        triggerHaptic('light', hapticsEnabled);
+                        setIsDevProfileOpen(true);
+                      }}
+                      aria-label="Edit your profile DP and nickname"
+                      title={profileIdentity.customName || profileIdentity.name}
+                      className={`no-liquid inline-flex items-center gap-1.5 h-9 pl-1 pr-2.5 rounded-full border whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+                        isPwStormView
+                          ? 'bg-[#0B152B] hover:bg-[#112244] border-sky-400/35 text-slate-100'
+                          : 'bg-sky-50 hover:bg-sky-100 border-sky-200 text-slate-900'
                       }`}
-                    />
-                    <span>{parentBreadcrumbInfo ? 'Back' : 'All Batches'}</span>
-                  </button>
+                    >
+                      <span
+                        className={`w-7 h-7 rounded-full overflow-hidden border flex items-center justify-center shrink-0 ${
+                          isPwStormView
+                            ? 'border-sky-400/50 bg-[#071124]'
+                            : 'border-sky-300 bg-white'
+                        }`}
+                      >
+                        {profileIdentity.avatarDataUrl ? (
+                          <img
+                            src={profileIdentity.avatarDataUrl}
+                            alt={profileIdentity.customName || profileIdentity.name}
+                            className="w-full h-full object-cover object-center"
+                          />
+                        ) : (
+                          <User className={`w-3.5 h-3.5 ${isPwStormView ? 'text-sky-300' : 'text-sky-600'}`} />
+                        )}
+                      </span>
+                      <span className="hidden xs:inline max-w-[84px] truncate text-xs font-bold">
+                        {profileIdentity.customName || 'Profile'}
+                      </span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={handleBackOneBatchLevel}
+                      className={`no-liquid inline-flex items-center gap-1.5 rounded-full border h-9 px-3.5 sm:px-4 text-[13px] font-semibold sm:font-bold cursor-pointer transition-colors whitespace-nowrap shrink-0 ${
+                        isPwStormView
+                          ? 'bg-[#0B152B] hover:bg-[#112244] border-sky-400/35 hover:border-sky-400 text-sky-200 shadow-[0_4px_16px_-4px_rgba(56,189,248,0.35)]'
+                          : 'bg-white hover:bg-[#EFF6FF] border-[#BFDBFE] hover:border-[#2563EB] text-[#2563EB] sm:text-[#0F172A] shadow-[0_2px_8px_-3px_rgba(37,99,235,0.22)] sm:shadow-sm'
+                      }`}
+                    >
+                      <ArrowLeft
+                        className={`w-3.5 h-3.5 shrink-0 ${
+                          isPwStormView ? 'text-sky-300' : 'text-[#2563EB]'
+                        }`}
+                      />
+                      <span>{parentBreadcrumbInfo ? 'Back' : 'All Batches'}</span>
+                    </button>
+                  </div>
                 </div>
 
                 <div className="px-3 sm:px-0 space-y-4 sm:space-y-5">

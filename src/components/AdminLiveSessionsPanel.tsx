@@ -7,6 +7,7 @@ import {
   Laptop,
   Smartphone,
   ShieldAlert,
+  ShieldCheck,
   Sparkles,
   KeyRound,
   Trash2,
@@ -93,6 +94,8 @@ export const AdminLiveSessionsPanel: React.FC = () => {
 
   const liveDeviceCount = devices.filter(isDeviceLive).length;
   const offlineDeviceCount = Math.max(0, devices.length - liveDeviceCount);
+  const verifiedDirectCount = devices.filter((d) => d.proxyStatus !== 'blocked' && d.proxyStatus !== 'flagged').length;
+  const flaggedOrBlockedCount = devices.length - verifiedDirectCount;
   const varomCount = devices.filter((d) => d.uiMode !== 'pending').length;
 
   const adminLabel = authUser?.displayName || authUser?.email || 'Admin';
@@ -231,7 +234,7 @@ export const AdminLiveSessionsPanel: React.FC = () => {
         </div>
 
         {/* Real Metrics Strip */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <div className="rounded-2xl liquid-acrylic-tile p-3.5">
             <span className="text-[11px] font-semibold text-[#5A6275] dark:text-[#9AA3B8] flex items-center gap-1.5">
               <Users className="w-3.5 h-3.5 text-emerald-500" />
@@ -242,6 +245,21 @@ export const AdminLiveSessionsPanel: React.FC = () => {
               <span className="text-xs font-semibold text-[#5A6275] dark:text-[#9AA3B8] ml-1.5">
                 / {devices.length} total
               </span>
+            </p>
+          </div>
+
+          <div className="rounded-2xl liquid-acrylic-tile p-3.5">
+            <span className="text-[11px] font-semibold text-[#5A6275] dark:text-[#9AA3B8] flex items-center gap-1.5">
+              <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
+              <span>Direct Devices (Anti-Proxy)</span>
+            </span>
+            <p className="text-xl sm:text-2xl font-extrabold font-mono text-emerald-600 dark:text-emerald-400 mt-1">
+              {verifiedDirectCount}
+              {flaggedOrBlockedCount > 0 && (
+                <span className="text-xs font-bold text-rose-600 ml-1.5">
+                  · {flaggedOrBlockedCount} flagged
+                </span>
+              )}
             </p>
           </div>
 
@@ -292,14 +310,20 @@ export const AdminLiveSessionsPanel: React.FC = () => {
                   className="rounded-2xl liquid-acrylic-tile p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
                 >
                   <div className="flex items-start gap-3 min-w-0">
-                    <div className="relative mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-black/[0.05] dark:bg-white/[0.08] border border-black/[0.08] dark:border-white/[0.12]">
-                      {isMobileDevice ? (
+                    <div className="relative mt-0.5 flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-black/[0.05] dark:bg-white/[0.08] border border-black/[0.08] dark:border-white/[0.12] overflow-hidden">
+                      {dev.avatarDataUrl ? (
+                        <img
+                          src={dev.avatarDataUrl}
+                          alt={dev.customName || dev.deviceName}
+                          className="w-full h-full object-cover object-center"
+                        />
+                      ) : isMobileDevice ? (
                         <Smartphone className="w-4 h-4 text-sky-600 dark:text-sky-400" />
                       ) : (
                         <Laptop className="w-4 h-4 text-sky-600 dark:text-sky-400" />
                       )}
                       <span
-                        className="absolute -top-1 -right-1 flex h-3 w-3"
+                        className="absolute bottom-0 right-0 flex h-3 w-3"
                         title={online ? 'Live Now' : 'Offline'}
                       >
                         {online && (
@@ -337,18 +361,39 @@ export const AdminLiveSessionsPanel: React.FC = () => {
                           />
                           <span>{online ? 'Live' : 'Offline'}</span>
                         </span>
-                        <span
-                          className={`inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-bold border ${
-                            dev.uiMode === 'pending'
-                              ? 'bg-slate-500/15 border-slate-500/30 text-slate-600 dark:text-slate-300'
-                              : 'bg-sky-500/12 border-sky-500/30 text-sky-700 dark:text-sky-300'
-                          }`}
-                        >
-                          {dev.uiMode === 'pending' ? 'Welcome' : 'Clean UI'}
-                        </span>
+                        {dev.proxyStatus === 'blocked' ? (
+                          <span
+                            title={dev.proxyReason || 'Proxy or spoofing blocked'}
+                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold border bg-rose-500/15 border-rose-500/30 text-rose-700 dark:text-rose-300"
+                          >
+                            <ShieldAlert className="w-3 h-3" />
+                            <span>Proxy Blocked</span>
+                          </span>
+                        ) : dev.proxyStatus === 'flagged' ? (
+                          <span
+                            title={dev.proxyReason || 'Suspicious connection signal'}
+                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold border bg-amber-500/15 border-amber-500/30 text-amber-700 dark:text-amber-300"
+                          >
+                            <ShieldAlert className="w-3 h-3" />
+                            <span>Proxy Flagged</span>
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold border bg-emerald-500/10 border-emerald-500/25 text-emerald-700 dark:text-emerald-300">
+                            <ShieldCheck className="w-3 h-3" />
+                            <span>Verified Direct</span>
+                          </span>
+                        )}
                       </div>
 
                       <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-[#5A6275] dark:text-[#9AA3B8]">
+                        {typeof dev.age === 'number' && (
+                          <>
+                            <span className="font-semibold text-slate-700 dark:text-slate-200">
+                              Age {dev.age}
+                            </span>
+                            <span aria-hidden="true">·</span>
+                          </>
+                        )}
                         <span>{dev.os}</span>
                         <span aria-hidden="true">·</span>
                         <span>{dev.browser}</span>

@@ -72,20 +72,13 @@ const LecturePreviewRowInner: React.FC<LecturePreviewRowProps> = ({
 
   return (
     <motion.div
-      initial={isLowEndDevice ? { opacity: 0, scale: 0.95 } : { opacity: 0, scale: 0.92, y: 10 }}
-      animate={{ opacity: 1, scale: 1, y: 0 }}
-      transition={
-        isLowEndDevice
-          ? { duration: 0.12, delay: Math.min(index, 5) * 0.012, ease: [0.2, 0.9, 0.25, 1] }
-          : {
-              type: 'spring',
-              stiffness: 560,
-              damping: 29,
-              mass: 0.55,
-              delay: Math.min(index, 5) * 0.015
-            }
-      }
-      whileTap={{ scale: 0.968, transition: { duration: 0.05 } }}
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      transition={{
+        duration: isLowEndDevice ? 0.08 : 0.11,
+        delay: Math.min(index, 4) * 0.008,
+        ease: [0.2, 0.9, 0.25, 1]
+      }}
       role="button"
       tabIndex={0}
       aria-label={`Play lecture ${material.title}`}

@@ -16,7 +16,7 @@ import { isSlowConnection } from './networkAdaptation';
 const DURATION_IDB_NAME = 'sapro_video_durations_v1';
 const DURATION_IDB_STORE = 'durations';
 const DURATION_TTL_MS = 30 * 24 * 60 * 60 * 1000; // 30 days
-const MAX_CONCURRENT_DURATION_PROBES = 5;
+const MAX_CONCURRENT_DURATION_PROBES = 2;
 const FAILED_RETRY_COOLDOWN_MS = 30_000;
 
 interface StoredDurationRecord {

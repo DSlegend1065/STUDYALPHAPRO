@@ -59,17 +59,37 @@ export interface ServerSiteStatePayload {
   customFoldersUpdatedAtMs?: number;
   overlayMaterials?: StudyMaterial[];
   deletedIds?: string[];
+  lectureAlerts?: Array<{
+    id: string;
+    materialId: string;
+    title: string;
+    subjectId: string;
+    thumbnailUrl?: string;
+    timestamp: number;
+  }>;
 }
 
-// Keep admin session token strictly in JS memory (never localStorage/sessionStorage)
+const ADMIN_TOKEN_SESSION_KEY = 'sapro_admin_bearer_token_v1';
+const ADMIN_TOKEN_EXP_SESSION_KEY = 'sapro_admin_bearer_exp_v1';
+
+// Keep admin session token in JS memory + tab sessionStorage so HMR or brief reloads do not drop server sync
 let inMemoryAdminToken: string | null = null;
 let inMemoryTokenExpiresAtMs = 0;
 
 export function getAdminBearerToken(): string | null {
+  if (!inMemoryAdminToken && typeof window !== 'undefined') {
+    try {
+      const storedToken = sessionStorage.getItem(ADMIN_TOKEN_SESSION_KEY);
+      const storedExp = Number(sessionStorage.getItem(ADMIN_TOKEN_EXP_SESSION_KEY) || '0');
+      if (storedToken) {
+        inMemoryAdminToken = storedToken;
+        inMemoryTokenExpiresAtMs = Number.isFinite(storedExp) ? storedExp : 0;
+      }
+    } catch {}
+  }
   if (!inMemoryAdminToken) return null;
   if (inMemoryTokenExpiresAtMs > 0 && Date.now() >= inMemoryTokenExpiresAtMs) {
-    inMemoryAdminToken = null;
-    inMemoryTokenExpiresAtMs = 0;
+    clearAdminBearerToken();
     return null;
   }
   return inMemoryAdminToken;
@@ -78,6 +98,12 @@ export function getAdminBearerToken(): string | null {
 export function clearAdminBearerToken(): void {
   inMemoryAdminToken = null;
   inMemoryTokenExpiresAtMs = 0;
+  if (typeof window !== 'undefined') {
+    try {
+      sessionStorage.removeItem(ADMIN_TOKEN_SESSION_KEY);
+      sessionStorage.removeItem(ADMIN_TOKEN_EXP_SESSION_KEY);
+    } catch {}
+  }
 }
 
 export async function unlockAdminSessionOnServer(
@@ -123,6 +149,12 @@ export async function unlockAdminSessionOnServer(
           typeof data.expiresAtMs === 'number'
             ? data.expiresAtMs
             : Date.now() + 23 * 60 * 60 * 1000;
+        if (typeof window !== 'undefined') {
+          try {
+            sessionStorage.setItem(ADMIN_TOKEN_SESSION_KEY, data.token);
+            sessionStorage.setItem(ADMIN_TOKEN_EXP_SESSION_KEY, String(inMemoryTokenExpiresAtMs));
+          } catch {}
+        }
       }
       return { reachedServer: true, ok: true };
     }
@@ -165,6 +197,10 @@ export async function syncAdminSiteStateRequest<T = Record<string, unknown>>(
     );
 
     const ct = (resp.headers.get('content-type') || '').toLowerCase();
+    if (resp.status === 401) {
+      clearAdminBearerToken();
+      return { ok: false, syncedServer: false };
+    }
     if (!resp.ok || !ct.includes('application/json')) {
       return { ok: false, syncedServer: false };
     }
@@ -231,6 +267,8 @@ export function subscribeServerSiteState(
   let backoffUntilMs = 0;
   let consecutiveFailures = 0;
   let lastFocusPollMs = 0;
+  let sseReconnectTimer: number | null = null;
+  let sseErrorCount = 0;
 
   const handlePayload = (payload: ServerSiteStatePayload | null) => {
     if (!active) return;
@@ -253,31 +291,55 @@ export function subscribeServerSiteState(
 
   void fetchServerSiteState().then(handlePayload);
 
-  let sseErrorCount = 0;
-  try {
-    const base = resolveLiveVoiceApiBase();
-    sse = new EventSource(`${base}/api/site-state/events`);
-    sse.addEventListener('site-state', (ev) => {
-      sseConnected = true;
-      sseErrorCount = 0;
+  const scheduleSseReconnect = () => {
+    if (!active || sseReconnectTimer !== null) return;
+    const delayMs = Math.min(30_000, 3_000 * Math.pow(2, Math.min(sseErrorCount, 3)));
+    sseReconnectTimer = window.setTimeout(() => {
+      sseReconnectTimer = null;
+      if (active) connectSse();
+    }, delayMs);
+  };
+
+  const connectSse = () => {
+    if (!active) return;
+    if (sse) {
       try {
-        const parsed = JSON.parse((ev as MessageEvent).data) as ServerSiteStatePayload;
-        handlePayload(parsed);
+        sse.close();
       } catch {}
-    });
-    sse.onerror = () => {
-      sseConnected = false;
-      sseErrorCount += 1;
-      if (sseErrorCount >= 2 && sse) {
+      sse = null;
+    }
+    try {
+      const base = resolveLiveVoiceApiBase();
+      const source = new EventSource(`${base}/api/site-state/events`);
+      sse = source;
+      source.addEventListener('site-state', (ev) => {
+        if (!active) return;
+        sseConnected = true;
+        sseErrorCount = 0;
         try {
-          sse.close();
+          const parsed = JSON.parse((ev as MessageEvent).data) as ServerSiteStatePayload;
+          handlePayload(parsed);
         } catch {}
-        sse = null;
-      }
-    };
-  } catch {
-    sse = null;
-  }
+      });
+      source.onerror = () => {
+        sseConnected = false;
+        sseErrorCount += 1;
+        if (sseErrorCount >= 2 && sse === source) {
+          try {
+            source.close();
+          } catch {}
+          sse = null;
+          scheduleSseReconnect();
+        }
+      };
+    } catch {
+      sse = null;
+      sseErrorCount += 1;
+      scheduleSseReconnect();
+    }
+  };
+
+  connectSse();
 
   const pollIfNeeded = () => {
     if (!active || document.visibilityState === 'hidden') return;
@@ -286,11 +348,14 @@ export function subscribeServerSiteState(
     void fetchServerSiteState(lastRevision).then(handlePayload);
   };
 
-  const pollTimer = window.setInterval(pollIfNeeded, 30_000);
+  const pollTimer = window.setInterval(pollIfNeeded, 15_000);
   const onFocusOrVisible = () => {
     if (document.visibilityState === 'hidden') return;
+    if (!sse || sse.readyState === EventSource.CLOSED) {
+      connectSse();
+    }
     if (Date.now() < backoffUntilMs) return;
-    if (Date.now() - lastFocusPollMs < 15_000) return;
+    if (Date.now() - lastFocusPollMs < 8_000) return;
     lastFocusPollMs = Date.now();
     void fetchServerSiteState(lastRevision).then(handlePayload);
   };
@@ -301,6 +366,10 @@ export function subscribeServerSiteState(
   return () => {
     active = false;
     window.clearInterval(pollTimer);
+    if (sseReconnectTimer !== null) {
+      window.clearTimeout(sseReconnectTimer);
+      sseReconnectTimer = null;
+    }
     window.removeEventListener('focus', onFocusOrVisible);
     document.removeEventListener('visibilitychange', onFocusOrVisible);
     if (sse) {

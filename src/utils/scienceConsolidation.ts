@@ -136,14 +136,14 @@ const LANGUAGE_TRACKS_BY_PARENT: Record<'hindi' | 'english' | 'sanskrit', Langua
       parentBaseKey: 'english',
       title: 'English A',
       code: 'ENG-A',
-      subtitle: 'Course A · First Flight, Literature & Grammar'
+      subtitle: 'Course A · Literature & Grammar'
     },
     {
       id: 'english_b',
       parentBaseKey: 'english',
       title: 'English B',
       code: 'ENG-B',
-      subtitle: 'Course B · Footprints, Writing Skills & Practice'
+      subtitle: 'Course B · Literature & Grammar'
     }
   ],
   sanskrit: [
@@ -170,11 +170,15 @@ export type LanguageCourseSectionId =
   | 'hindi_a_kshitij'
   | 'hindi_b_sanchayan'
   | 'hindi_b_grammar'
-  | 'hindi_b_sparsh';
+  | 'hindi_b_sparsh'
+  | 'english_a_literature'
+  | 'english_a_grammar'
+  | 'english_b_literature'
+  | 'english_b_grammar';
 
 export interface LanguageCourseSectionMeta {
   id: LanguageCourseSectionId;
-  parentTrackId: 'hindi_a' | 'hindi_b';
+  parentTrackId: 'hindi_a' | 'hindi_b' | 'english_a' | 'english_b';
   title: string;
   code: string;
   subtitle: string;
@@ -225,6 +229,38 @@ const COURSE_SECTIONS_BY_TRACK: Partial<Record<LanguageCourseTrackId, LanguageCo
       title: 'Sparsh',
       code: 'HIN-B-SPARSH',
       subtitle: 'Sparsh · स्पर्श गद्य, काव्य & प्रश्नोत्तर'
+    }
+  ],
+  english_a: [
+    {
+      id: 'english_a_literature',
+      parentTrackId: 'english_a',
+      title: 'Literature',
+      code: 'ENG-A-LIT',
+      subtitle: 'Literature · Prose, Poetry & Chapters'
+    },
+    {
+      id: 'english_a_grammar',
+      parentTrackId: 'english_a',
+      title: 'Grammar',
+      code: 'ENG-A-GRAMMAR',
+      subtitle: 'Grammar · Poetic Devices, Analytical Paragraph & Hello English'
+    }
+  ],
+  english_b: [
+    {
+      id: 'english_b_literature',
+      parentTrackId: 'english_b',
+      title: 'Literature',
+      code: 'ENG-B-LIT',
+      subtitle: 'Literature · Prose, Poetry & Chapters'
+    },
+    {
+      id: 'english_b_grammar',
+      parentTrackId: 'english_b',
+      title: 'Grammar',
+      code: 'ENG-B-GRAMMAR',
+      subtitle: 'Grammar · Poetic Devices, Analytical Paragraph & Hello English'
     }
   ]
 };
@@ -422,6 +458,12 @@ export function detectExplicitLanguageCourseTrack(
   if (LANGUAGE_TRACK_PATTERNS.englishA.test(normalized)) {
     return 'english_a';
   }
+  if (ENGLISH_B_LITERATURE_CHAPTER_PATTERN.test(normalized)) {
+    return 'english_b';
+  }
+  if (ENGLISH_A_LITERATURE_CHAPTER_PATTERN.test(normalized)) {
+    return 'english_a';
+  }
   if (LANGUAGE_TRACK_PATTERNS.sanskritShemushi.test(normalized)) {
     return 'sanskrit_shemushi';
   }
@@ -472,7 +514,9 @@ export function getLanguageCourseTrackMeta(
   }
   const sec = getLanguageCourseSectionMeta(clean);
   if (sec) {
-    const parentTrack = LANGUAGE_TRACKS_BY_PARENT.hindi.find((t) => t.id === sec.parentTrackId);
+    const parentTrack = Object.values(LANGUAGE_TRACKS_BY_PARENT)
+      .flat()
+      .find((t) => t.id === sec.parentTrackId);
     if (parentTrack) {
       return {
         ...parentTrack,
@@ -527,9 +571,21 @@ const HINDI_B_SANCHAYAN_CHAPTER_PATTERN =
 const HINDI_B_SPARSH_CHAPTER_PATTERN =
   /\b(sparsh|sakhi|kabir|meera|manushyata|parvat\s+pradesh|top|kar\s+chale\s+hum|aatmatran|bade\s+bhai\s+sahab|diary\s+ka\s+ek\s+panna|tatara\s+vamiro|tisri\s+kasam|ab\s+kahan\s+doosre|patjhar|kartoos)\b/;
 
+const ENGLISH_GRAMMAR_PATTERN =
+  /\b(grammar|poetic\s+devices?|literary\s+devices?|hello\s+english|analytical\s+paragraph|paragraph\s+writing|letter\s+writing|(?:formal|informal|enquiry|inquiry|complaint|placing\s+order|order|editorial|business|official)\s+letter|letter\s+to\s+(?:the\s+)?editor|tenses|modals|determiners|reported\s+speech|narration|subject\s+verb\s+concord|clauses|editing|omission|gap\s+filling|integrated\s+grammar|unseen\s+passage|reading\s+comprehension|discursive\s+passage|case\s+based\s+passage|writing\s+skills?|writing\s+section)\b/;
+
+const ENGLISH_LITERATURE_PATTERN =
+  /\b(literature|prose|poetry|poem|poems)\b/;
+
+const ENGLISH_B_LITERATURE_CHAPTER_PATTERN =
+  /\b(two\s+gentlemen\s+of\s+verona|gentlemen\s+of\s+verona|mrs\.?\s*packletide|packletide|a\s+shady\s+plot|shady\s+plot|patol\s+babu|virtually\s+true|frog\s+and\s+the\s+nightingale|not\s+marble|ozymandias|rime\s+of\s+the\s+ancient\s+mariner|ancient\s+mariner|julius\s+caesar|dear\s+departed|the\s+letter(?!\s+to\s+god))\b/;
+
+const ENGLISH_A_LITERATURE_CHAPTER_PATTERN =
+  /\b(a\s+letter\s+to\s+god|letter\s+to\s+god|nelson\s+mandela|long\s+walk\s+to\s+freedom|two\s+stories\s+about\s+flying|black\s+aeroplane|from\s+the\s+diary\s+of\s+anne\s+frank|anne\s+frank|glimpses\s+of\s+india|baker\s+from\s+goa|coorg|tea\s+from\s+assam|mijbil|madam\s+rides\s+the\s+bus|valli|sermon\s+at\s+benares|the\s+proposal|lomov|triumph\s+of\s+surgery|tricki|thief.?s\s+story|hari\s+singh|midnight\s+visitor|ausable|question\s+of\s+trust|horace\s+danby|footprints\s+without\s+feet|griffin|making\s+of\s+a\s+scientist|ebright|the\s+necklace|matilda|bholi|book\s+that\s+saved\s+the\s+earth|dust\s+of\s+snow|fire\s+and\s+ice|tiger\s+in\s+the\s+zoo|how\s+to\s+tell\s+wild\s+animals|ball\s+poem|amanda|the\s+trees|custard\s+the\s+dragon|anne\s+gregory)\b/;
+
 export function detectExplicitLanguageCourseSection(
   rawValue: string | undefined | null,
-  parentTrack: 'hindi_a' | 'hindi_b'
+  parentTrack: 'hindi_a' | 'hindi_b' | 'english_a' | 'english_b'
 ): LanguageCourseSectionId | null {
   const normalized = normalizePhraseForLanguageCheck(rawValue);
   if (!normalized) return null;
@@ -541,9 +597,31 @@ export function detectExplicitLanguageCourseSection(
     return null;
   }
 
-  if (HINDI_B_SANCHAYAN_CHAPTER_PATTERN.test(normalized)) return 'hindi_b_sanchayan';
-  if (HINDI_GRAMMAR_PATTERN.test(normalized)) return 'hindi_b_grammar';
-  if (HINDI_B_SPARSH_CHAPTER_PATTERN.test(normalized)) return 'hindi_b_sparsh';
+  if (parentTrack === 'hindi_b') {
+    if (HINDI_B_SANCHAYAN_CHAPTER_PATTERN.test(normalized)) return 'hindi_b_sanchayan';
+    if (HINDI_GRAMMAR_PATTERN.test(normalized)) return 'hindi_b_grammar';
+    if (HINDI_B_SPARSH_CHAPTER_PATTERN.test(normalized)) return 'hindi_b_sparsh';
+    return null;
+  }
+
+  if (parentTrack === 'english_a') {
+    if (ENGLISH_GRAMMAR_PATTERN.test(normalized)) return 'english_a_grammar';
+    if (
+      ENGLISH_LITERATURE_PATTERN.test(normalized) ||
+      ENGLISH_A_LITERATURE_CHAPTER_PATTERN.test(normalized)
+    ) {
+      return 'english_a_literature';
+    }
+    return null;
+  }
+
+  if (ENGLISH_GRAMMAR_PATTERN.test(normalized)) return 'english_b_grammar';
+  if (
+    ENGLISH_LITERATURE_PATTERN.test(normalized) ||
+    ENGLISH_B_LITERATURE_CHAPTER_PATTERN.test(normalized)
+  ) {
+    return 'english_b_literature';
+  }
   return null;
 }
 
@@ -580,8 +658,25 @@ export function resolveMaterialLanguageCourseTrack(
   ) {
     return 'hindi_b';
   }
-  if (parentKey === 'english' && (explicitCat === 'english_a' || explicitCat === 'english_b')) {
-    return explicitCat;
+  // Honor explicit Literature / Grammar section IDs directly so migrated and new uploads never double-swap.
+  if (
+    parentKey === 'english' &&
+    (explicitCat === 'english_a_literature' || explicitCat === 'english_a_grammar')
+  ) {
+    return 'english_a';
+  }
+  if (
+    parentKey === 'english' &&
+    (explicitCat === 'english_b_literature' || explicitCat === 'english_b_grammar')
+  ) {
+    return 'english_b';
+  }
+  // Legacy English Course A/B folders had their contents swapped; remap legacy bare IDs to their true track.
+  if (parentKey === 'english' && explicitCat === 'english_a') {
+    return 'english_b';
+  }
+  if (parentKey === 'english' && explicitCat === 'english_b') {
+    return 'english_a';
   }
   if (
     parentKey === 'sanskrit' &&
@@ -622,7 +717,12 @@ export function resolveMaterialCourseSection(
   customFolders: CustomFolderParentHint[] = []
 ): LanguageCourseSectionId | null {
   const parentTrack = resolveMaterialLanguageCourseTrack(mat, customFolders);
-  if (parentTrack !== 'hindi_a' && parentTrack !== 'hindi_b') {
+  if (
+    parentTrack !== 'hindi_a' &&
+    parentTrack !== 'hindi_b' &&
+    parentTrack !== 'english_a' &&
+    parentTrack !== 'english_b'
+  ) {
     return null;
   }
 
@@ -639,6 +739,19 @@ export function resolveMaterialCourseSection(
         HINDI_A_KRITIKA_CHAPTER_PATTERN.test(normalizedText)
       ) {
         return 'hindi_a_kritika';
+      }
+    }
+    if (
+      (parentTrack === 'english_a' || parentTrack === 'english_b') &&
+      (exactSec.id === 'english_a_literature' || exactSec.id === 'english_b_literature')
+    ) {
+      const normalizedText = normalizePhraseForLanguageCheck(combinedText);
+      if (
+        normalizedText &&
+        !/\bliterature\b/.test(normalizedText) &&
+        ENGLISH_GRAMMAR_PATTERN.test(normalizedText)
+      ) {
+        return parentTrack === 'english_a' ? 'english_a_grammar' : 'english_b_grammar';
       }
     }
     return exactSec.id;
@@ -658,7 +771,70 @@ export function resolveMaterialCourseSection(
   const fromText = detectExplicitLanguageCourseSection(combinedText, parentTrack);
   if (fromText) return fromText;
 
-  return parentTrack === 'hindi_a' ? 'hindi_a_kshitij' : 'hindi_b_sparsh';
+  if (parentTrack === 'hindi_a') return 'hindi_a_kshitij';
+  if (parentTrack === 'hindi_b') return 'hindi_b_sparsh';
+  if (parentTrack === 'english_a') return 'english_a_literature';
+  return 'english_b_literature';
+}
+
+export function isSharedEnglishGrammarSection(
+  sectionId: string | undefined | null
+): boolean {
+  const clean = (sectionId || '').trim().toLowerCase();
+  return clean === 'english_a_grammar' || clean === 'english_b_grammar';
+}
+
+export function isEnglishGrammarContentMaterial(
+  mat: {
+    subjectId?: string | null;
+    categoryFolderId?: string | null;
+    title?: string | null;
+    chapter?: string | null;
+    description?: string | null;
+  }
+): boolean {
+  const combinedText = `${mat.title || ''} ${mat.chapter || ''} ${mat.description || ''}`;
+  const normalizedText = normalizePhraseForLanguageCheck(combinedText);
+  return Boolean(normalizedText && ENGLISH_GRAMMAR_PATTERN.test(normalizedText));
+}
+
+export function doesMaterialMatchCourseSection(
+  mat: {
+    subjectId?: string | null;
+    categoryFolderId?: string | null;
+    title?: string | null;
+    chapter?: string | null;
+    description?: string | null;
+  },
+  sectionId: LanguageCourseSectionId,
+  customFolders: CustomFolderParentHint[] = []
+): boolean {
+  const resolved = resolveMaterialCourseSection(mat, customFolders);
+  if (!resolved) return false;
+  if (isSharedEnglishGrammarSection(sectionId)) {
+    return isSharedEnglishGrammarSection(resolved);
+  }
+  return resolved === sectionId;
+}
+
+export function doesMaterialMatchCourseTrack(
+  mat: {
+    subjectId?: string | null;
+    categoryFolderId?: string | null;
+    title?: string | null;
+    chapter?: string | null;
+    description?: string | null;
+  },
+  trackId: LanguageCourseTrackId,
+  customFolders: CustomFolderParentHint[] = []
+): boolean {
+  if (trackId === 'english_a' || trackId === 'english_b') {
+    const resolvedSec = resolveMaterialCourseSection(mat, customFolders);
+    if (isSharedEnglishGrammarSection(resolvedSec)) {
+      return true;
+    }
+  }
+  return resolveMaterialLanguageCourseTrack(mat, customFolders) === trackId;
 }
 
 export function resolveMaterialCategoryFolderId(

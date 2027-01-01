@@ -1960,11 +1960,12 @@ html[data-ui-mode="sudharshan"] .solid-liquid-glass-dock,
   background: rgba(255, 255, 255, 0.96);
   border: 1px solid #e6f3eb;
   box-shadow:
-    0 8px 26px -12px rgba(15, 23, 42, 0.08),
-    0 2px 8px -3px rgba(22, 163, 74, 0.06);
+    0 6px 18px -10px rgba(15, 23, 42, 0.08),
+    0 2px 6px -3px rgba(22, 163, 74, 0.05);
   transition:
-    transform 75ms cubic-bezier(0.2, 0.9, 0.25, 1),
-    background-color 120ms ease-out,
+    translate 75ms cubic-bezier(0.2, 0.9, 0.25, 1),
+    scale 75ms cubic-bezier(0.2, 0.9, 0.25, 1),
+    background-color 110ms ease-out,
     border-color 90ms ease-out;
 }
 
@@ -1972,14 +1973,11 @@ html[data-ui-mode="sudharshan"] .solid-liquid-glass-dock,
   .nt-web-card:hover {
     background: #ffffff;
     border-color: #86efac;
-    box-shadow:
-      0 14px 32px -12px rgba(22, 163, 74, 0.18),
-      0 2px 8px -2px rgba(15, 23, 42, 0.05);
   }
 }
 
 .nt-web-card:active {
-  transform: scale3d(0.968, 0.968, 1);
+  scale: 0.985;
 }
 
 .nt-web-input {
@@ -2064,19 +2062,21 @@ html[data-ui-mode="sudharshan"] .solid-liquid-glass-dock,
   position: relative;
   background: #ffffff;
   border: 1px solid #d5e6fe;
-  box-shadow: 0 3px 12px -5px rgba(37, 99, 235, 0.11);
-  transition: border-color 65ms ease-out;
+  box-shadow: 0 3px 10px -5px rgba(37, 99, 235, 0.1);
+  transition:
+    translate 75ms cubic-bezier(0.2, 0.9, 0.25, 1),
+    scale 75ms cubic-bezier(0.2, 0.9, 0.25, 1),
+    border-color 65ms ease-out;
 }
 
 @media (any-hover: hover) {
   .sapro-web-card:hover {
     border-color: #60a5fa;
-    box-shadow: 0 10px 26px -12px rgba(37, 99, 235, 0.28);
   }
 }
 
 .sapro-web-card:active {
-  transform: scale3d(0.968, 0.968, 1);
+  scale: 0.985;
 }
 
 .sapro-web-input {
@@ -3128,30 +3128,23 @@ html[data-3d-effects="on"] .ui-choice-3d-card {
     transition-property: translate, scale, border-color !important;
     transition-duration: 75ms, 75ms, 60ms !important;
     transition-timing-function: cubic-bezier(0.2, 0.9, 0.25, 1) !important;
-    will-change: translate, scale;
   }
 
   .sapro-hover-scope > *:hover {
-    translate: 0 -3px !important;
-    scale: 1.016 !important;
+    translate: 0 -2px !important;
+    scale: 1.01 !important;
     z-index: 30 !important;
-    box-shadow:
-      0 0 0 2px rgba(59, 130, 246, 0.26),
-      0 0 18px 5px rgba(59, 130, 246, 0.28),
-      0 12px 24px -10px rgba(15, 23, 42, 0.2) !important;
+    box-shadow: 0 10px 22px -10px rgba(37, 99, 235, 0.22) !important;
   }
 
   .sapro-hover-scope > .nt-web-card:hover {
-    box-shadow:
-      0 0 0 1.5px rgba(34, 197, 94, 0.34),
-      0 0 18px 2px rgba(22, 163, 74, 0.16),
-      0 14px 28px -12px rgba(22, 163, 74, 0.2) !important;
+    box-shadow: 0 10px 22px -10px rgba(22, 163, 74, 0.18) !important;
   }
 
   .sapro-hover-scope > *:active {
-    scale: 0.968 !important;
-    translate: 0 1px !important;
-    transition-duration: 50ms !important;
+    scale: 0.985 !important;
+    translate: 0 0 !important;
+    transition-duration: 45ms !important;
   }
 }
 

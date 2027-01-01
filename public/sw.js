@@ -1,5 +1,5 @@
 // Service Worker for Persistent Live Class Push Notifications & Instant DP Caching
-const CACHE_NAME = 'study-alpha-v20';
+const CACHE_NAME = 'study-alpha-v21';
 const ASSETS_TO_CACHE = [
   '/manifest.json',
   '/thunder-logo.svg',
@@ -96,13 +96,35 @@ self.addEventListener('fetch', (event) => {
   );
 });
 
+function resolveSafeSwIcon(rawUrl) {
+  if (typeof rawUrl !== 'string') return '/pwa-192x192.png';
+  const trimmed = rawUrl.trim();
+  if (!trimmed || trimmed.length > 2048) return '/pwa-192x192.png';
+  if (/\.svg(\?|$)/i.test(trimmed)) return '/pwa-192x192.png';
+  if (/^(https?:\/\/|\/)/i.test(trimmed)) return trimmed;
+  return '/pwa-192x192.png';
+}
+
+function showSwNotificationSafe(title, options) {
+  return self.registration.showNotification(title, options).catch(() => {
+    const minimalOptions = {
+      body: options && options.body ? options.body : 'Tap to open in Study Alpha pro.',
+      icon: '/pwa-192x192.png',
+      badge: '/pwa-192x192.png',
+      tag: (options && options.tag) || 'sapro_alert_' + Date.now(),
+      data: (options && options.data) || { url: '/' }
+    };
+    return self.registration.showNotification(title, minimalOptions).catch(() => {});
+  });
+}
+
 // Push Event: Handle server push notifications
 self.addEventListener('push', (event) => {
   let data = {
-    title: '🔴 LIVE CLASS ALERT!',
+    title: 'LIVE CLASS ALERT!',
     body: 'A new live class is starting now. Tap to join!',
-    icon: '/thunder-logo.svg',
-    badge: '/thunder-logo.svg',
+    icon: '/pwa-192x192.png',
+    badge: '/pwa-192x192.png',
     tag: 'live_class_' + Date.now(),
     data: { url: '/' }
   };
@@ -118,22 +140,20 @@ self.addEventListener('push', (event) => {
 
   const options = {
     body: data.body,
-    icon: data.icon || '/thunder-logo.svg',
-    badge: data.badge || '/thunder-logo.svg',
+    icon: resolveSafeSwIcon(data.icon),
+    badge: '/pwa-192x192.png',
     tag: data.tag || 'live_class_' + Date.now(),
     requireInteraction: true,
     renotify: true,
     vibrate: [200, 100, 200, 100, 200],
     data: data.data || { url: data.meetUrl || '/' },
     actions: [
-      { action: 'open', title: '📹 Join Lecture' },
+      { action: 'open', title: 'Open Lecture' },
       { action: 'dismiss', title: 'Dismiss' }
     ]
   };
 
-  event.waitUntil(
-    self.registration.showNotification(data.title, options)
-  );
+  event.waitUntil(showSwNotificationSafe(data.title, options));
 });
 
 // Notification Click Event
@@ -142,22 +162,21 @@ self.addEventListener('notificationclick', (event) => {
 
   if (event.action === 'dismiss') return;
 
-  const targetUrl = event.notification.data?.meetUrl || event.notification.data?.url || '/';
+  const targetUrl =
+    (event.notification.data && (event.notification.data.meetUrl || event.notification.data.url)) || '/';
 
   event.waitUntil(
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clientList) => {
-      // Focus existing tab if open
       for (const client of clientList) {
         if ('focus' in client && client.url) {
           client.focus();
           client.postMessage({
             type: 'LIVE_NOTIFICATION_CLICK',
-            payload: event.notification.data
+            payload: { ...(event.notification.data || {}), url: targetUrl }
           });
           return;
         }
       }
-      // Otherwise open a new window
       if (self.clients.openWindow) {
         return self.clients.openWindow(targetUrl);
       }
@@ -170,18 +189,23 @@ self.addEventListener('message', (event) => {
   if (!event.data) return;
 
   if (event.data.type === 'SHOW_NOTIFICATION' && event.data.payload) {
-    const { title, body, customImageUrl, meetUrl, classroomUrl, id } = event.data.payload;
-    const isLectureAlert = typeof id === 'string' && id.startsWith('lecture_');
+    const { title, body, customImageUrl, meetUrl, classroomUrl, id, materialId } = event.data.payload;
+    const isLectureAlert = typeof id === 'string' && (id.startsWith('lecture_') || id.startsWith('lecnotif_'));
     const isWelcomeAlert = typeof id === 'string' && (id.startsWith('sub_ok_') || id.startsWith('welcome_'));
     const options = {
-      body: body || 'Live class started! Tap to join.',
-      icon: customImageUrl || '/thunder-logo.svg',
-      badge: '/thunder-logo.svg',
+      body: body || 'New study update available! Tap to open.',
+      icon: resolveSafeSwIcon(customImageUrl),
+      badge: '/pwa-192x192.png',
       tag: id || 'live_class_' + Date.now(),
       requireInteraction: !isWelcomeAlert,
       renotify: true,
       vibrate: [200, 100, 200],
-      data: { meetUrl: classroomUrl || meetUrl || '/', id },
+      data: {
+        meetUrl: classroomUrl || meetUrl || '/',
+        url: classroomUrl || meetUrl || '/',
+        id,
+        materialId: materialId || undefined
+      },
       actions: isWelcomeAlert
         ? [{ action: 'open', title: 'Open App' }]
         : [
@@ -190,6 +214,6 @@ self.addEventListener('message', (event) => {
           ]
     };
 
-    self.registration.showNotification(title || 'LIVE NOW', options);
+    event.waitUntil(showSwNotificationSafe(title || 'Study Alpha pro', options));
   }
 });

@@ -7,9 +7,10 @@
 import { StudyMaterial } from '../types';
 
 const DB_NAME = 'StudyAlphaProCacheDB_v1';
-const DB_VERSION = 1;
+const DB_VERSION = 2;
 const STORE_MATERIALS = 'materials_cache';
 const STORE_META = 'metadata_cache';
+const STORE_IDENTITY_KV = 'identity_kv';
 
 interface CacheMetadata {
   key: string;
@@ -33,6 +34,9 @@ function openDatabase(): Promise<IDBDatabase | null> {
         }
         if (!db.objectStoreNames.contains(STORE_META)) {
           db.createObjectStore(STORE_META, { keyPath: 'key' });
+        }
+        if (!db.objectStoreNames.contains(STORE_IDENTITY_KV)) {
+          db.createObjectStore(STORE_IDENTITY_KV, { keyPath: 'key' });
         }
       };
 
@@ -159,5 +163,51 @@ export async function getCacheMetadataFromIndexedDB(): Promise<CacheMetadata | n
     });
   } catch {
     return null;
+  }
+}
+
+export async function getIdentityKv<T = unknown>(key: string): Promise<T | null> {
+  if (!key) return null;
+  try {
+    const db = await openDatabase();
+    if (!db || !db.objectStoreNames.contains(STORE_IDENTITY_KV)) return null;
+
+    return new Promise((resolve) => {
+      try {
+        const tx = db.transaction(STORE_IDENTITY_KV, 'readonly');
+        const store = tx.objectStore(STORE_IDENTITY_KV);
+        const req = store.get(key);
+        req.onsuccess = () => {
+          resolve(req.result ? ((req.result as { value?: T }).value ?? null) : null);
+        };
+        req.onerror = () => resolve(null);
+      } catch {
+        resolve(null);
+      }
+    });
+  } catch {
+    return null;
+  }
+}
+
+export async function setIdentityKv(key: string, value: unknown): Promise<boolean> {
+  if (!key) return false;
+  try {
+    const db = await openDatabase();
+    if (!db || !db.objectStoreNames.contains(STORE_IDENTITY_KV)) return false;
+
+    return new Promise((resolve) => {
+      try {
+        const tx = db.transaction(STORE_IDENTITY_KV, 'readwrite');
+        const store = tx.objectStore(STORE_IDENTITY_KV);
+        store.put({ key, value, updatedAt: Date.now() });
+        tx.oncomplete = () => resolve(true);
+        tx.onerror = () => resolve(false);
+      } catch {
+        resolve(false);
+      }
+    });
+  } catch {
+    return false;
   }
 }

@@ -77,7 +77,7 @@ export const MotionBlurProvider: React.FC<{ children: React.ReactNode }> = ({ ch
       htmlRoot.style.setProperty('--mb-vy', '0');
     };
 
-    syncDomAttrs(profile);
+    syncDomAttrs(getCachedDeviceProfile());
 
     const onProfileChange = (ev: Event) => {
       const custom = ev as CustomEvent<DeviceProfile>;
@@ -96,7 +96,7 @@ export const MotionBlurProvider: React.FC<{ children: React.ReactNode }> = ({ ch
       window.removeEventListener(DEVICE_PROFILE_EVENT, onProfileChange);
       unsubRuntime();
     };
-  }, [profile]);
+  }, []);
 
   const deviceTier: 'standard' | 'high' = profile.animationTier === 'full' ? 'high' : 'standard';
 

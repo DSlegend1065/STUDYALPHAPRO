@@ -1,5 +1,6 @@
-import React, { Suspense, lazy, useState, useEffect, useRef } from 'react';
+import React, { Suspense, useState, useEffect, useRef } from 'react';
 import { MotionConfig } from 'framer-motion';
+import { lazyWithRetry } from './utils/lazyWithRetry';
 import { StudyProvider, useStudy } from './context/StudyContext';
 import { MotionBlurProvider, emitCrispBlurTransition } from './context/MotionBlurContext';
 import {
@@ -21,20 +22,23 @@ import {
 } from './components/PageTransitionLoader';
 import { ModeSwitchWelcomeOverlay } from './components/WelcomeBootOnboarding';
 import { AdminPinModal } from './components/AdminPinModal';
+import { DeviceIdentityOnboardingModal } from './components/DeviceIdentityOnboardingModal';
+import { ProxyBlockedOverlay } from './components/ProxyBlockedOverlay';
+import { evaluateDeviceIdentityAndProxy } from './services/deviceIdentityGuard';
 import {
   markDeviceWelcomeAnimationsSeen
 } from './services/authAndDeviceService';
 
-const AdminPortalPage = lazy(() =>
+const AdminPortalPage = lazyWithRetry(() =>
   import('./pages/AdminPortalPage').then((m) => ({ default: m.AdminPortalPage }))
 );
-const SupportPage = lazy(() =>
+const SupportPage = lazyWithRetry(() =>
   import('./pages/SupportPage').then((m) => ({ default: m.SupportPage }))
 );
-const LecturePlayerModal = lazy(() =>
+const LecturePlayerModal = lazyWithRetry(() =>
   import('./components/LecturePlayerModal').then((m) => ({ default: m.LecturePlayerModal }))
 );
-const StudyPhotoPreviewModal = lazy(() =>
+const StudyPhotoPreviewModal = lazyWithRetry(() =>
   import('./components/StudyPhotoPreviewModal').then((m) => ({ default: m.StudyPhotoPreviewModal }))
 );
 import { Footer } from './components/Footer';
@@ -53,13 +57,18 @@ import { resetModalSavedScrollPosition } from './utils/useModalScrollLock';
 import { PowerOff, ShieldCheck } from 'lucide-react';
 import { AppToastStack } from './components/AppToastStack';
 import { NewYearConfettiOverlay } from './components/NewYearCelebration';
+import { LiveNotificationPermissionPrompt } from './components/LiveNotificationPermissionPrompt';
 const NAV_TREE_STORAGE_KEY = 'sapro_nav_tree_state_v1';
 const NAV_SCROLL_STORAGE_KEY = 'sapro_nav_scroll_positions_v1';
 const INTRO_PLAYED_SESSION_KEY = 'sapro_intro_played_this_session_v1';
+const INTRO_SEEN_PERSISTENT_KEY = 'sapro_intro_seen_before_v1';
 
 function hasPlayedIntroThisSession(): boolean {
   try {
-    return sessionStorage.getItem(INTRO_PLAYED_SESSION_KEY) === '1';
+    if (sessionStorage.getItem(INTRO_PLAYED_SESSION_KEY) === '1') return true;
+    if (localStorage.getItem(INTRO_SEEN_PERSISTENT_KEY) === '1') return true;
+    const cachedVault = localStorage.getItem('sapro_vault_v1');
+    return Boolean(cachedVault && cachedVault.length > 20);
   } catch {
     return false;
   }
@@ -68,6 +77,7 @@ function hasPlayedIntroThisSession(): boolean {
 function markIntroPlayedThisSession(): void {
   try {
     sessionStorage.setItem(INTRO_PLAYED_SESSION_KEY, '1');
+    localStorage.setItem(INTRO_SEEN_PERSISTENT_KEY, '1');
   } catch {}
 }
 
@@ -175,12 +185,63 @@ const MainAppContent: React.FC = () => {
   const [lightsOutPinSource, setLightsOutPinSource] = useState<'button' | 'dial'>('button');
   const [preservePlayerFullscreen, setPreservePlayerFullscreen] = useState<boolean>(false);
   const [homeEnterPulse, setHomeEnterPulse] = useState<number>(0);
+  const [identityState, setIdentityState] = useState<{
+    checked: boolean;
+    shouldPrompt: boolean;
+    proxyBlocked: boolean;
+    proxyReasons: string[];
+  }>({
+    checked: false,
+    shouldPrompt: false,
+    proxyBlocked: false,
+    proxyReasons: []
+  });
   const prevModeSwitchRef = useRef<typeof modeSwitchTransition>(modeSwitchTransition);
   const lectureDeepLinkHandledRef = useRef<boolean>(false);
   const preLectureUrlRef = useRef<string | null>(null);
   const defaultDocTitleRef = useRef<string | null>(null);
   const wasLectureOpenRef = useRef<boolean>(false);
   const enteredViaLectureDeepLinkRef = useRef<boolean>(false);
+
+  // Run one-time device identity + anti-proxy evaluation
+  useEffect(() => {
+    let active = true;
+    evaluateDeviceIdentityAndProxy()
+      .then((res) => {
+        if (!active) return;
+        setIdentityState({
+          checked: true,
+          shouldPrompt: res.shouldPrompt,
+          proxyBlocked: res.proxyBlocked,
+          proxyReasons: res.proxyReasons
+        });
+      })
+      .catch(() => {
+        if (!active) return;
+        setIdentityState((prev) => ({
+          ...prev,
+          checked: true
+        }));
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const handleRecheckProxy = async () => {
+    const res = await evaluateDeviceIdentityAndProxy(true);
+    setIdentityState({
+      checked: true,
+      shouldPrompt: res.shouldPrompt,
+      proxyBlocked: res.proxyBlocked,
+      proxyReasons: res.proxyReasons
+    });
+    if (!res.proxyBlocked) {
+      showToast('Direct connection verified!', 'success');
+    } else {
+      showToast('Proxy or VPN is still active. Please disable it and try again.', 'error');
+    }
+  };
 
   // Restore cached selectedSubjectId and selectedSubFolderId on initial mount
   useEffect(() => {
@@ -205,11 +266,14 @@ const MainAppContent: React.FC = () => {
 
   useEffect(() => {
     detectAndApplyDeviceOptimizations();
-    warmUpAllFolderDps();
+    const warmTimer = window.setTimeout(() => {
+      warmUpAllFolderDps();
+    }, 350);
     const stopBgOptimizer = initSilentBackgroundOptimizer(uiMode);
     const stopGlassTracker = initLiquidGlassRefractionTracker();
 
     return () => {
+      window.clearTimeout(warmTimer);
       stopBgOptimizer();
       stopGlassTracker();
     };
@@ -262,6 +326,63 @@ const MainAppContent: React.FC = () => {
     setIsTelegramModalOpen(false);
     setActivePreviewMaterial(target);
   }, [studyMaterials, lightsOutEnabled, isAdmin, setActivePreviewMaterial]);
+
+  // Open lecture directly when user clicks "Watch Lecture" banner or a native browser/SW notification
+  const studyMaterialsRef = useRef(studyMaterials);
+  studyMaterialsRef.current = studyMaterials;
+  useEffect(() => {
+    const openMaterialById = (rawId: string) => {
+      const cleanId = String(rawId || '').trim();
+      if (!cleanId) return;
+      const target = studyMaterialsRef.current.find(
+        (item) =>
+          item.id === cleanId &&
+          item.type !== 'photo' &&
+          item.subFolderId !== 'photos'
+      );
+      if (target) {
+        setActiveNavTab('explore');
+        setIsAdminPortalOpen(false);
+        setIsTelegramModalOpen(false);
+        setActivePreviewMaterial(target);
+      }
+    };
+
+    const handleOpenEvent = (ev: Event) => {
+      const materialId = (ev as CustomEvent<{ materialId?: string }>).detail?.materialId;
+      if (materialId) openMaterialById(materialId);
+    };
+
+    const handleSwMessage = (ev: MessageEvent) => {
+      const data = ev.data as {
+        type?: string;
+        payload?: { materialId?: string; url?: string };
+      } | null;
+      if (!data || data.type !== 'LIVE_NOTIFICATION_CLICK') return;
+      if (data.payload?.materialId) {
+        openMaterialById(data.payload.materialId);
+        return;
+      }
+      if (data.payload?.url) {
+        try {
+          const parsed = new URL(data.payload.url, window.location.origin);
+          const qId = parsed.searchParams.get('lecture');
+          if (qId) openMaterialById(qId);
+        } catch {}
+      }
+    };
+
+    window.addEventListener('sapro-open-lecture-by-id', handleOpenEvent);
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.addEventListener('message', handleSwMessage);
+    }
+    return () => {
+      window.removeEventListener('sapro-open-lecture-by-id', handleOpenEvent);
+      if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.removeEventListener('message', handleSwMessage);
+      }
+    };
+  }, [setActivePreviewMaterial]);
 
   // Keep every in-app lecture on the unified /lecture URL (preserving /lecture/<id> only for direct deep-link entries)
   useEffect(() => {
@@ -462,7 +583,12 @@ const MainAppContent: React.FC = () => {
       : 'other';
 
   useEffect(() => {
-    if (lightsOutEnabled && !isAdmin) {
+    if (
+      (lightsOutEnabled && !isAdmin) ||
+      !identityState.checked ||
+      identityState.shouldPrompt ||
+      (identityState.proxyBlocked && !isAdmin)
+    ) {
       prevTelegramZoneRef.current = 'other';
       setIsTelegramModalOpen(false);
       return;
@@ -489,7 +615,10 @@ const MainAppContent: React.FC = () => {
     bootStage,
     telegramLoginEpoch,
     lightsOutEnabled,
-    isAdmin
+    isAdmin,
+    identityState.checked,
+    identityState.shouldPrompt,
+    identityState.proxyBlocked
   ]);
 
   const handleTelegramClose = () => {
@@ -560,6 +689,41 @@ const MainAppContent: React.FC = () => {
               setBootStage('done');
               setHomeEnterPulse((n) => n + 1);
             }
+          }}
+        />
+        <AppToastStack
+          toasts={toasts}
+          isOldUi={false}
+          onDismiss={removeToast}
+        />
+      </div>
+    );
+  }
+
+  if (identityState.proxyBlocked && !isAdmin) {
+    return (
+      <div data-ui-mode="varom" className="min-h-screen w-full bg-[#EAF3FD] varom-ui-active">
+        <ProxyBlockedOverlay
+          reasons={identityState.proxyReasons}
+          onRetryCheck={handleRecheckProxy}
+          onOpenAdminUnlock={() => setIsAdminPinModalOpen(true)}
+        />
+        <AdminPinModal
+          isOpen={isAdminPinModalOpen}
+          title="Admin Keycode"
+          subtitle="Enter admin password to bypass proxy restriction"
+          unlockLabel="Unlock Admin"
+          soundEnabled={soundEnabled}
+          showToast={showToast}
+          onClose={() => setIsAdminPinModalOpen(false)}
+          onSuccess={() => {
+            setIsAdmin(true);
+            setIsAdminPortalOpen(true);
+            setIsAdminPinModalOpen(false);
+            setIsLoading(false);
+            markIntroPlayedThisSession();
+            markDeviceWelcomeAnimationsSeen();
+            setBootStage('done');
           }}
         />
         <AppToastStack
@@ -894,8 +1058,35 @@ const MainAppContent: React.FC = () => {
       />
 
       <TelegramModal
-        isOpen={isTelegramModalOpen && currentTelegramZone === 'dashboard'}
+        isOpen={
+          isTelegramModalOpen &&
+          currentTelegramZone === 'dashboard' &&
+          identityState.checked &&
+          !identityState.shouldPrompt &&
+          !identityState.proxyBlocked
+        }
         onClose={handleTelegramClose}
+      />
+
+      <DeviceIdentityOnboardingModal
+        isOpen={
+          !(lightsOutEnabled && !isAdmin) &&
+          !identityState.proxyBlocked &&
+          bootStage === 'done' &&
+          identityState.checked &&
+          identityState.shouldPrompt
+        }
+        onCompleted={() => {
+          setIdentityState((prev) => ({ ...prev, shouldPrompt: false }));
+        }}
+        onProxyBlocked={(reasons) => {
+          setIdentityState((prev) => ({
+            ...prev,
+            shouldPrompt: false,
+            proxyBlocked: true,
+            proxyReasons: reasons
+          }));
+        }}
       />
 
       {!(lightsOutEnabled && !isAdmin) && bootStage === 'loading' && (
@@ -931,6 +1122,7 @@ const MainAppContent: React.FC = () => {
 
       <GlobalPageTransitionOverlay />
       <NewYearConfettiOverlay />
+      <LiveNotificationPermissionPrompt />
 
       </div>
     </>

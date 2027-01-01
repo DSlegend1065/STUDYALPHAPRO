@@ -229,18 +229,22 @@ export function getMaterialCanonicalKeys(mat: DedupeCandidateLike): CanonicalMat
   const subjectKey = normalizeDedupeSubjectKey(mat.subjectId);
   const rawTrack = String(mat.categoryFolderId || '').trim().toLowerCase();
   const trackKey =
-    rawTrack === 'hindi_a' ||
-    rawTrack === 'hindi_b' ||
-    rawTrack === 'hindi_a_kritika' ||
-    rawTrack === 'hindi_a_grammar' ||
-    rawTrack === 'hindi_a_kshitij' ||
-    rawTrack === 'hindi_b_sanchayan' ||
-    rawTrack === 'hindi_b_grammar' ||
-    rawTrack === 'hindi_b_sparsh' ||
-    rawTrack === 'english_a' ||
-    rawTrack === 'english_b' ||
-    rawTrack === 'sanskrit_shemushi' ||
-    rawTrack === 'sanskrit_manika'
+    rawTrack === 'english_a_grammar' || rawTrack === 'english_b_grammar'
+      ? 'english_grammar'
+      : rawTrack === 'hindi_a' ||
+        rawTrack === 'hindi_b' ||
+        rawTrack === 'hindi_a_kritika' ||
+        rawTrack === 'hindi_a_grammar' ||
+        rawTrack === 'hindi_a_kshitij' ||
+        rawTrack === 'hindi_b_sanchayan' ||
+        rawTrack === 'hindi_b_grammar' ||
+        rawTrack === 'hindi_b_sparsh' ||
+        rawTrack === 'english_a' ||
+        rawTrack === 'english_b' ||
+        rawTrack === 'english_a_literature' ||
+        rawTrack === 'english_b_literature' ||
+        rawTrack === 'sanskrit_shemushi' ||
+        rawTrack === 'sanskrit_manika'
       ? rawTrack
       : '';
   const subFolderKey = normalizeDedupeSubFolderKey(mat.subFolderId, mat.type, primaryUrl);

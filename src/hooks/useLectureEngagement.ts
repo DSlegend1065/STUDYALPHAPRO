@@ -24,6 +24,7 @@ import { detectDeviceMetadata } from '../utils/deviceKeyVerification';
 import { playSound, triggerHaptic } from '../utils/soundAndHaptics';
 import {
   getNotificationPermissionStatus,
+  isLectureAlertsSubscribed,
   requestBrowserNotificationPermissionSync,
   setLectureAlertsSubscribed,
   triggerNativeNotification
@@ -53,7 +54,7 @@ export function useLectureEngagement({
   const [myReaction, setMyReaction] = useState<LectureReactionType>(null);
   const [comments, setComments] = useState<LectureComment[]>([]);
   const [subscriberCount, setSubscriberCount] = useState<number>(0);
-  const [isSubscribed, setIsSubscribed] = useState<boolean>(false);
+  const [isSubscribed, setIsSubscribed] = useState<boolean>(() => isLectureAlertsSubscribed());
   const [isReacting, setIsReacting] = useState<boolean>(false);
   const [isSubscribing, setIsSubscribing] = useState<boolean>(false);
   const [isPosting, setIsPosting] = useState<boolean>(false);
@@ -141,22 +142,32 @@ export function useLectureEngagement({
       ? requestBrowserNotificationPermissionSync()
       : null;
 
+    let nextSubscribed = willAttemptSubscribe;
+    let permission: NotificationPermission = getNotificationPermissionStatus();
+
     try {
-      const [next, permission] = await Promise.all([
-        toggleChannelSubscription(channelId),
+      const [cloudRes, resolvedPerm] = await Promise.all([
+        toggleChannelSubscription(channelId).catch(() => willAttemptSubscribe),
         permissionPromise ?? Promise.resolve(getNotificationPermissionStatus())
       ]);
-      setIsSubscribed(next);
-      setLectureAlertsSubscribed(next);
+      nextSubscribed = cloudRes;
+      permission = resolvedPerm;
+    } catch {
+      nextSubscribed = willAttemptSubscribe;
+    }
 
-      if (next) {
+    try {
+      setIsSubscribed(nextSubscribed);
+      setLectureAlertsSubscribed(nextSubscribed);
+
+      if (nextSubscribed) {
         if (permission === 'granted') {
           void triggerNativeNotification({
             id: `sub_ok_${Date.now()}`,
             title: `Subscribed to ${DEFAULT_CHANNEL_NAME}`,
             body: 'Notifications are ON. You will be alerted whenever a new lecture is added live.',
             subjectName: DEFAULT_CHANNEL_NAME,
-            customImageUrl: '/a_polished_high_contrast_futuristic_neon_gaming.png',
+            customImageUrl: '/pwa-192x192.png',
             classroomUrl: '/',
             timestamp: Date.now()
           });
@@ -175,8 +186,6 @@ export function useLectureEngagement({
       } else {
         onShowToast?.(`Unsubscribed from ${DEFAULT_CHANNEL_NAME}`, 'success');
       }
-    } catch {
-      onShowToast?.('Could not update subscription right now.', 'error');
     } finally {
       setIsSubscribing(false);
     }

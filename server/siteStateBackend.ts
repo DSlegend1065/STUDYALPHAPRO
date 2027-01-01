@@ -20,11 +20,41 @@ const DEFAULT_ADMIN_HASHES = new Set([
 ]);
 
 const ADMIN_TOKEN_TTL_MS = 24 * 60 * 60 * 1000;
-const EPHEMERAL_SESSION_SECRET = crypto.randomBytes(32).toString('hex');
+let cachedSessionSecret: string | null = null;
+
+function resolvePersistedFallbackSecret(): string {
+  if (cachedSessionSecret) return cachedSessionSecret;
+  const candidates = [
+    path.join(process.cwd(), '.data', 'admin-session-secret'),
+    '/tmp/studyalpha-admin-session-secret'
+  ];
+  for (const fp of candidates) {
+    try {
+      if (fs.existsSync(fp)) {
+        const existing = fs.readFileSync(fp, 'utf8').trim();
+        if (existing.length >= 32) {
+          cachedSessionSecret = existing;
+          return cachedSessionSecret;
+        }
+      }
+    } catch {}
+  }
+  const generated = crypto.randomBytes(32).toString('hex');
+  for (const fp of candidates) {
+    try {
+      fs.mkdirSync(path.dirname(fp), { recursive: true });
+      fs.writeFileSync(fp, generated, { encoding: 'utf8', mode: 0o600 });
+      cachedSessionSecret = generated;
+      return cachedSessionSecret;
+    } catch {}
+  }
+  cachedSessionSecret = generated;
+  return cachedSessionSecret;
+}
 
 function getSessionSecret(): string {
   const configured = String(process.env.ADMIN_SESSION_SECRET || '').trim();
-  return configured.length >= 16 ? configured : EPHEMERAL_SESSION_SECRET;
+  return configured.length >= 16 ? configured : resolvePersistedFallbackSecret();
 }
 
 function sha256Salted(raw: string): string {
@@ -96,6 +126,14 @@ export interface PersistedSiteState {
   customFoldersUpdatedAtMs: number;
   overlayMaterials: StudyMaterial[];
   deletedIds: string[];
+  lectureAlerts: Array<{
+    id: string;
+    materialId: string;
+    title: string;
+    subjectId: string;
+    thumbnailUrl?: string;
+    timestamp: number;
+  }>;
 }
 
 function createInitialSiteState(): PersistedSiteState {
@@ -151,7 +189,8 @@ function createInitialSiteState(): PersistedSiteState {
     folderDpOverrides: {},
     customFoldersUpdatedAtMs: 0,
     overlayMaterials: [],
-    deletedIds: []
+    deletedIds: [],
+    lectureAlerts: []
   };
 }
 
@@ -351,6 +390,11 @@ export function registerSiteStateRoutes(
           if (Array.isArray(parsed.deletedIds)) {
             state.deletedIds = parsed.deletedIds.filter((id) => typeof id === 'string' && id.length > 0);
           }
+          if (Array.isArray(parsed.lectureAlerts)) {
+            state.lectureAlerts = parsed.lectureAlerts.filter(
+              (a) => a && typeof a.materialId === 'string' && typeof a.title === 'string'
+            );
+          }
           activeStateFile = candidateFile;
           return;
         }
@@ -405,7 +449,8 @@ export function registerSiteStateRoutes(
     folderDpOverrides: state.folderDpOverrides,
     customFoldersUpdatedAtMs: state.customFoldersUpdatedAtMs,
     overlayMaterials: state.overlayMaterials,
-    deletedIds: state.deletedIds
+    deletedIds: state.deletedIds,
+    lectureAlerts: state.lectureAlerts
   });
 
   const broadcastStateChange = () => {
@@ -729,28 +774,61 @@ export function registerSiteStateRoutes(
       if (m?.id) matMap.set(m.id, m);
     }
 
+    const recordLectureAlert = (item: StudyMaterial, nowTs: number) => {
+      const subLow = (item.subFolderId || '').toLowerCase();
+      if (item.type !== 'video' && subLow !== 'lecture') return;
+      const safeThumb =
+        item.thumbnailUrl &&
+        item.thumbnailUrl.length <= 2048 &&
+        (/^(https?:\/\/|\/)/i.test(item.thumbnailUrl))
+          ? item.thumbnailUrl
+          : undefined;
+      const alertEntry = {
+        id: `lec_${item.id}`,
+        materialId: item.id,
+        title: item.title,
+        subjectId: item.subjectId,
+        ...(safeThumb ? { thumbnailUrl: safeThumb } : {}),
+        timestamp: nowTs
+      };
+      state.lectureAlerts = [
+        alertEntry,
+        ...state.lectureAlerts.filter((a) => a.materialId !== item.id)
+      ].slice(0, 25);
+    };
+
+    const nowTs = Date.now();
     if (action === 'upsert') {
       const sanitized = sanitizeIncomingMaterial(body.item);
       if (!sanitized) {
         res.status(400).json({ ok: false, message: 'Invalid material payload.' });
         return;
       }
+      const isNewUpload = !matMap.has(sanitized.id);
       deletedSet.delete(sanitized.id);
       matMap.set(sanitized.id, sanitized);
+      if (isNewUpload) {
+        recordLectureAlert(sanitized, nowTs);
+      }
     } else if (action === 'bulk-upsert' || action === 'bulk_upsert' || action === 'reorder') {
       const items = Array.isArray(body.items) ? body.items : [];
-      for (const raw of items) {
+      items.forEach((raw, idx) => {
         const sanitized = sanitizeIncomingMaterial(raw);
         if (sanitized) {
+          const isNewUpload = !matMap.has(sanitized.id) && action !== 'reorder';
           deletedSet.delete(sanitized.id);
           matMap.set(sanitized.id, sanitized);
+          if (isNewUpload) {
+            recordLectureAlert(sanitized, nowTs + idx);
+          }
         }
-      }
+      });
     } else if (action === 'delete') {
       const targetId = typeof body.id === 'string' ? body.id.trim() : '';
       if (targetId) {
         matMap.delete(targetId);
         deletedSet.add(targetId);
+        state.lectureAlerts = state.lectureAlerts.filter((a) => a.materialId !== targetId);
       }
       if (Array.isArray(body.ids)) {
         for (const rawId of body.ids) {
@@ -758,6 +836,7 @@ export function registerSiteStateRoutes(
           if (tid) {
             matMap.delete(tid);
             deletedSet.add(tid);
+            state.lectureAlerts = state.lectureAlerts.filter((a) => a.materialId !== tid);
           }
         }
       }
@@ -768,6 +847,7 @@ export function registerSiteStateRoutes(
         if (tid) {
           matMap.delete(tid);
           deletedSet.add(tid);
+          state.lectureAlerts = state.lectureAlerts.filter((a) => a.materialId !== tid);
         }
       }
     } else if (action === 'restore') {
