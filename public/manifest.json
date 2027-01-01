@@ -1,8 +1,8 @@
 {
   "id": "/",
-  "name": "Study Alpha Pro",
-  "short_name": "Study Alpha Pro",
-  "description": "Study Alpha Pro - Premium Study Companion for Mathematics, Physics, Chemistry, Biology, English, Hindi, SST, and IT.",
+  "name": "StudyAlpha Pro",
+  "short_name": "StudyAlpha Pro",
+  "description": "Access study batches like NT , Peedablu etc For free ! But now only for class 10th (Abhay) only .",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
