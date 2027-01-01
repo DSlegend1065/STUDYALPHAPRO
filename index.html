@@ -15,7 +15,7 @@
           if ('caches' in window) {
             caches.keys().then(function (keys) {
               keys.forEach(function (k) {
-                if (k !== 'study-alpha-v19') caches.delete(k);
+                if (k !== 'study-alpha-v20') caches.delete(k);
               });
             }).catch(function () {});
           }
@@ -39,8 +39,10 @@
     <meta name="theme-color" content="#EAF3FD" />
     <meta name="color-scheme" content="light dark" />
     <link rel="manifest" href="/manifest.json" />
-    <link rel="icon" type="image/png" href="/a_polished_high_contrast_futuristic_neon_gaming.png" />
-    <link rel="apple-touch-icon" href="/a_polished_high_contrast_futuristic_neon_gaming.png" />
+    <link rel="icon" type="image/png" sizes="192x192" href="/favicon.png" />
+    <link rel="icon" type="image/png" sizes="48x48" href="/favicon-48x48.png" />
+    <link rel="icon" href="/favicon.ico" sizes="any" />
+    <link rel="apple-touch-icon" sizes="192x192" href="/pwa-192x192.png" />
     <link rel="preload" as="image" href="/aarambh-2-batch-hd.jpg" type="image/jpeg" fetchpriority="high" />
     <link rel="preload" as="image" href="/mps-poster.avif" type="image/avif" fetchpriority="high" />
     <link rel="preload" as="image" href="/study-material-dp.avif" type="image/avif" fetchpriority="high" />
