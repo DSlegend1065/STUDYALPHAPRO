@@ -19,6 +19,9 @@ interface AdminPinModalProps {
   subtitle?: string;
   verifyOnly?: boolean;
   unlockLabel?: string;
+  inputLabel?: string;
+  placeholder?: string;
+  onVerifyPasscode?: (pin: string) => Promise<{ success: boolean; message?: string }>;
 }
 
 export const AdminPinModal: React.FC<AdminPinModalProps> = ({
@@ -31,7 +34,10 @@ export const AdminPinModal: React.FC<AdminPinModalProps> = ({
   title = 'Admin Keycode',
   subtitle = 'Enter admin password to open portal',
   verifyOnly = false,
-  unlockLabel = 'Unlock'
+  unlockLabel = 'Unlock',
+  inputLabel = 'Admin Password / Keycode',
+  placeholder = 'Enter keycode...',
+  onVerifyPasscode
 }) => {
   const { isLowEndDevice } = useMotionBlur();
   const isOldUi = false;
@@ -70,9 +76,11 @@ export const AdminPinModal: React.FC<AdminPinModalProps> = ({
     setErrorMessage('');
 
     try {
-      const res = await verifyAdminPortalPassword(pin, {
-        storeAdminToken: !verifyOnly
-      });
+      const res = onVerifyPasscode
+        ? await onVerifyPasscode(pin)
+        : await verifyAdminPortalPassword(pin, {
+            storeAdminToken: !verifyOnly
+          });
       if (res.success) {
         playSound('success', soundEnabled);
         triggerHaptic('heavy', hapticsEnabled);
@@ -198,7 +206,7 @@ export const AdminPinModal: React.FC<AdminPinModalProps> = ({
                     isDarkSurface ? 'text-slate-400' : 'text-slate-600'
                   }`}
                 >
-                  Admin Password / Keycode
+                  {inputLabel}
                 </label>
                 <div className="relative">
                   <Lock
@@ -215,7 +223,7 @@ export const AdminPinModal: React.FC<AdminPinModalProps> = ({
                       setPin(e.target.value);
                       if (error) setError(false);
                     }}
-                    placeholder="Enter keycode..."
+                    placeholder={placeholder}
                     autoFocus
                     disabled={isLoading}
                     className={`w-full rounded-xl pl-10 pr-4 py-3 text-sm font-semibold premium-keycode-input focus:outline-none ${

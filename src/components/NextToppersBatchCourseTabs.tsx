@@ -188,17 +188,13 @@ export const NextToppersBatchCourseTabs: React.FC<NextToppersBatchCourseTabsProp
                   />
                 )}
                 <span className="relative z-10">{tab.label}</span>
-                {tab.dot && (
+                {tab.dot && hasLiveSessions && (
                   <span
                     aria-hidden="true"
                     className={`relative z-10 w-1.5 h-1.5 sm:w-2 sm:h-2 rounded-full shrink-0 transition-colors duration-200 ${
                       isActive
-                        ? hasLiveSessions
-                          ? 'bg-white animate-pulse'
-                          : 'bg-white/90'
-                        : hasLiveSessions
-                        ? 'bg-red-500 animate-pulse shadow-[0_0_8px_rgba(239,68,68,0.65)]'
-                        : 'bg-red-500'
+                        ? 'bg-white animate-pulse'
+                        : 'bg-red-500 animate-pulse shadow-[0_0_8px_rgba(239,68,68,0.65)]'
                     }`}
                   />
                 )}
@@ -477,7 +473,7 @@ export const NextToppersBatchCourseTabs: React.FC<NextToppersBatchCourseTabsProp
               target.src = zoomedImage.fallbackSrc;
             }}
             onClick={(e) => e.stopPropagation()}
-            className="sapro-modal-blur-enter max-w-[96vw] max-h-[94vh] w-auto h-auto rounded-lg bg-[#120305] shadow-2xl object-contain"
+            className="sapro-modal-blur-enter max-w-[96vw] max-h-[94vh] w-auto h-auto rounded-lg bg-slate-950 shadow-2xl object-contain"
           />
         </div>
       )}

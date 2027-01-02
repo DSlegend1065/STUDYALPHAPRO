@@ -6,6 +6,7 @@ import {
   KeyRound,
   Loader2,
   Lock,
+  LockOpen,
   RotateCcw,
   Save,
   ShieldCheck
@@ -19,6 +20,10 @@ import {
   saveCustomAdminPortalPassword,
   subscribeToAdminPasswordConfig
 } from '../services/adminPasswordService';
+import {
+  resetPwPasscodeToDefault,
+  saveCustomPwPasscode
+} from '../services/pwKeyCodeConfigService';
 
 function formatUpdatedAt(iso: string): string {
   if (!iso) return 'Not customized yet';
@@ -36,7 +41,15 @@ function formatUpdatedAt(iso: string): string {
 }
 
 export const AdminPasswordPanel: React.FC = () => {
-  const { authUser, soundEnabled, hapticsEnabled, showToast } = useStudy();
+  const {
+    authUser,
+    soundEnabled,
+    hapticsEnabled,
+    showToast,
+    pwKeyCodeRequired,
+    pwKeyCodeConfig,
+    setPwKeyCodeRequired
+  } = useStudy();
 
   const [config, setConfig] = useState<AdminPasswordConfig>(() => readCachedAdminPasswordConfig());
   const [newPassword, setNewPassword] = useState('');
@@ -49,6 +62,18 @@ export const AdminPasswordPanel: React.FC = () => {
   const [confirmResetOpen, setConfirmResetOpen] = useState(false);
   const [errorText, setErrorText] = useState<string | null>(null);
   const [successText, setSuccessText] = useState<string | null>(null);
+
+  // Physics Wallah (PW) Passcode controls
+  const [isTogglingPwLock, setIsTogglingPwLock] = useState(false);
+  const [pwPasscode, setPwPasscode] = useState('');
+  const [pwConfirmPasscode, setPwConfirmPasscode] = useState('');
+  const [pwPasscodeHint, setPwPasscodeHint] = useState('');
+  const [showPwPasscodes, setShowPwPasscodes] = useState(false);
+  const [isSavingPwPasscode, setIsSavingPwPasscode] = useState(false);
+  const [isResettingPwPasscode, setIsResettingPwPasscode] = useState(false);
+  const [confirmResetPwOpen, setConfirmResetPwOpen] = useState(false);
+  const [pwErrorText, setPwErrorText] = useState<string | null>(null);
+  const [pwSuccessText, setPwSuccessText] = useState<string | null>(null);
 
   useEffect(() => {
     const unsub = subscribeToAdminPasswordConfig((next) => {
@@ -131,6 +156,105 @@ export const AdminPasswordPanel: React.FC = () => {
     }
   };
 
+  const handleTogglePwLock = async () => {
+    if (isTogglingPwLock) return;
+    setPwErrorText(null);
+    setPwSuccessText(null);
+    setIsTogglingPwLock(true);
+    playSound('click', soundEnabled);
+    try {
+      const next = !pwKeyCodeRequired;
+      const res = await setPwKeyCodeRequired(next);
+      if (res.ok) {
+        playSound('success', soundEnabled);
+        triggerHaptic('success', hapticsEnabled);
+        setPwSuccessText(
+          next
+            ? 'Physics Wallah (PW) passcode lock is now ON for students.'
+            : 'Physics Wallah (PW) passcode lock turned OFF — open access restored.'
+        );
+      } else {
+        triggerHaptic('error', hapticsEnabled);
+        setPwErrorText(res.error || 'Could not update PW passcode toggle.');
+      }
+    } catch {
+      triggerHaptic('error', hapticsEnabled);
+      setPwErrorText('Could not update PW passcode toggle.');
+    } finally {
+      setIsTogglingPwLock(false);
+    }
+  };
+
+  const handleSaveCustomPwPasscode = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setPwErrorText(null);
+    setPwSuccessText(null);
+
+    const cleanNew = pwPasscode.trim();
+    const cleanConfirm = pwConfirmPasscode.trim();
+
+    if (cleanNew.length < 4) {
+      setPwErrorText('PW passcode must be at least 4 characters long.');
+      triggerHaptic('error', hapticsEnabled);
+      return;
+    }
+    if (cleanNew.length > 64) {
+      setPwErrorText('PW passcode cannot exceed 64 characters.');
+      triggerHaptic('error', hapticsEnabled);
+      return;
+    }
+    if (cleanNew !== cleanConfirm) {
+      setPwErrorText('PW passcodes do not match. Please re-enter carefully.');
+      triggerHaptic('error', hapticsEnabled);
+      return;
+    }
+
+    setIsSavingPwPasscode(true);
+    playSound('click', soundEnabled);
+
+    try {
+      await saveCustomPwPasscode(cleanNew, updatedByLabel, pwPasscodeHint);
+      setPwPasscode('');
+      setPwConfirmPasscode('');
+      setPwPasscodeHint('');
+      setConfirmResetPwOpen(false);
+      setPwSuccessText('Custom Physics Wallah passcode saved and synced live across all devices.');
+      playSound('success', soundEnabled);
+      triggerHaptic('success', hapticsEnabled);
+      showToast('PW passcode updated!', 'success');
+    } catch (err) {
+      const msg =
+        err instanceof Error && !err.message.startsWith('{')
+          ? err.message
+          : 'Could not save PW passcode right now.';
+      setPwErrorText(msg);
+      triggerHaptic('error', hapticsEnabled);
+    } finally {
+      setIsSavingPwPasscode(false);
+    }
+  };
+
+  const handleResetPwPasscodeDefault = async () => {
+    setPwErrorText(null);
+    setPwSuccessText(null);
+    setIsResettingPwPasscode(true);
+    playSound('click', soundEnabled);
+
+    try {
+      await resetPwPasscodeToDefault(updatedByLabel);
+      setConfirmResetPwOpen(false);
+      setPwSuccessText('PW passcode reset to use the Admin Portal access codes.');
+      playSound('success', soundEnabled);
+      triggerHaptic('success', hapticsEnabled);
+      showToast('PW passcode reset to default.', 'info');
+    } catch {
+      setPwErrorText('Could not reset PW passcode right now.');
+      triggerHaptic('error', hapticsEnabled);
+    } finally {
+      setIsResettingPwPasscode(false);
+    }
+  };
+
   const strengthLabel =
     newPassword.trim().length === 0
       ? null
@@ -140,13 +264,24 @@ export const AdminPasswordPanel: React.FC = () => {
       ? 'Strong'
       : 'Good';
 
+  const pwStrengthLabel =
+    pwPasscode.trim().length === 0
+      ? null
+      : pwPasscode.trim().length < 6
+      ? 'Basic'
+      : /[A-Za-z]/.test(pwPasscode) && /\d/.test(pwPasscode) && pwPasscode.trim().length >= 8
+      ? 'Strong'
+      : 'Good';
+
+  const isCustomPwActive = Boolean(pwKeyCodeConfig?.isCustomPasscodeActive);
+
   return (
-    <div className="space-y-5 max-w-3xl mx-auto">
+    <div className="space-y-6 max-w-3xl mx-auto">
+      {/* Developer Admin Password Card */}
       <div className="rounded-[26px] liquid-acrylic-card p-5 sm:p-7 space-y-6">
-        {/* Header */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-black/[0.06] dark:border-white/[0.08] pb-4">
           <div className="flex items-start gap-3">
-            <div className="w-10 h-10 rounded-2xl bg-sky-500/12 border border-sky-500/30 text-sky-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
+            <div className="w-10 h-10 rounded-2xl bg-sky-500/12 border border-sky-500/30 text-sky-600 dark:text-sky-400 flex items-center justify-center shrink-0">
               <KeyRound className="w-5 h-5" />
             </div>
             <div>
@@ -168,11 +303,10 @@ export const AdminPasswordPanel: React.FC = () => {
           </div>
         </div>
 
-        {/* Current Status Summary */}
         <div className="rounded-2xl bg-black/[0.03] dark:bg-black/40 border border-black/[0.06] dark:border-zinc-800 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="space-y-1">
             <div className="flex items-center gap-2 text-xs font-bold text-[#14171F] dark:text-[#F2F4F8]">
-              <ShieldCheck className="w-4 h-4 text-sky-600 dark:text-emerald-400 shrink-0" />
+              <ShieldCheck className="w-4 h-4 text-sky-600 dark:text-sky-400 shrink-0" />
               <span>
                 {config.isCustomActive
                   ? 'Protected by your custom developer password'
@@ -219,7 +353,6 @@ export const AdminPasswordPanel: React.FC = () => {
           )}
         </div>
 
-        {/* Set / Change Password Form */}
         <form onSubmit={handleSaveCustomPassword} className="space-y-4">
           <div className="flex items-center justify-between gap-2">
             <span className="text-xs sm:text-sm font-bold text-[#14171F] dark:text-[#F2F4F8]">
@@ -228,7 +361,7 @@ export const AdminPasswordPanel: React.FC = () => {
             <button
               type="button"
               onClick={() => setShowPasswords((prev) => !prev)}
-              className="no-liquid inline-flex items-center gap-1.5 text-xs font-semibold text-sky-600 dark:text-emerald-400 cursor-pointer whitespace-nowrap"
+              className="no-liquid inline-flex items-center gap-1.5 text-xs font-semibold text-sky-600 dark:text-sky-400 cursor-pointer whitespace-nowrap"
             >
               {showPasswords ? (
                 <>
@@ -349,6 +482,231 @@ export const AdminPasswordPanel: React.FC = () => {
                 <>
                   <Save className="w-4 h-4" />
                   <span>Save Custom Password</span>
+                </>
+              )}
+            </button>
+          </div>
+        </form>
+      </div>
+
+      {/* Physics Wallah (PW) Student Passcode Lock Card */}
+      <div className="rounded-[26px] liquid-acrylic-card p-5 sm:p-7 space-y-6">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-black/[0.06] dark:border-white/[0.08] pb-4">
+          <div className="flex items-start gap-3">
+            <div className="w-10 h-10 rounded-2xl bg-sky-500/12 border border-sky-500/30 text-sky-600 dark:text-sky-400 flex items-center justify-center shrink-0">
+              {pwKeyCodeRequired ? <Lock className="w-5 h-5" /> : <LockOpen className="w-5 h-5" />}
+            </div>
+            <div>
+              <h2 className="text-base sm:text-lg font-extrabold text-[#14171F] dark:text-[#F2F4F8]">
+                Physics Wallah (PW) Passcode Lock
+              </h2>
+              <p className="text-xs text-[#5A6275] dark:text-[#9AA3B8] font-medium mt-0.5">
+                Require a passcode before students can open Physics Wallah batches, Project 45, or PW subjects. Admins always bypass automatically.
+              </p>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            disabled={isTogglingPwLock}
+            onClick={handleTogglePwLock}
+            aria-pressed={pwKeyCodeRequired}
+            className={`no-liquid inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl text-xs font-extrabold whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-60 transition-colors shadow-sm ${
+              pwKeyCodeRequired
+                ? 'bg-emerald-600 hover:bg-emerald-500 text-white'
+                : 'bg-slate-900 hover:bg-slate-800 dark:bg-sky-500 dark:hover:bg-sky-400 text-white'
+            }`}
+          >
+            {isTogglingPwLock ? (
+              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+            ) : pwKeyCodeRequired ? (
+              <Lock className="w-3.5 h-3.5" />
+            ) : (
+              <LockOpen className="w-3.5 h-3.5" />
+            )}
+            <span>{pwKeyCodeRequired ? 'PW Lock: ON · Turn OFF' : 'PW Lock: OFF · Turn ON'}</span>
+          </button>
+        </div>
+
+        <div className="rounded-2xl bg-black/[0.03] dark:bg-black/40 border border-black/[0.06] dark:border-zinc-800 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="space-y-1">
+            <div className="flex items-center gap-2 text-xs font-bold text-[#14171F] dark:text-[#F2F4F8]">
+              <ShieldCheck className="w-4 h-4 text-sky-600 dark:text-sky-400 shrink-0" />
+              <span>
+                {isCustomPwActive
+                  ? 'Using a dedicated custom Physics Wallah passcode'
+                  : 'Currently accepts your Admin Portal access codes'}
+              </span>
+            </div>
+            <p className="text-[11px] font-medium text-[#5A6275] dark:text-[#9AA3B8]">
+              Last updated: {formatUpdatedAt(pwKeyCodeConfig?.updatedAt || '')}
+              {pwKeyCodeConfig?.passcodeHint ? ` · Hint: ${pwKeyCodeConfig.passcodeHint}` : ''}
+            </p>
+          </div>
+
+          {isCustomPwActive && (
+            <div className="shrink-0">
+              {confirmResetPwOpen ? (
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    disabled={isResettingPwPasscode}
+                    onClick={handleResetPwPasscodeDefault}
+                    className="no-liquid px-3 py-1.5 rounded-xl text-xs font-bold bg-rose-600 hover:bg-rose-500 text-white cursor-pointer whitespace-nowrap disabled:opacity-50"
+                  >
+                    {isResettingPwPasscode ? 'Resetting...' : 'Confirm Reset'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setConfirmResetPwOpen(false)}
+                    className="no-liquid px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-200 hover:bg-slate-300 dark:bg-white/[0.09] dark:hover:bg-white/[0.15] text-slate-700 dark:text-slate-200 cursor-pointer whitespace-nowrap"
+                  >
+                    Cancel
+                  </button>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setConfirmResetPwOpen(true)}
+                  className="no-liquid inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border border-rose-500/35 bg-rose-500/10 text-rose-700 dark:text-rose-300 hover:bg-rose-500/20 cursor-pointer whitespace-nowrap"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" />
+                  <span>Use Admin Codes</span>
+                </button>
+              )}
+            </div>
+          )}
+        </div>
+
+        <form onSubmit={handleSaveCustomPwPasscode} className="space-y-4">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs sm:text-sm font-bold text-[#14171F] dark:text-[#F2F4F8]">
+              {isCustomPwActive ? 'Change Custom PW Passcode' : 'Set Dedicated PW Passcode (Optional)'}
+            </span>
+            <button
+              type="button"
+              onClick={() => setShowPwPasscodes((prev) => !prev)}
+              className="no-liquid inline-flex items-center gap-1.5 text-xs font-semibold text-sky-600 dark:text-sky-400 cursor-pointer whitespace-nowrap"
+            >
+              {showPwPasscodes ? (
+                <>
+                  <EyeOff className="w-3.5 h-3.5" />
+                  <span>Hide</span>
+                </>
+              ) : (
+                <>
+                  <Eye className="w-3.5 h-3.5" />
+                  <span>Show</span>
+                </>
+              )}
+            </button>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between gap-2">
+                <label htmlFor="new-pw-passcode" className="text-xs font-semibold text-[#5A6275] dark:text-[#9AA3B8]">
+                  New PW Passcode *
+                </label>
+                {pwStrengthLabel && (
+                  <span
+                    className={`text-[11px] font-bold ${
+                      pwStrengthLabel === 'Strong'
+                        ? 'text-emerald-600 dark:text-emerald-400'
+                        : pwStrengthLabel === 'Good'
+                        ? 'text-sky-600 dark:text-sky-400'
+                        : 'text-amber-600 dark:text-amber-400'
+                    }`}
+                  >
+                    {pwStrengthLabel}
+                  </span>
+                )}
+              </div>
+              <input
+                id="new-pw-passcode"
+                type={showPwPasscodes ? 'text' : 'password'}
+                value={pwPasscode}
+                onChange={(e) => {
+                  setPwPasscode(e.target.value.slice(0, 64));
+                  setPwErrorText(null);
+                  setPwSuccessText(null);
+                }}
+                autoComplete="new-password"
+                placeholder="4–64 chars for PW student access"
+                className="w-full rounded-xl px-3.5 py-2.5 text-sm font-semibold bg-white/85 dark:bg-[#0B0F17]/90 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:border-sky-500 dark:focus:border-sky-400"
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <label htmlFor="confirm-pw-passcode" className="block text-xs font-semibold text-[#5A6275] dark:text-[#9AA3B8]">
+                Confirm PW Passcode *
+              </label>
+              <input
+                id="confirm-pw-passcode"
+                type={showPwPasscodes ? 'text' : 'password'}
+                value={pwConfirmPasscode}
+                onChange={(e) => {
+                  setPwConfirmPasscode(e.target.value.slice(0, 64));
+                  setPwErrorText(null);
+                  setPwSuccessText(null);
+                }}
+                autoComplete="new-password"
+                placeholder="Re-enter PW passcode"
+                className="w-full rounded-xl px-3.5 py-2.5 text-sm font-semibold bg-white/85 dark:bg-[#0B0F17]/90 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:border-sky-500 dark:focus:border-sky-400"
+              />
+            </div>
+          </div>
+
+          <div className="space-y-1.5">
+            <label htmlFor="pw-passcode-hint" className="block text-xs font-semibold text-[#5A6275] dark:text-[#9AA3B8]">
+              Optional PW Hint (Shown to students if wrong passcode entered)
+            </label>
+            <input
+              id="pw-passcode-hint"
+              type="text"
+              value={pwPasscodeHint}
+              onChange={(e) => setPwPasscodeHint(e.target.value.slice(0, 80))}
+              placeholder="e.g. Check Telegram pinned message"
+              className="w-full rounded-xl px-3.5 py-2.5 text-sm font-medium bg-white/85 dark:bg-[#0B0F17]/90 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:border-sky-500 dark:focus:border-sky-400"
+            />
+          </div>
+
+          {pwErrorText && (
+            <div
+              role="alert"
+              className="rounded-xl border border-rose-500/35 bg-rose-500/10 px-4 py-3 text-xs font-semibold text-rose-700 dark:text-rose-300"
+            >
+              {pwErrorText}
+            </div>
+          )}
+
+          {pwSuccessText && (
+            <div className="rounded-xl border border-emerald-500/35 bg-emerald-500/10 px-4 py-3 text-xs font-semibold text-emerald-700 dark:text-emerald-300 flex items-center gap-2">
+              <CheckCircle2 className="w-4 h-4 shrink-0" />
+              <span>{pwSuccessText}</span>
+            </div>
+          )}
+
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1">
+            <div className="flex items-center gap-2 text-[11px] font-medium text-[#5A6275] dark:text-[#9AA3B8]">
+              <Lock className="w-3.5 h-3.5 shrink-0" />
+              <span>Stored only as a SHA-256 hash — syncs live across devices.</span>
+            </div>
+
+            <button
+              type="submit"
+              disabled={isSavingPwPasscode}
+              className="no-liquid inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 dark:bg-sky-500 dark:hover:bg-sky-400 text-white text-xs sm:text-sm font-bold whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-50 transition-colors shadow-sm"
+            >
+              {isSavingPwPasscode ? (
+                <>
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                  <span>Saving...</span>
+                </>
+              ) : (
+                <>
+                  <Save className="w-4 h-4" />
+                  <span>Save PW Passcode</span>
                 </>
               )}
             </button>

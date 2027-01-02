@@ -39,15 +39,16 @@ import {
   UploadCloud,
   Lock
 } from 'lucide-react';
-import { DeviceAccessKeyModal } from '../components/DeviceAccessKeyModal';
 import { AdminPinModal } from '../components/AdminPinModal';
 import { ExclusiveVideoUploadModal } from '../components/ExclusiveVideoUploadModal';
 import { LectureThumbnailModal } from '../components/LectureThumbnailModal';
-import { isDeviceVerified } from '../utils/deviceKeyVerification';
 import {
   isOnlineMcqUnlocked,
-  unlockOnlineMcqSession
+  unlockOnlineMcqSession,
+  isPwBatchUnlocked,
+  unlockPwBatchSession
 } from '../utils/protectedAccess';
+import { verifyPwPasscode } from '../services/pwKeyCodeConfigService';
 import { playSound, triggerHaptic } from '../utils/soundAndHaptics';
 import { DefaultFolderIcon, ProgressiveFolderImage } from '../components/ProgressiveFolderImage';
 import { MpsDpVideo } from '../components/MpsDpVideo';
@@ -116,7 +117,6 @@ export const SubjectMaterialsPage: React.FC<SubjectMaterialsPageProps> = ({
     updateStudyMaterial,
     deleteStudyMaterial,
     isAdmin,
-    saProKeyCodeRequired,
     pwKeyCodeRequired,
     soundEnabled,
     hapticsEnabled,
@@ -131,8 +131,8 @@ export const SubjectMaterialsPage: React.FC<SubjectMaterialsPageProps> = ({
   const [localSearch, setLocalSearch] = useState('');
   const [selectedChapter, setSelectedChapter] = useState<string>('all');
   const [visibleCount, setVisibleCount] = useState<number>(24);
-  const [isDeviceKeyModalOpen, setIsDeviceKeyModalOpen] = useState<boolean>(false);
-  const [pendingMaterial, setPendingMaterial] = useState<StudyMaterial | null>(null);
+  const [pwUnlocked, setPwUnlocked] = useState<boolean>(() => isPwBatchUnlocked());
+  const [isPwUnlockModalOpen, setIsPwUnlockModalOpen] = useState<boolean>(false);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [isUploadModalOpen, setIsUploadModalOpen] = useState<boolean>(false);
   const [onlineMcqUnlocked, setOnlineMcqUnlocked] = useState<boolean>(() => isOnlineMcqUnlocked());
@@ -259,18 +259,13 @@ export const SubjectMaterialsPage: React.FC<SubjectMaterialsPageProps> = ({
     ? 'emerald'
     : 'blue';
 
-  const activeKeyCodeRequired = isPwBatchSubject ? pwKeyCodeRequired : saProKeyCodeRequired;
+  const isPwLocked = !isAdmin && isPwBatchSubject && pwKeyCodeRequired && !pwUnlocked;
 
-  // If an admin turns OFF the active keycode requirement while the prompt is open, unlock immediately
   useEffect(() => {
-    if (!activeKeyCodeRequired && isDeviceKeyModalOpen) {
-      setIsDeviceKeyModalOpen(false);
-      if (pendingMaterial) {
-        setActivePreviewMaterial(pendingMaterial);
-        setPendingMaterial(null);
-      }
+    if (!pwKeyCodeRequired && isPwUnlockModalOpen) {
+      setIsPwUnlockModalOpen(false);
     }
-  }, [activeKeyCodeRequired, isDeviceKeyModalOpen, pendingMaterial, setActivePreviewMaterial]);
+  }, [pwKeyCodeRequired, isPwUnlockModalOpen]);
 
   // Prevent cached navigation or deep state from opening Online MCQ without Admin Portal code
   useEffect(() => {
@@ -624,15 +619,9 @@ export const SubjectMaterialsPage: React.FC<SubjectMaterialsPageProps> = ({
     ) {
       warmVideoMaterialUrl(openUrl);
     }
-    if (
-      !isAdmin &&
-      activeKeyCodeRequired &&
-      !isYouTubeMaterial(normalizedMat) &&
-      !isDeviceVerified()
-    ) {
+    if (isPwLocked) {
       emitCrispBlurTransition('micro');
-      setPendingMaterial(normalizedMat);
-      setIsDeviceKeyModalOpen(true);
+      setIsPwUnlockModalOpen(true);
       return;
     }
 
@@ -665,16 +654,6 @@ export const SubjectMaterialsPage: React.FC<SubjectMaterialsPageProps> = ({
     });
   };
 
-  const handleDeviceKeySuccess = () => {
-    setIsDeviceKeyModalOpen(false);
-    if (pendingMaterial) {
-      emitCrispBlurTransition('hard');
-      setActivePreviewMaterial(pendingMaterial);
-      setPendingMaterial(null);
-    }
-    showToast('Device verified! Content unlocked.', 'success');
-  };
-
   const handleDelete = async (e: React.MouseEvent, id: string) => {
     e.stopPropagation();
     if (confirmDeleteId === id) {
@@ -696,6 +675,61 @@ export const SubjectMaterialsPage: React.FC<SubjectMaterialsPageProps> = ({
 
   if (!subject) {
     return null;
+  }
+
+  if (isPwLocked) {
+    return (
+      <div className="min-h-[60vh] flex items-center justify-center px-4 py-12">
+        <div className="w-full max-w-md rounded-[24px] bg-[#0B152B]/95 border border-sky-400/30 p-6 sm:p-8 text-center space-y-5 shadow-[0_24px_60px_-20px_rgba(2,132,199,0.45)]">
+          <div className="w-14 h-14 rounded-2xl bg-sky-500/15 border border-sky-400/35 text-sky-300 flex items-center justify-center mx-auto">
+            <Lock className="w-6 h-6" />
+          </div>
+          <div className="space-y-1.5">
+            <h2 className="text-lg sm:text-xl font-extrabold text-white tracking-tight">
+              Physics Wallah Locked
+            </h2>
+            <p className="text-xs sm:text-sm text-slate-300">
+              Enter the Physics Wallah passcode to unlock {subject.title}.
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center justify-center gap-2.5 pt-1">
+            <button
+              type="button"
+              onClick={onBack}
+              className="no-liquid px-4 py-2.5 rounded-xl text-xs font-bold border border-white/15 bg-white/[0.06] hover:bg-white/[0.12] text-slate-200 cursor-pointer"
+            >
+              Go Back
+            </button>
+            <button
+              type="button"
+              onClick={() => setIsPwUnlockModalOpen(true)}
+              className="no-liquid px-5 py-2.5 rounded-xl text-xs font-bold bg-gradient-to-r from-sky-500 to-blue-600 hover:brightness-105 text-white shadow-lg shadow-sky-500/25 cursor-pointer"
+            >
+              Enter Passcode
+            </button>
+          </div>
+        </div>
+        <AdminPinModal
+          isOpen={isPwUnlockModalOpen}
+          onClose={() => setIsPwUnlockModalOpen(false)}
+          onSuccess={() => {
+            unlockPwBatchSession();
+            setPwUnlocked(true);
+            setIsPwUnlockModalOpen(false);
+            showToast('Physics Wallah unlocked!', 'success');
+          }}
+          title="Physics Wallah Locked"
+          subtitle={`Enter Physics Wallah passcode to unlock ${subject.title}`}
+          inputLabel="PW Passcode"
+          placeholder="Enter PW passcode..."
+          verifyOnly={true}
+          onVerifyPasscode={verifyPwPasscode}
+          soundEnabled={soundEnabled}
+          hapticsEnabled={hapticsEnabled}
+          showToast={showToast}
+        />
+      </div>
+    );
   }
 
   const getSubFolderStats = (sfId: string) => {
@@ -1643,14 +1677,24 @@ export const SubjectMaterialsPage: React.FC<SubjectMaterialsPageProps> = ({
 
       {!isAdmin && (
         <>
-          <DeviceAccessKeyModal
-            isOpen={isDeviceKeyModalOpen}
-            onClose={() => {
-              setIsDeviceKeyModalOpen(false);
-              setPendingMaterial(null);
+          <AdminPinModal
+            isOpen={isPwUnlockModalOpen}
+            onClose={() => setIsPwUnlockModalOpen(false)}
+            onSuccess={() => {
+              unlockPwBatchSession();
+              setPwUnlocked(true);
+              setIsPwUnlockModalOpen(false);
+              showToast('Physics Wallah unlocked!', 'success');
             }}
-            onSuccess={handleDeviceKeySuccess}
-            targetTitle={pendingMaterial?.title}
+            title="Physics Wallah Locked"
+            subtitle="Enter Physics Wallah passcode to unlock batch"
+            inputLabel="PW Passcode"
+            placeholder="Enter PW passcode..."
+            verifyOnly={true}
+            onVerifyPasscode={verifyPwPasscode}
+            soundEnabled={soundEnabled}
+            hapticsEnabled={hapticsEnabled}
+            showToast={showToast}
           />
           <AdminPinModal
             isOpen={isOnlineMcqPinModalOpen}

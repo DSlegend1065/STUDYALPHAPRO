@@ -42,6 +42,8 @@ export interface ServerSiteStatePayload {
   };
   pwKeyCodeConfig?: {
     requirePwKeyCode: boolean;
+    isCustomPasscodeActive?: boolean;
+    passcodeHint?: string;
     updatedAt: string;
     updatedBy: string;
     updatedAtMs: number;

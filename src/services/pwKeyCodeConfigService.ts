@@ -1,9 +1,17 @@
-import { doc, onSnapshot, setDoc } from 'firebase/firestore';
+import { doc, getDoc, onSnapshot, setDoc } from 'firebase/firestore';
 import { db } from '../firebase/config';
 import { syncAdminSiteStateRequest } from './adminServerSync';
+import {
+  hashAdminPassword,
+  verifyAdminPortalPassword
+} from './adminPasswordService';
+import { fetchApiWithFallback, isStaticOnlyHostingOrigin } from '../utils/liveVoiceClient';
 
 export interface PwKeyCodeConfig {
   requirePwKeyCode: boolean;
+  isCustomPasscodeActive?: boolean;
+  passcodeHash?: string;
+  passcodeHint?: string;
   updatedAt: string;
   updatedBy: string;
   updatedAtMs: number;
@@ -11,10 +19,12 @@ export interface PwKeyCodeConfig {
 
 export const PW_KEYCODE_STORAGE_KEY = 'pw_keycode_requirement_v1';
 const PW_KEYCODE_DOC_ID = 'pwKeyCodeConfig';
-const PW_KEYCODE_PATH = `liveMaterialsConfig/${PW_KEYCODE_DOC_ID}`;
 
 const DEFAULT_CONFIG: PwKeyCodeConfig = {
-  requirePwKeyCode: true,
+  requirePwKeyCode: false,
+  isCustomPasscodeActive: false,
+  passcodeHash: '',
+  passcodeHint: '',
   updatedAt: '',
   updatedBy: 'Default',
   updatedAtMs: 0
@@ -37,9 +47,21 @@ function sanitizeConfig(raw: unknown): PwKeyCodeConfig | null {
     typeof obj.updatedAtMs === 'number' && Number.isFinite(obj.updatedAtMs) && obj.updatedAtMs >= 0
       ? obj.updatedAtMs
       : 0;
+  const passcodeHash =
+    typeof obj.passcodeHash === 'string' && /^[0-9a-f]{64}$/i.test(obj.passcodeHash.trim())
+      ? obj.passcodeHash.trim().toLowerCase()
+      : '';
+  const isCustomPasscodeActive = Boolean(obj.isCustomPasscodeActive);
+  const passcodeHint =
+    isCustomPasscodeActive && typeof obj.passcodeHint === 'string'
+      ? obj.passcodeHint.trim().slice(0, 80)
+      : '';
 
   return {
     requirePwKeyCode: obj.requirePwKeyCode,
+    isCustomPasscodeActive,
+    passcodeHash,
+    passcodeHint,
     updatedAt,
     updatedBy,
     updatedAtMs
@@ -48,10 +70,6 @@ function sanitizeConfig(raw: unknown): PwKeyCodeConfig | null {
 
 let inMemoryConfig: PwKeyCodeConfig | null = null;
 
-/**
- * Synchronous read of the last synced PW (Physics Wallah) keycode requirement state.
- * Defaults to `true` (PW keycode required on Project 45 / PW batches) until an admin turns it off.
- */
 export function getCachedPwKeyCodeConfig(): PwKeyCodeConfig {
   if (inMemoryConfig) return inMemoryConfig;
   try {
@@ -78,10 +96,6 @@ export function cachePwKeyCodeConfigLocally(config: PwKeyCodeConfig): void {
   }
 }
 
-/**
- * Real-time Firestore + cross-tab listener on `liveMaterialsConfig/pwKeyCodeConfig`
- * so toggling the PW keycode requirement in the Admin Portal updates every live device instantly.
- */
 export function subscribeToPwKeyCodeConfig(
   onUpdate: (config: PwKeyCodeConfig) => void
 ): () => void {
@@ -90,10 +104,7 @@ export function subscribeToPwKeyCodeConfig(
   const unsubSnapshot = onSnapshot(
     ref,
     (snap) => {
-      if (!snap.exists()) {
-        // Document not yet created: keep default (PW keycode ON)
-        return;
-      }
+      if (!snap.exists()) return;
       const parsed = sanitizeConfig(snap.data());
       if (parsed) {
         cachePwKeyCodeConfigLocally(parsed);
@@ -130,10 +141,6 @@ export function subscribeToPwKeyCodeConfig(
   };
 }
 
-/**
- * Updates the live PW (Physics Wallah) keycode requirement in Cloud Firestore (`liveMaterialsConfig/pwKeyCodeConfig`).
- * Independent from Next Toppers (`saProKeyCodeConfig`) while sharing the exact same 20,000 SA-PRO keycodes.
- */
 export async function savePwKeyCodeRequirement(
   requirePwKeyCode: boolean,
   updatedBy: string = 'Admin'
@@ -144,10 +151,14 @@ export async function savePwKeyCodeRequirement(
   config: PwKeyCodeConfig;
   error?: string;
 }> {
+  const existing = getCachedPwKeyCodeConfig();
   const nowMs = Date.now();
   const cleanUpdater = (updatedBy || 'Admin').trim().slice(0, 120) || 'Admin';
   const payload: PwKeyCodeConfig = {
     requirePwKeyCode: Boolean(requirePwKeyCode),
+    isCustomPasscodeActive: Boolean(existing.isCustomPasscodeActive),
+    passcodeHash: existing.passcodeHash || '',
+    passcodeHint: existing.passcodeHint || '',
     updatedAt: new Date(nowMs).toISOString(),
     updatedBy: cleanUpdater,
     updatedAtMs: nowMs
@@ -155,10 +166,10 @@ export async function savePwKeyCodeRequirement(
 
   cachePwKeyCodeConfigLocally(payload);
 
-  void syncAdminSiteStateRequest('/api/site-state/config', {
+  const serverPromise = syncAdminSiteStateRequest('/api/site-state/config', {
     requirePwKeyCode: payload.requirePwKeyCode,
     updatedBy: cleanUpdater
-  }).catch(() => {});
+  }).catch(() => ({ ok: false, syncedServer: false }));
 
   let firestoreSynced = false;
   let firestoreError: string | undefined;
@@ -168,21 +179,178 @@ export async function savePwKeyCodeRequirement(
     await Promise.race([
       setDoc(ref, payload),
       new Promise<never>((_, reject) => {
-        timeoutId = setTimeout(() => reject(new Error('Cloud sync timeout')), 8000);
+        timeoutId = setTimeout(() => reject(new Error('Cloud sync timeout')), 5000);
       })
     ]);
     firestoreSynced = true;
   } catch (err: any) {
     firestoreSynced = false;
-    firestoreError = err?.message || 'Cloud sync failed. Check internet connection.';
+    firestoreError = err?.message || undefined;
   } finally {
     if (timeoutId !== null) clearTimeout(timeoutId);
   }
 
+  const serverRes = await serverPromise;
+  const ok = serverRes.ok || firestoreSynced;
+
   return {
-    ok: firestoreSynced,
-    syncedCloud: firestoreSynced,
+    ok,
+    syncedCloud: Boolean(serverRes.syncedServer || firestoreSynced),
     config: payload,
-    error: firestoreError
+    error: ok ? undefined : firestoreError || 'Could not sync PW passcode setting.'
   };
+}
+
+export async function saveCustomPwPasscode(
+  newPasscode: string,
+  updatedBy: string = 'Admin',
+  passcodeHint = ''
+): Promise<PwKeyCodeConfig> {
+  const clean = newPasscode.trim();
+  if (clean.length < 4 || clean.length > 64) {
+    throw new Error('Custom PW passcode must be between 4 and 64 characters.');
+  }
+
+  const existing = getCachedPwKeyCodeConfig();
+  const passcodeHash = await hashAdminPassword(clean);
+  const nowMs = Date.now();
+  const cleanUpdater = (updatedBy || 'Admin').trim().slice(0, 120) || 'Admin';
+  const nextConfig: PwKeyCodeConfig = {
+    requirePwKeyCode: Boolean(existing.requirePwKeyCode),
+    isCustomPasscodeActive: true,
+    passcodeHash,
+    passcodeHint: passcodeHint.trim().slice(0, 80),
+    updatedAt: new Date(nowMs).toISOString(),
+    updatedBy: cleanUpdater,
+    updatedAtMs: nowMs
+  };
+
+  cachePwKeyCodeConfigLocally(nextConfig);
+
+  const serverRes = await syncAdminSiteStateRequest('/api/site-state/pw-passcode', {
+    isCustomPasscodeActive: true,
+    passcodeHash,
+    passcodeHint: nextConfig.passcodeHint,
+    updatedBy: cleanUpdater
+  });
+
+  let firestoreOk = false;
+  try {
+    await setDoc(doc(db, 'liveMaterialsConfig', PW_KEYCODE_DOC_ID), nextConfig);
+    firestoreOk = true;
+  } catch {
+    firestoreOk = false;
+  }
+
+  if (!serverRes.ok && !firestoreOk) {
+    const serverMsg =
+      serverRes.data && typeof serverRes.data.message === 'string'
+        ? serverRes.data.message
+        : undefined;
+    throw new Error(serverMsg || 'Could not save PW passcode. Please re-enter Admin Portal.');
+  }
+
+  return nextConfig;
+}
+
+export async function resetPwPasscodeToDefault(
+  updatedBy: string = 'Admin'
+): Promise<PwKeyCodeConfig> {
+  const existing = getCachedPwKeyCodeConfig();
+  const nowMs = Date.now();
+  const cleanUpdater = (updatedBy || 'Admin').trim().slice(0, 120) || 'Admin';
+  const nextConfig: PwKeyCodeConfig = {
+    requirePwKeyCode: Boolean(existing.requirePwKeyCode),
+    isCustomPasscodeActive: false,
+    passcodeHash: '',
+    passcodeHint: '',
+    updatedAt: new Date(nowMs).toISOString(),
+    updatedBy: cleanUpdater,
+    updatedAtMs: nowMs
+  };
+
+  cachePwKeyCodeConfigLocally(nextConfig);
+
+  const serverRes = await syncAdminSiteStateRequest('/api/site-state/pw-passcode', {
+    isCustomPasscodeActive: false,
+    passcodeHash: '',
+    passcodeHint: '',
+    updatedBy: cleanUpdater
+  });
+
+  try {
+    await setDoc(doc(db, 'liveMaterialsConfig', PW_KEYCODE_DOC_ID), nextConfig);
+  } catch {
+    if (!serverRes.ok) {
+      const serverMsg =
+        serverRes.data && typeof serverRes.data.message === 'string'
+          ? serverRes.data.message
+          : undefined;
+      throw new Error(serverMsg || 'Could not reset PW passcode.');
+    }
+  }
+
+  return nextConfig;
+}
+
+export async function verifyPwPasscode(
+  inputPasscode: string
+): Promise<{ success: boolean; message?: string }> {
+  const trimmed = inputPasscode.trim();
+  if (!trimmed) {
+    return { success: false, message: 'Please enter the Physics Wallah passcode.' };
+  }
+
+  if (!isStaticOnlyHostingOrigin()) {
+    try {
+      const resp = await fetchApiWithFallback('/api/pw/verify-passcode', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ passcode: trimmed })
+      });
+      if (resp.status !== 404 && resp.status !== 405 && resp.status !== 502 && resp.status !== 503) {
+        const data = (await resp.json().catch(() => null)) as {
+          ok?: boolean;
+          message?: string;
+        } | null;
+        if (resp.ok && data?.ok) {
+          return { success: true };
+        }
+        return {
+          success: false,
+          message: data?.message || 'Invalid Physics Wallah passcode.'
+        };
+      }
+    } catch {
+      // Fall back to cached / Firestore verification
+    }
+  }
+
+  let cfg = getCachedPwKeyCodeConfig();
+  try {
+    const snap = await getDoc(doc(db, 'liveMaterialsConfig', PW_KEYCODE_DOC_ID));
+    if (snap.exists()) {
+      const remote = sanitizeConfig(snap.data());
+      if (remote) {
+        cfg = remote;
+        cachePwKeyCodeConfigLocally(remote);
+      }
+    }
+  } catch {
+    // Keep cached config
+  }
+
+  if (cfg.isCustomPasscodeActive && cfg.passcodeHash) {
+    const candidateHash = await hashAdminPassword(trimmed);
+    if (candidateHash === cfg.passcodeHash) {
+      return { success: true };
+    }
+    const hintSuffix = cfg.passcodeHint ? ` (Hint: ${cfg.passcodeHint})` : '';
+    return {
+      success: false,
+      message: `Invalid Physics Wallah passcode.${hintSuffix}`
+    };
+  }
+
+  return verifyAdminPortalPassword(trimmed, { storeAdminToken: false });
 }

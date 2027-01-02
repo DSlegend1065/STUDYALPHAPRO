@@ -56,7 +56,6 @@ import { playSound } from './utils/soundAndHaptics';
 import { resetModalSavedScrollPosition } from './utils/useModalScrollLock';
 import { PowerOff, ShieldCheck } from 'lucide-react';
 import { AppToastStack } from './components/AppToastStack';
-import { NewYearConfettiOverlay } from './components/NewYearCelebration';
 import { LiveNotificationPermissionPrompt } from './components/LiveNotificationPermissionPrompt';
 const NAV_TREE_STORAGE_KEY = 'sapro_nav_tree_state_v1';
 const NAV_SCROLL_STORAGE_KEY = 'sapro_nav_scroll_positions_v1';
@@ -1121,7 +1120,6 @@ const MainAppContent: React.FC = () => {
       />
 
       <GlobalPageTransitionOverlay />
-      <NewYearConfettiOverlay />
       <LiveNotificationPermissionPrompt />
 
       </div>

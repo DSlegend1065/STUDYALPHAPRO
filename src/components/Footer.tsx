@@ -76,7 +76,7 @@ export const Footer: React.FC<FooterProps> = ({ forceDarkCanvas = false, accentT
         </p>
 
         <p className={`text-[11px] font-bold tracking-wider pt-0.5 ${copyrightTone}`}>
-          Copyright © 2026 Study Alpha Pro
+          Copyright © {new Date().getFullYear()} Study Alpha Pro
           <span className="hidden lg:inline"> · Crafted with Dedication in India</span>
         </p>
       </div>

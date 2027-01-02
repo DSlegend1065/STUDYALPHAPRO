@@ -11,7 +11,8 @@ import {
   Loader2,
   FolderKanban,
   MonitorSmartphone,
-  Clock
+  Clock,
+  Globe
 } from 'lucide-react';
 import { AdminUploadLecturesPanel, buildAdminBatchGroups } from '../components/AdminUploadLecturesPanel';
 import { AdminYukiChatsPanel } from '../components/AdminYukiChatsPanel';
@@ -21,6 +22,7 @@ import { AdminAiNotepadUploader, AiNotepadTargetOption, AiNotepadSubFolderOption
 import { AdminCustomFoldersPanel } from '../components/AdminCustomFoldersPanel';
 import { AdminLiveSessionsPanel } from '../components/AdminLiveSessionsPanel';
 import { AdminWebsiteShutdownPanel } from '../components/AdminWebsiteShutdownPanel';
+import { SitemapVideoEnginePanel } from '../components/SitemapVideoEnginePanel';
 import { useStudy } from '../context/StudyContext';
 import { playSound, triggerHaptic } from '../utils/soundAndHaptics';
 
@@ -55,7 +57,7 @@ export const AdminPortalPage: React.FC<AdminPortalPageProps> = ({
   const hapticsEnabled = propHapticsEnabled ?? ctxHapticsEnabled;
   const showToast = propShowToast ?? ctxShowToast;
 
-  const [activeTab, setActiveTab] = useState<'upload' | 'live' | 'notepad' | 'folders' | 'shutdown' | 'streaming' | 'password' | 'chats'>('upload');
+  const [activeTab, setActiveTab] = useState<'upload' | 'sitemap' | 'live' | 'notepad' | 'folders' | 'shutdown' | 'streaming' | 'password' | 'chats'>('upload');
   const [isTogglingLightsOut, setIsTogglingLightsOut] = useState(false);
 
   const handleToggleWebsiteShutdown = async () => {
@@ -85,6 +87,7 @@ export const AdminPortalPage: React.FC<AdminPortalPageProps> = ({
 
   const tabs = [
     { id: 'upload', label: 'Upload Lectures', icon: UploadCloud },
+    { id: 'sitemap', label: 'Sitemap Video Engine', icon: Globe },
     { id: 'live', label: 'Live Devices', icon: MonitorSmartphone },
     { id: 'notepad', label: 'AI Uploader', icon: Database },
     { id: 'folders', label: 'Custom Folders', icon: FolderKanban },
@@ -119,7 +122,7 @@ export const AdminPortalPage: React.FC<AdminPortalPageProps> = ({
   }));
 
   return (
-    <div className="relative min-h-[75dvh] overflow-hidden bg-[#e8f1fb] dark:bg-transparent text-[#0f172a] dark:text-slate-100 rounded-[24px] sm:rounded-[28px] dark:rounded-none p-3 sm:p-6 md:p-8 animate-fadeIn">
+    <div className="relative min-h-[75dvh] overflow-x-clip bg-[#e8f1fb] dark:bg-transparent text-[#0f172a] dark:text-slate-100 rounded-[24px] sm:rounded-[28px] dark:rounded-none p-3 sm:p-6 md:p-8 animate-fadeIn">
       {/* Pure CSS radial washes contained inside Admin Portal — hidden in dark mode */}
       <div
         className="pointer-events-none absolute inset-0 overflow-hidden z-0 rounded-[24px] sm:rounded-[28px] dark:hidden"
@@ -259,9 +262,17 @@ export const AdminPortalPage: React.FC<AdminPortalPageProps> = ({
         </div>
 
         {/* Tab Content Panel */}
-        <div className="solid-liquid-glass-surface rounded-[20px] sm:rounded-[24px] p-3 sm:p-6 overflow-x-clip">
+        <div className="rounded-[20px] sm:rounded-[24px] p-3 sm:p-6 overflow-x-clip bg-white/88 dark:bg-slate-900/85 border border-white/80 dark:border-white/12 shadow-[0_14px_34px_-12px_rgba(15,23,42,0.12)]">
           {activeTab === 'upload' && (
             <AdminUploadLecturesPanel
+              soundEnabled={soundEnabled}
+              hapticsEnabled={hapticsEnabled}
+              showToast={showToast}
+            />
+          )}
+          {activeTab === 'sitemap' && (
+            <SitemapVideoEnginePanel
+              enableImport
               soundEnabled={soundEnabled}
               hapticsEnabled={hapticsEnabled}
               showToast={showToast}

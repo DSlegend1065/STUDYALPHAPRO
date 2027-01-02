@@ -22,6 +22,7 @@ import {
   registerLiveVoiceRoutes
 } from './server/liveVoiceBackend.ts';
 import { registerUniversalUrlRoutes } from './server/universalUrlBackend.ts';
+import { registerSitemapRoutes } from './server/sitemapVideoExtractor.ts';
 import { NotepadAiError, parseNotepadWithGemini } from './server/notepadAiParser.ts';
 import {
   StudentChatAiError,
@@ -7089,6 +7090,7 @@ app.post('/api/bg/diagnose-glitch', async (req, res) => {
 
 registerLiveVoiceRoutes(app);
 registerUniversalUrlRoutes(app, assertSafePublicHttpUrl);
+registerSitemapRoutes(app, assertSafePublicHttpUrl);
 registerInstagramLiveRoutes(app);
 registerTelegramLiveRoutes(app);
 registerMaterialValidationRoutes(app, PROJECT_ROOT);

@@ -109,6 +109,9 @@ export interface PersistedSiteState {
   };
   pwKeyCodeConfig: {
     requirePwKeyCode: boolean;
+    isCustomPasscodeActive?: boolean;
+    passcodeHash?: string;
+    passcodeHint?: string;
     updatedAt: string;
     updatedBy: string;
     updatedAtMs: number;
@@ -173,6 +176,9 @@ function createInitialSiteState(): PersistedSiteState {
     },
     pwKeyCodeConfig: {
       requirePwKeyCode: false,
+      isCustomPasscodeActive: false,
+      passcodeHash: '',
+      passcodeHint: '',
       updatedAt: '',
       updatedBy: 'Default',
       updatedAtMs: 0
@@ -443,7 +449,14 @@ export function registerSiteStateRoutes(
       updatedBy: state.adminPasswordConfig.updatedBy
     },
     saProKeyCodeConfig: state.saProKeyCodeConfig,
-    pwKeyCodeConfig: state.pwKeyCodeConfig,
+    pwKeyCodeConfig: {
+      requirePwKeyCode: Boolean(state.pwKeyCodeConfig.requirePwKeyCode),
+      isCustomPasscodeActive: Boolean(state.pwKeyCodeConfig.isCustomPasscodeActive),
+      passcodeHint: state.pwKeyCodeConfig.passcodeHint || '',
+      updatedAt: state.pwKeyCodeConfig.updatedAt || '',
+      updatedBy: state.pwKeyCodeConfig.updatedBy || 'Default',
+      updatedAtMs: state.pwKeyCodeConfig.updatedAtMs || 0
+    },
     userEntryRestartConfig: state.userEntryRestartConfig,
     customFolders: state.customFolders,
     folderDpOverrides: state.folderDpOverrides,
@@ -534,6 +547,71 @@ export function registerSiteStateRoutes(
 
     const { token, expiresAtMs } = signAdminToken('admin');
     res.json({ ok: true, token, expiresAtMs });
+  });
+
+  // Timing-safe verification for student Physics Wallah (PW) batch passcode
+  app.post('/api/pw/verify-passcode', express.json({ limit: '16kb' }), (req, res) => {
+    const rawPasscode =
+      typeof req.body?.passcode === 'string'
+        ? req.body.passcode.trim()
+        : typeof req.body?.pin === 'string'
+        ? req.body.pin.trim()
+        : '';
+    if (!rawPasscode || rawPasscode.length > 128) {
+      res.status(400).json({ ok: false, message: 'Please enter the Physics Wallah passcode.' });
+      return;
+    }
+
+    const candidateHashExact = sha256Salted(rawPasscode);
+    const hasCustomPwPasscode =
+      Boolean(state.pwKeyCodeConfig.isCustomPasscodeActive) &&
+      Boolean(state.pwKeyCodeConfig.passcodeHash);
+
+    let matched = false;
+    if (hasCustomPwPasscode && state.pwKeyCodeConfig.passcodeHash) {
+      if (timingSafeHexEqual(candidateHashExact, state.pwKeyCodeConfig.passcodeHash)) {
+        matched = true;
+      }
+    } else {
+      const envPasscode = String(process.env.ADMIN_PORTAL_PASSCODE || '').trim();
+      const candidateHashUpper = sha256Salted(rawPasscode.toUpperCase());
+      if (envPasscode && timingSafeHexEqual(sha256Salted(rawPasscode), sha256Salted(envPasscode))) {
+        matched = true;
+      }
+      if (!matched) {
+        for (const builtInHash of DEFAULT_ADMIN_HASHES) {
+          if (
+            timingSafeHexEqual(candidateHashExact, builtInHash) ||
+            timingSafeHexEqual(candidateHashUpper, builtInHash)
+          ) {
+            matched = true;
+            break;
+          }
+        }
+      }
+      if (
+        !matched &&
+        state.adminPasswordConfig.isCustomActive &&
+        state.adminPasswordConfig.passwordHash &&
+        timingSafeHexEqual(candidateHashExact, state.adminPasswordConfig.passwordHash)
+      ) {
+        matched = true;
+      }
+    }
+
+    if (!matched) {
+      const hint = hasCustomPwPasscode
+        ? state.pwKeyCodeConfig.passcodeHint
+        : state.adminPasswordConfig.passwordHint;
+      const hintSuffix = hint ? ` (Hint: ${hint})` : '';
+      res.status(403).json({
+        ok: false,
+        message: `Invalid Physics Wallah passcode.${hintSuffix}`
+      });
+      return;
+    }
+
+    res.json({ ok: true });
   });
 
   // Public site-state sync endpoint (no sensitive password hashes returned)
@@ -652,6 +730,7 @@ export function registerSiteStateRoutes(
     }
     if (typeof body.requirePwKeyCode === 'boolean') {
       state.pwKeyCodeConfig = {
+        ...state.pwKeyCodeConfig,
         requirePwKeyCode: body.requirePwKeyCode,
         updatedAt: nowIso,
         updatedBy,
@@ -713,6 +792,49 @@ export function registerSiteStateRoutes(
         updatedAt: state.adminPasswordConfig.updatedAt,
         updatedAtMs: state.adminPasswordConfig.updatedAtMs,
         updatedBy: state.adminPasswordConfig.updatedBy
+      }
+    });
+  });
+
+  // Update Physics Wallah (PW) custom passcode hash & hint on server
+  app.post('/api/site-state/pw-passcode', express.json({ limit: '16kb' }), requireAdminAuth, (req, res) => {
+    const body = (req.body || {}) as Record<string, unknown>;
+    const isCustomPasscodeActive = Boolean(body.isCustomPasscodeActive);
+    const rawHash = typeof body.passcodeHash === 'string' ? body.passcodeHash.trim().toLowerCase() : '';
+    if (isCustomPasscodeActive && !/^[0-9a-f]{64}$/.test(rawHash)) {
+      res.status(400).json({ ok: false, message: 'Invalid passcode hash format.' });
+      return;
+    }
+
+    const nowMs = Date.now();
+    state.pwKeyCodeConfig = {
+      ...state.pwKeyCodeConfig,
+      isCustomPasscodeActive,
+      passcodeHash: isCustomPasscodeActive ? rawHash : '',
+      passcodeHint:
+        isCustomPasscodeActive && typeof body.passcodeHint === 'string'
+          ? body.passcodeHint.trim().slice(0, 80)
+          : '',
+      updatedAt: new Date(nowMs).toISOString(),
+      updatedBy:
+        typeof body.updatedBy === 'string' && body.updatedBy.trim()
+          ? body.updatedBy.trim().slice(0, 120)
+          : 'Admin',
+      updatedAtMs: nowMs
+    };
+    state.revision += 1;
+    persistStateNow();
+    broadcastStateChange();
+    res.json({
+      ok: true,
+      revision: state.revision,
+      pwKeyCodeConfig: {
+        requirePwKeyCode: Boolean(state.pwKeyCodeConfig.requirePwKeyCode),
+        isCustomPasscodeActive: Boolean(state.pwKeyCodeConfig.isCustomPasscodeActive),
+        passcodeHint: state.pwKeyCodeConfig.passcodeHint || '',
+        updatedAt: state.pwKeyCodeConfig.updatedAt,
+        updatedBy: state.pwKeyCodeConfig.updatedBy,
+        updatedAtMs: state.pwKeyCodeConfig.updatedAtMs
       }
     });
   });

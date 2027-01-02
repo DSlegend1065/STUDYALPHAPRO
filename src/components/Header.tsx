@@ -56,7 +56,7 @@ const FloatingNavSegment: React.FC<FloatingNavSegmentProps> = ({
   <nav
     aria-label="Primary navigation"
     className={`isolate relative grid grid-cols-2 rounded-full bg-sky-100/75 border border-sky-200/80 ${
-      compact ? 'p-0.5 w-[132px] xs:w-[148px] shrink-0' : 'p-1 w-[216px] lg:w-[238px]'
+      compact ? 'p-0.5 w-[120px] min-[390px]:w-[144px] shrink-0' : 'p-1 w-[216px] lg:w-[238px]'
     }`}
   >
     {NAV_ITEMS.map((item) => {
@@ -141,9 +141,9 @@ export const Header: React.FC<HeaderProps> = ({
   };
 
   return (
-    <header className="sticky top-0 z-50 w-full pointer-events-none bg-transparent pt-[max(0.65rem,env(safe-area-inset-top))] pb-2 px-3 sm:px-5 md:px-6 select-none">
+    <header className="sticky top-0 z-50 w-full pointer-events-none bg-transparent pt-[max(0.65rem,env(safe-area-inset-top))] pb-2 px-2.5 sm:px-5 md:px-6 select-none">
       <div className="mx-auto max-w-5xl">
-        <div className="pointer-events-auto relative rounded-[24px] md:rounded-full bg-white/86 backdrop-blur-2xl border border-sky-200/80 shadow-[0_14px_34px_-12px_rgba(37,99,235,0.2),0_0_0_1px_rgba(255,255,255,0.85)_inset] px-3 sm:px-3.5 md:px-3 py-2 transition-shadow duration-200">
+        <div className="pointer-events-auto relative rounded-[24px] md:rounded-full bg-white/86 backdrop-blur-2xl border border-sky-200/80 shadow-[0_14px_34px_-12px_rgba(37,99,235,0.2),0_0_0_1px_rgba(255,255,255,0.85)_inset] px-2.5 sm:px-3.5 md:px-3 py-2 transition-shadow duration-200">
           {/* Desktop Floating Glass Island */}
           <div className="hidden md:flex items-center justify-between gap-4">
             {/* Brand Zone */}
@@ -255,7 +255,7 @@ export const Header: React.FC<HeaderProps> = ({
           </div>
 
           {/* Mobile Floating Glass Island */}
-          <div className="flex md:hidden items-center justify-between gap-2 min-w-0">
+          <div className="flex md:hidden items-center justify-between gap-1.5 min-w-0">
             <div className="flex items-center gap-1.5 min-w-0 flex-1">
               {selectedSubjectId && (
                 <button
@@ -272,16 +272,16 @@ export const Header: React.FC<HeaderProps> = ({
               <button
                 type="button"
                 onClick={() => setActiveNavTab('explore')}
-                className="no-liquid flex items-center gap-2 min-w-0 cursor-pointer text-left"
+                className="no-liquid flex items-center gap-1.5 min-w-0 cursor-pointer text-left"
               >
-                <span className="w-8 h-8 rounded-full overflow-hidden border border-sky-200 bg-white shrink-0 shadow-[0_0_0_1.5px_rgba(14,165,233,0.14)]">
+                <span className="w-7 h-7 min-[390px]:w-8 min-[390px]:h-8 rounded-full overflow-hidden border border-sky-200 bg-white shrink-0 shadow-[0_0_0_1.5px_rgba(14,165,233,0.14)]">
                   <img
                     src="/a_polished_high_contrast_futuristic_neon_gaming.png"
                     alt="StudyAlpha Pro"
                     className="w-full h-full object-cover"
                   />
                 </span>
-                <span className="text-[13px] xs:text-[14px] font-extrabold tracking-tight truncate text-slate-900">
+                <span className="text-[12.5px] min-[390px]:text-[14px] font-extrabold tracking-tight truncate text-slate-900">
                   StudyAlpha <span className="text-blue-600">Pro</span>
                 </span>
               </button>

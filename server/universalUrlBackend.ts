@@ -1,5 +1,9 @@
 import type { Express, Request, Response } from 'express';
 import { Readable } from 'node:stream';
+import {
+  deepExtractMediaFromHtml,
+  parseSitemapXmlContent
+} from './sitemapVideoExtractor.ts';
 
 export type SafeUrlValidator = (rawUrl: string) => Promise<URL | null>;
 
@@ -23,7 +27,7 @@ const INSPECT_CACHE_TTL_MS = 10 * 60 * 1000;
 const INSPECT_CACHE_MAX_ITEMS = 200;
 const MAX_REDIRECT_HOPS = 6;
 const MAX_HLS_PLAYLIST_BYTES = 512 * 1024;
-const MAX_HTML_PEEK_BYTES = 48 * 1024;
+const MAX_HTML_PEEK_BYTES = 384 * 1024;
 const UPSTREAM_HEADER_TIMEOUT_MS = 14_000;
 
 const BROWSER_UA =
@@ -285,49 +289,12 @@ function extractMetaFromHtmlSnippet(
   html: string,
   baseUrl: URL
 ): { title?: string; thumbnailUrl?: string; mediaUrl?: string } {
-  const result: { title?: string; thumbnailUrl?: string; mediaUrl?: string } = {};
-
-  const ogTitle =
-    html.match(/<meta[^>]+property=["']og:title["'][^>]+content=["']([^"']{1,240})["']/i)?.[1] ||
-    html.match(/<meta[^>]+content=["']([^"']{1,240})["'][^>]+property=["']og:title["']/i)?.[1] ||
-    html.match(/<title[^>]*>([^<]{1,240})<\/title>/i)?.[1];
-  if (ogTitle) {
-    result.title = decodeHtmlEntities(ogTitle).slice(0, 180);
-  }
-
-  const ogImage =
-    html.match(/<meta[^>]+property=["']og:image["'][^>]+content=["']([^"']{1,600})["']/i)?.[1] ||
-    html.match(/<meta[^>]+content=["']([^"']{1,600})["'][^>]+property=["']og:image["']/i)?.[1];
-  if (ogImage) {
-    try {
-      const resolvedImg = new URL(decodeHtmlEntities(ogImage), baseUrl);
-      if (resolvedImg.protocol === 'https:' || resolvedImg.protocol === 'http:') {
-        result.thumbnailUrl = resolvedImg.toString();
-      }
-    } catch {}
-  }
-
-  const ogVideo =
-    html.match(
-      /<meta[^>]+property=["']og:video(?::secure_url|:url)?["'][^>]+content=["']([^"']{1,800})["']/i
-    )?.[1] ||
-    html.match(
-      /<meta[^>]+content=["']([^"']{1,800})["'][^>]+property=["']og:video(?::secure_url|:url)?["']/i
-    )?.[1] ||
-    html.match(/<(?:video|source)[^>]+src=["']([^"']{1,800}\.(?:mp4|webm|m3u8|mpd)(?:[?#][^"']*)?)["']/i)?.[1];
-  if (ogVideo) {
-    try {
-      const resolvedVid = new URL(decodeHtmlEntities(ogVideo), baseUrl);
-      if (
-        (resolvedVid.protocol === 'https:' || resolvedVid.protocol === 'http:') &&
-        /\.(mp4|webm|m3u8|mpd)(?:$|[?#])/i.test(resolvedVid.pathname + resolvedVid.search)
-      ) {
-        result.mediaUrl = resolvedVid.toString();
-      }
-    } catch {}
-  }
-
-  return result;
+  const deep = deepExtractMediaFromHtml(html, baseUrl);
+  return {
+    ...(deep.title ? { title: deep.title } : {}),
+    ...(deep.thumbnailUrl ? { thumbnailUrl: deep.thumbnailUrl } : {}),
+    ...(deep.mediaUrl ? { mediaUrl: deep.mediaUrl } : {})
+  };
 }
 
 async function readBoundedBytes(
@@ -447,7 +414,12 @@ function rewriteDashMpdManifest(xml: string, manifestUrl: URL): string {
   return output;
 }
 
-function rewriteHlsPlaylistUrls(playlistText: string, playlistUrl: URL): string {
+function rewriteHlsPlaylistUrls(
+  playlistText: string,
+  playlistUrl: URL,
+  refUrl?: string
+): string {
+  const refSuffix = refUrl ? `&ref=${encodeURIComponent(refUrl)}` : '';
   const wrapUrl = (rawRef: string): string => {
     const trimmed = rawRef.trim();
     if (!trimmed) return rawRef;
@@ -459,7 +431,7 @@ function rewriteHlsPlaylistUrls(playlistText: string, playlistUrl: URL): string 
       if (resolved.protocol !== 'https:' && resolved.protocol !== 'http:') {
         return rawRef;
       }
-      return `/api/hls/proxy?url=${encodeURIComponent(resolved.toString())}`;
+      return `/api/hls/proxy?url=${encodeURIComponent(resolved.toString())}${refSuffix}`;
     } catch {
       return rawRef;
     }
@@ -574,13 +546,19 @@ export function registerUniversalUrlRoutes(
             ct.includes('text/plain')
           ) {
             const snippet = await readBoundedText(getFetched.response.body, MAX_HTML_PEEK_BYTES);
-            if (upstreamStatus === 401 || upstreamStatus === 403) {
+            if (upstreamStatus === 401 || upstreamStatus === 403 || upstreamStatus === 451) {
               if (/MissingKey|Key-Pair-Id/i.test(snippet)) {
                 blockedReason =
                   'Access denied (HTTP 403): This CloudFront stream link is missing signed token parameters (Policy, Signature, Key-Pair-Id).';
               } else if (/AccessDenied|SignatureDoesNotMatch|Expired/i.test(snippet)) {
                 blockedReason =
                   'Access denied (HTTP 403): The signed stream URL token has expired or is invalid.';
+              } else if (/access restricted|india|geo|country/i.test(snippet)) {
+                blockedReason =
+                  'This external portal restricts server access by region or security policy and blocks embedding. Tap Open Link to open it directly in your browser.';
+              } else if (/google chrome required|just a moment|cloudflare|attention required/i.test(snippet)) {
+                blockedReason =
+                  'This external website requires direct browser verification and blocks embedded playback. Tap Open Link to view it in your browser.';
               } else {
                 blockedReason = `Upstream server returned HTTP ${upstreamStatus} (Authorization required or expired link).`;
               }
@@ -621,8 +599,36 @@ export function registerUniversalUrlRoutes(
               res.json(dashResult);
               return;
             }
-            if (ct.includes('text/html') || ct.includes('application/xhtml')) {
-              meta = extractMetaFromHtmlSnippet(snippet, getFetched.finalUrl);
+            if (
+              upstreamStatus < 400 &&
+              (ct.includes('xml') || snippet.trimStart().startsWith('<?xml')) &&
+              /<(?:urlset|sitemapindex|rss|feed)\b/i.test(snippet.slice(0, 1024))
+            ) {
+              const parsedSm = parseSitemapXmlContent(snippet, getFetched.finalUrl);
+              const firstVideo =
+                parsedSm.entries.find((e) => e.isDirectPlayable && e.streamUrl) ||
+                parsedSm.entries[0];
+              if (firstVideo) {
+                meta = {
+                  title: firstVideo.title,
+                  ...(firstVideo.thumbnailUrl ? { thumbnailUrl: firstVideo.thumbnailUrl } : {}),
+                  ...(firstVideo.streamUrl ? { mediaUrl: firstVideo.streamUrl } : {})
+                };
+              }
+            } else if (
+              upstreamStatus < 400 &&
+              (ct.includes('text/html') || ct.includes('application/xhtml'))
+            ) {
+              const extracted = extractMetaFromHtmlSnippet(snippet, getFetched.finalUrl);
+              if (
+                extracted.title &&
+                /^(?:access restricted|access denied|just a moment|attention required|google chrome required|403 forbidden|404 not found|cloudflare|checking your browser)/i.test(
+                  extracted.title.trim()
+                )
+              ) {
+                delete extracted.title;
+              }
+              meta = extracted;
             }
           } else if (!ct || ct.includes('application/octet-stream') || ct.includes('binary/octet-stream')) {
             const peekBytes = await readBoundedBytes(getFetched.response.body, 4096);
@@ -704,10 +710,16 @@ export function registerUniversalUrlRoutes(
     req.socket?.setNoDelay?.(true);
 
     const mediaHint = String(req.query.hint || '').trim().toLowerCase();
+    const rawRef = String(req.query.ref || '').trim();
+    const safeRef = rawRef ? await assertSafePublicHttpUrl(rawRef) : null;
     const forwardHeaders: Record<string, string> = {
       'User-Agent': BROWSER_UA,
       Accept: '*/*'
     };
+    if (safeRef) {
+      forwardHeaders.Referer = `${safeRef.origin}/`;
+      forwardHeaders.Origin = safeRef.origin;
+    }
     if (typeof req.headers.range === 'string' && /^bytes=\d*-\d*(?:,\s*\d*-\d*)*$/i.test(req.headers.range)) {
       forwardHeaders.Range = req.headers.range;
     }
@@ -813,10 +825,16 @@ export function registerUniversalUrlRoutes(
     req.on('close', () => abortCtrl.abort());
     req.socket?.setNoDelay?.(true);
 
+    const rawRef = String(req.query.ref || '').trim();
+    const safeRef = rawRef ? await assertSafePublicHttpUrl(rawRef) : null;
     const hlsHeaders: Record<string, string> = {
       'User-Agent': BROWSER_UA,
       Accept: '*/*'
     };
+    if (safeRef) {
+      hlsHeaders.Referer = `${safeRef.origin}/`;
+      hlsHeaders.Origin = safeRef.origin;
+    }
     if (typeof req.headers.range === 'string' && /^bytes=\d*-\d*(?:,\s*\d*-\d*)*$/i.test(req.headers.range)) {
       hlsHeaders.Range = req.headers.range;
     }
@@ -855,7 +873,11 @@ export function registerUniversalUrlRoutes(
           res.status(415).json({ ok: false, error: 'INVALID_M3U8_HEADER' });
           return;
         }
-        const rewritten = rewriteHlsPlaylistUrls(text, finalUrl);
+        const rewritten = rewriteHlsPlaylistUrls(
+          text,
+          finalUrl,
+          safeRef ? safeRef.toString() : undefined
+        );
         res.status(upstream.status);
         res.setHeader('Content-Type', 'application/vnd.apple.mpegurl; charset=utf-8');
         res.setHeader('X-Content-Type-Options', 'nosniff');

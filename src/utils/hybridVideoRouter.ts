@@ -206,6 +206,7 @@ export function buildHybridProxyUrl(
     driveFileId?: string;
     resourceKey?: string;
     preferBackendFallback?: boolean;
+    refererUrl?: string;
   }
 ): string {
   const workerBase = resolveConfiguredProxyBaseUrl(options?.adminWorkerBaseUrl);
@@ -224,13 +225,18 @@ export function buildHybridProxyUrl(
     return `${genericProxyBase}/?url=${encodeURIComponent(targetUrl)}`;
   }
 
+  const refSuffix =
+    options?.refererUrl && /^https?:\/\//i.test(options.refererUrl)
+      ? `&ref=${encodeURIComponent(options.refererUrl)}`
+      : '';
+
   if (kind === 'hls') {
-    return `/api/hls/proxy?url=${encodeURIComponent(targetUrl)}`;
+    return `/api/hls/proxy?url=${encodeURIComponent(targetUrl)}${refSuffix}`;
   }
   if (kind === 'dash') {
     return `/api/dash/proxy?url=${encodeURIComponent(targetUrl)}`;
   }
-  return `/api/media/proxy?url=${encodeURIComponent(targetUrl)}&hint=video`;
+  return `/api/media/proxy?url=${encodeURIComponent(targetUrl)}&hint=video${refSuffix}`;
 }
 
 /**

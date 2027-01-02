@@ -4704,7 +4704,18 @@ export const StudyProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       if (serverState.pwKeyCodeConfig && serverState.pwKeyCodeConfig.updatedAtMs > 0) {
         const cfg = serverState.pwKeyCodeConfig;
         setPwKeyCodeConfig((prev) =>
-          cfg.updatedAtMs >= (prev.updatedAtMs || 0) ? cfg : prev
+          cfg.updatedAtMs >= (prev.updatedAtMs || 0)
+            ? {
+                ...prev,
+                requirePwKeyCode: Boolean(cfg.requirePwKeyCode),
+                isCustomPasscodeActive: Boolean(cfg.isCustomPasscodeActive),
+                passcodeHash: cfg.isCustomPasscodeActive ? prev.passcodeHash || '' : '',
+                passcodeHint: cfg.isCustomPasscodeActive ? cfg.passcodeHint || '' : '',
+                updatedAt: cfg.updatedAt,
+                updatedBy: cfg.updatedBy,
+                updatedAtMs: cfg.updatedAtMs
+              }
+            : prev
         );
       }
 
@@ -5282,7 +5293,7 @@ export const StudyProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       saProKeyCodeRequired: false,
       saProKeyCodeConfig,
       setSaProKeyCodeRequired,
-      pwKeyCodeRequired: false,
+      pwKeyCodeRequired: pwKeyCodeConfig.requirePwKeyCode,
       pwKeyCodeConfig,
       setPwKeyCodeRequired,
       lightsOutEnabled: isLightsOutCurrentlyBlocking(lightsOutConfig),

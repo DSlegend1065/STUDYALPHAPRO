@@ -37,23 +37,20 @@ import {
   saveNavLevelScrollPosition,
   restoreNavLevelScrollPosition
 } from '../App';
-import { DeviceAccessKeyModal } from '../components/DeviceAccessKeyModal';
 import { AdminPinModal } from '../components/AdminPinModal';
-import { isDeviceVerified } from '../utils/deviceKeyVerification';
 import { LiquidTouchBatchCard } from '../components/LiquidTouchBatchCard';
 import { DeviceProfileModal } from '../components/DeviceProfileModal';
 import { useDeviceProfileIdentity } from '../hooks/useDeviceProfileIdentity';
 import {
   isMissionJeetTarget,
   isMissionJeetUnlocked,
-  unlockMissionJeetSession
+  unlockMissionJeetSession,
+  isPwBatchTarget,
+  isPwBatchUnlocked,
+  unlockPwBatchSession
 } from '../utils/protectedAccess';
-import {
-  NewYearCelebrationBanner,
-  NewYearSearchSpotlightCard,
-  isNewYearSearchQuery,
-  triggerNewYearConfetti
-} from '../components/NewYearCelebration';
+import { verifyPwPasscode } from '../services/pwKeyCodeConfigService';
+import { SitemapVideoEnginePanel } from '../components/SitemapVideoEnginePanel';
 
 export type BatchViewId =
   | 'root'
@@ -185,9 +182,11 @@ export const HomePage: React.FC<HomePageProps> = ({
   const [rootBatchSearch, setRootBatchSearch] = useState<string>('');
   const [ntBatchTab, setNtBatchTab] = useState<'all' | 'my'>('all');
   const [ntCourseTab, setNtCourseTab] = useState<NextToppersCourseTab>('content');
+  const [pwUnlocked, setPwUnlocked] = useState<boolean>(() => isPwBatchUnlocked());
   const [isPwKeyModalOpen, setIsPwKeyModalOpen] = useState<boolean>(false);
   const [pendingPwUnlockTarget, setPendingPwUnlockTarget] = useState<{
-    id: BatchViewId;
+    kind: 'batch' | 'subject';
+    id: string;
     title: string;
   } | null>(null);
   const [missionJeetUnlocked, setMissionJeetUnlocked] = useState<boolean>(() =>
@@ -204,21 +203,6 @@ export const HomePage: React.FC<HomePageProps> = ({
   const profileIdentity = useDeviceProfileIdentity();
   const logoTapCountRef = useRef<number>(0);
   const logoTapResetRef = useRef<number | null>(null);
-  const lastNewYearBurstQueryRef = useRef<string>('');
-
-  useEffect(() => {
-    const activeQuery = (rootBatchSearch || searchQuery || '').trim();
-    if (isNewYearSearchQuery(activeQuery)) {
-      const normalized = activeQuery.toLowerCase();
-      if (lastNewYearBurstQueryRef.current !== normalized) {
-        lastNewYearBurstQueryRef.current = normalized;
-        playSound('success', soundEnabled);
-        triggerNewYearConfetti('grand');
-      }
-    } else {
-      lastNewYearBurstQueryRef.current = '';
-    }
-  }, [rootBatchSearch, searchQuery, soundEnabled]);
 
   useEffect(() => {
     const handleOpenProfileModal = () => {
@@ -392,11 +376,27 @@ export const HomePage: React.FC<HomePageProps> = ({
       const target = pendingPwUnlockTarget;
       setIsPwKeyModalOpen(false);
       setPendingPwUnlockTarget(null);
-      if (target?.id) {
+      if (target?.kind === 'subject' && target.id) {
+        handleSelectSubject(target.id);
+      } else if (target?.id) {
         handleOpenBatch(target.id);
       }
     }
   }, [pwKeyCodeRequired, isPwKeyModalOpen, pendingPwUnlockTarget]);
+
+  // Prevent cached navigation or direct state from opening PW without PW Passcode
+  useEffect(() => {
+    if (isAdmin || !pwKeyCodeRequired || pwUnlocked) return;
+    const isBlockedBatch =
+      effectiveBatchView !== 'root' && isPwBatchTarget(effectiveBatchView, customFolders);
+    const isBlockedSubject =
+      Boolean(selectedSubjectId) && isPwBatchTarget(selectedSubjectId, customFolders);
+    if (isBlockedBatch || isBlockedSubject) {
+      setSelectedSubjectId(null);
+      setSelectedSubFolderId(null);
+      setCurrentView('root');
+    }
+  }, [isAdmin, pwKeyCodeRequired, pwUnlocked, effectiveBatchView, selectedSubjectId, customFolders]);
 
   // Prevent cached navigation or direct state from opening Missionjeet without Admin Portal code
   useEffect(() => {
@@ -837,23 +837,23 @@ export const HomePage: React.FC<HomePageProps> = ({
       return;
     }
 
-    const isPwBatchTarget =
-      batch === 'project_45' ||
-      effectiveBatchView === 'pw' ||
-      customFolders.some(
-        (f) => f.id === batch && (f.parentId || '').trim().toLowerCase() === 'pw'
-      );
-    if (isPwBatchTarget && !isAdmin && pwKeyCodeRequired && !isDeviceVerified()) {
+    const matchesPwTarget =
+      isPwBatchTarget(batch, customFolders, matchedBatchMeta?.title) ||
+      effectiveBatchView === 'pw';
+    if (matchesPwTarget && !isAdmin && pwKeyCodeRequired && !pwUnlocked) {
       const folderTitle =
-        batch === 'project_45'
+        batch === 'pw'
+          ? 'Physics Wallah'
+          : batch === 'project_45'
           ? 'PROJECT 45 CLASS 10TH 2027'
-          : customFolders.find((f) => f.id === batch)?.title || 'Physics Wallah Batch';
+          : matchedBatchMeta?.title || 'Physics Wallah Batch';
       playSound('click', soundEnabled);
       triggerHaptic('light', hapticsEnabled);
       emitCrispBlurTransition('micro');
       setPendingPwUnlockTarget({
+        kind: 'batch',
         id: batch,
-        title: `Physics Wallah · ${folderTitle}`
+        title: folderTitle === 'Physics Wallah' ? 'Physics Wallah Locked' : `Physics Wallah · ${folderTitle}`
       });
       setIsPwKeyModalOpen(true);
       return;
@@ -935,6 +935,24 @@ export const HomePage: React.FC<HomePageProps> = ({
         title: subjMeta?.title || 'Missionjeet Batch'
       });
       setIsMissionJeetPinModalOpen(true);
+      return;
+    }
+    if (
+      !isAdmin &&
+      pwKeyCodeRequired &&
+      !pwUnlocked &&
+      (isPwBatchTarget(subjectId, customFolders, subjMeta?.title) ||
+        isPwBatchTarget(effectiveBatchView, customFolders))
+    ) {
+      playSound('click', soundEnabled);
+      triggerHaptic('light', hapticsEnabled);
+      emitCrispBlurTransition('micro');
+      setPendingPwUnlockTarget({
+        kind: 'subject',
+        id: subjectId,
+        title: subjMeta?.title || 'Physics Wallah Subject'
+      });
+      setIsPwKeyModalOpen(true);
       return;
     }
     saveNavLevelScrollPosition(`batch-${effectiveBatchView}`);
@@ -1080,12 +1098,18 @@ export const HomePage: React.FC<HomePageProps> = ({
                     e.stopPropagation();
                     handleOpenBatch(sb.id);
                   }}
-                  className={`no-liquid sm:flex-1 rounded-xl h-10 px-4 text-xs sm:text-sm font-semibold text-white active:scale-[0.98] flex items-center justify-center cursor-pointer transition-colors duration-75 whitespace-nowrap ${
+                  className={`no-liquid sm:flex-1 rounded-xl h-10 px-4 text-xs sm:text-sm font-semibold text-white active:scale-[0.98] inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors duration-75 whitespace-nowrap ${
                     isPwStormView
                       ? 'bg-gradient-to-r from-sky-500 to-blue-600 hover:from-sky-400 hover:to-blue-500 shadow-[0_8px_22px_-8px_rgba(56,189,248,0.6)]'
                       : 'bg-[#2563EB] hover:bg-[#1D4ED8] shadow-[0_8px_18px_-10px_rgba(37,99,235,0.55)]'
                   }`}
                 >
+                  {!isAdmin &&
+                    pwKeyCodeRequired &&
+                    !pwUnlocked &&
+                    isPwBatchTarget(sb.id, customFolders, sb.title) && (
+                      <Lock className="w-3.5 h-3.5 shrink-0" />
+                    )}
                   <span>Begin Learning</span>
                 </button>
 
@@ -1131,43 +1155,6 @@ export const HomePage: React.FC<HomePageProps> = ({
             >
               {/* Simple Clean Brand Header */}
               <section className="pt-3 sm:pt-5 pb-1 flex flex-col items-center text-center space-y-3">
-                {/* Student Profile Identity Strip */}
-                <button
-                  type="button"
-                  onClick={() => {
-                    playSound('click', soundEnabled);
-                    triggerHaptic('light', hapticsEnabled);
-                    setIsDevProfileOpen(true);
-                  }}
-                  aria-label="Edit your profile DP and nickname"
-                  className="no-liquid inline-flex items-center gap-2.5 pl-1.5 pr-3.5 py-1 rounded-full bg-white/95 hover:bg-white border border-sky-200/90 shadow-[0_6px_18px_-8px_rgba(37,99,235,0.22)] cursor-pointer transition-colors max-w-full"
-                >
-                  <span className="w-8 h-8 rounded-full overflow-hidden border border-sky-300/80 bg-sky-50 flex items-center justify-center shrink-0">
-                    {profileIdentity.avatarDataUrl ? (
-                      <img
-                        src={profileIdentity.avatarDataUrl}
-                        alt={profileIdentity.customName || profileIdentity.name}
-                        className="w-full h-full object-cover object-center"
-                      />
-                    ) : (
-                      <User className="w-4 h-4 text-sky-600" />
-                    )}
-                  </span>
-                  <span className="flex items-center gap-1.5 min-w-0 text-left">
-                    <span className="text-xs sm:text-[13px] font-extrabold text-slate-900 truncate max-w-[165px] sm:max-w-[240px]">
-                      {profileIdentity.customName || profileIdentity.name}
-                    </span>
-                    {typeof profileIdentity.age === 'number' && (
-                      <span className="text-[11px] font-semibold text-slate-500 whitespace-nowrap shrink-0">
-                        · Age {profileIdentity.age}
-                      </span>
-                    )}
-                  </span>
-                  <span className="text-[11px] font-bold text-blue-600 pl-1 border-l border-sky-200 whitespace-nowrap shrink-0">
-                    Edit
-                  </span>
-                </button>
-
                 <button
                   type="button"
                   onClick={handleStudyAlphaLogoTap}
@@ -1210,12 +1197,6 @@ export const HomePage: React.FC<HomePageProps> = ({
                 </div>
               </section>
 
-              {/* Happy New Year 2027 Celebration Banner */}
-              <NewYearCelebrationBanner
-                soundEnabled={soundEnabled}
-                hapticsEnabled={hapticsEnabled}
-              />
-
               {/* Real-Time Instagram & Telegram Live Box */}
               <InstagramLiveFollowersCard />
 
@@ -1254,20 +1235,24 @@ export const HomePage: React.FC<HomePageProps> = ({
                 <div className="w-full">
                   {(() => {
                     const q = rootBatchSearch.trim().toLowerCase();
-                    const showNewYearSpotlight = isNewYearSearchQuery(rootBatchSearch);
                     const visibleRootBatches = q
                       ? rootStudyBatches.filter((b) => b.title.toLowerCase().includes(q))
                       : rootStudyBatches;
 
                     if (visibleRootBatches.length === 0) {
-                      if (showNewYearSpotlight) {
+                      const trimmedSearch = rootBatchSearch.trim();
+                      if (/^(?:https?:\/\/\S+|(?:[a-z0-9-]+\.)+[a-z]{2,}(?:\/\S*)?sitemap\S*)$/i.test(trimmedSearch)) {
                         return (
-                          <NewYearSearchSpotlightCard
-                            query={rootBatchSearch}
-                            soundEnabled={soundEnabled}
-                            hapticsEnabled={hapticsEnabled}
-                            onClearSearch={() => setRootBatchSearch('')}
-                          />
+                          <div className="rounded-[22px] bg-white/92 dark:bg-slate-900/85 border border-sky-200/85 dark:border-white/[0.1] shadow-sm p-4 sm:p-6">
+                            <SitemapVideoEnginePanel
+                              initialUrl={trimmedSearch}
+                              autoScanOnMount
+                              enableImport={isAdmin}
+                              soundEnabled={soundEnabled}
+                              hapticsEnabled={hapticsEnabled}
+                              showToast={showToast}
+                            />
+                          </div>
                         );
                       }
                       return (
@@ -1296,6 +1281,12 @@ export const HomePage: React.FC<HomePageProps> = ({
                             !isAdmin &&
                             !missionJeetUnlocked &&
                             isMissionJeetTarget(batch.id, customFolders, batch.title);
+                          const isLockedPw =
+                            !isAdmin &&
+                            pwKeyCodeRequired &&
+                            !pwUnlocked &&
+                            isPwBatchTarget(batch.id, customFolders, batch.title);
+                          const isLockedRootCard = isLockedMissionJeet || isLockedPw;
                           return (
                             <LiquidTouchBatchCard
                               key={batch.id}
@@ -1327,13 +1318,19 @@ export const HomePage: React.FC<HomePageProps> = ({
                                 </h3>
                                 <span
                                   className={`w-7 h-7 sm:w-8 sm:h-8 rounded-full border flex items-center justify-center shrink-0 transition-colors duration-75 ${
-                                    isLockedMissionJeet
+                                    isLockedRootCard
                                       ? 'bg-amber-50 border-amber-200 text-amber-600'
                                       : 'bg-sky-50 border-sky-200 text-blue-600 group-hover:bg-gradient-to-r group-hover:from-sky-500 group-hover:to-blue-600 group-hover:text-white group-hover:border-blue-500'
                                   }`}
-                                  title={isLockedMissionJeet ? 'Admin code required to unlock' : undefined}
+                                  title={
+                                    isLockedPw
+                                      ? 'PW passcode required to unlock'
+                                      : isLockedMissionJeet
+                                      ? 'Admin code required to unlock'
+                                      : undefined
+                                  }
                                 >
-                                  {isLockedMissionJeet ? (
+                                  {isLockedRootCard ? (
                                     <Lock className="w-3.5 h-3.5" />
                                   ) : (
                                     <ArrowUpRight className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
@@ -1814,7 +1811,7 @@ export const HomePage: React.FC<HomePageProps> = ({
                         className="no-liquid nt-glow-btn-soft inline-flex items-center gap-1.5 rounded-full h-9 px-3.5 sm:px-4 text-[13px] font-bold cursor-pointer whitespace-nowrap shrink-0"
                       >
                         <ArrowLeft className="w-3.5 h-3.5 shrink-0" />
-                        <span>All Batches</span>
+                        <span>Back</span>
                       </button>
                     </div>
                   </div>
@@ -2189,7 +2186,7 @@ export const HomePage: React.FC<HomePageProps> = ({
 
       {!isAdmin && (
         <>
-          <DeviceAccessKeyModal
+          <AdminPinModal
             isOpen={isPwKeyModalOpen}
             onClose={() => {
               setIsPwKeyModalOpen(false);
@@ -2197,28 +2194,36 @@ export const HomePage: React.FC<HomePageProps> = ({
             }}
             onSuccess={() => {
               const target = pendingPwUnlockTarget;
+              unlockPwBatchSession();
+              setPwUnlocked(true);
               setIsPwKeyModalOpen(false);
               setPendingPwUnlockTarget(null);
-              if (target?.id) {
-                showToast('Keycode verified! Unlocking batch...', 'success');
-                const batchId = target.id;
+              showToast('Physics Wallah unlocked!', 'success');
+              if (target?.kind === 'subject' && target.id) {
+                saveNavLevelScrollPosition(`batch-${effectiveBatchView}`);
                 openFolderWithLoading(
                   () => {
-                    setSearchQuery('');
-                    setSelectedCategory('All (Class 10th)');
-                    setCurrentView(batchId);
-                    setSelectedSubjectId(null);
-                    setSelectedSubFolderId(null);
+                    onSelectSubject(target.id);
                     window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
                   },
                   {
-                    label: `Loading ${resolveBatchLabel(batchId)}...`,
-                    tone: resolveBatchTone(batchId)
+                    label: `Loading ${target.title || 'Subject'}...`,
+                    tone: 'dark'
                   }
                 );
+              } else if (target?.id) {
+                proceedOpenBatch(target.id);
               }
             }}
-            targetTitle={pendingPwUnlockTarget?.title}
+            title={pendingPwUnlockTarget?.title || 'Physics Wallah Locked'}
+            subtitle="Enter Physics Wallah passcode to unlock batch"
+            inputLabel="PW Passcode"
+            placeholder="Enter PW passcode..."
+            verifyOnly={true}
+            onVerifyPasscode={verifyPwPasscode}
+            soundEnabled={soundEnabled}
+            hapticsEnabled={hapticsEnabled}
+            showToast={showToast}
           />
 
           <AdminPinModal

@@ -1654,7 +1654,13 @@ export const LecturePlayerModal: React.FC<LecturePlayerModalProps> = ({
         nextSrc =
           shouldProxyHls && (hasConfiguredProxy || isSameOriginDriveBackendLikelyAvailable())
             ? buildHybridProxyUrl(media.directStreamUrl, 'hls', {
-                adminWorkerBaseUrl: streamWorkerBaseUrl
+                adminWorkerBaseUrl: streamWorkerBaseUrl,
+                refererUrl:
+                  inspectedUrlMeta?.mediaUrl &&
+                  rawMaterialUrl &&
+                  inspectedUrlMeta.mediaUrl !== rawMaterialUrl
+                    ? rawMaterialUrl
+                    : undefined
               })
             : media.directStreamUrl;
       }
@@ -1684,7 +1690,13 @@ export const LecturePlayerModal: React.FC<LecturePlayerModalProps> = ({
           (hasConfiguredProxy || isSameOriginDriveBackendLikelyAvailable()) &&
           /^https?:\/\//i.test(media.directStreamUrl)
             ? buildHybridProxyUrl(media.directStreamUrl, 'video', {
-                adminWorkerBaseUrl: streamWorkerBaseUrl
+                adminWorkerBaseUrl: streamWorkerBaseUrl,
+                refererUrl:
+                  inspectedUrlMeta?.mediaUrl &&
+                  rawMaterialUrl &&
+                  inspectedUrlMeta.mediaUrl !== rawMaterialUrl
+                    ? rawMaterialUrl
+                    : undefined
               })
             : media.directStreamUrl;
       }
@@ -1835,7 +1847,8 @@ export const LecturePlayerModal: React.FC<LecturePlayerModalProps> = ({
         nextSrc =
           hasConfiguredProxy || isSameOriginDriveBackendLikelyAvailable()
             ? buildHybridProxyUrl(effectiveMaterialUrl, 'video', {
-                adminWorkerBaseUrl: streamWorkerBaseUrl
+                adminWorkerBaseUrl: streamWorkerBaseUrl,
+                refererUrl: rawMaterialUrl
               })
             : effectiveMaterialUrl;
       } else if (isInspectingUrl) {
@@ -1863,7 +1876,8 @@ export const LecturePlayerModal: React.FC<LecturePlayerModalProps> = ({
         nextSrc =
           useExternalMediaProxy && (hasConfiguredProxy || isSameOriginDriveBackendLikelyAvailable())
             ? buildHybridProxyUrl(effectiveMaterialUrl, 'video', {
-                adminWorkerBaseUrl: streamWorkerBaseUrl
+                adminWorkerBaseUrl: streamWorkerBaseUrl,
+                refererUrl: rawMaterialUrl
               })
             : effectiveMaterialUrl;
       }
@@ -5908,7 +5922,7 @@ export const LecturePlayerModal: React.FC<LecturePlayerModalProps> = ({
                   <Link2 className="w-4 h-4 text-teal-600 dark:text-teal-400 shrink-0" />
                 )}
                 <h2 className="text-xs sm:text-sm font-bold text-[#14171F] dark:text-white truncate">
-                  {inspectedUrlMeta?.title || material.title}
+                  {material.title || inspectedUrlMeta?.title}
                 </h2>
                 {media.providerLabel &&
                   !/^(web link|shortened link|online mcq link|mcq link|external link)$/i.test(media.providerLabel) && (
@@ -6006,7 +6020,7 @@ export const LecturePlayerModal: React.FC<LecturePlayerModalProps> = ({
                 <iframe
                   key={`web-embed-${openDirectLinkUrl}`}
                   src={openDirectLinkUrl}
-                  title={inspectedUrlMeta?.title || material.title}
+                  title={material.title || inspectedUrlMeta?.title}
                   sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox allow-modals allow-presentation"
                   allow="autoplay; fullscreen; encrypted-media; picture-in-picture; clipboard-write"
                   allowFullScreen
@@ -6034,12 +6048,14 @@ export const LecturePlayerModal: React.FC<LecturePlayerModalProps> = ({
                 )}
                 <div className="space-y-1.5 max-w-md">
                   <h3 className="text-base font-bold text-[#14171F] dark:text-white">
-                    {inspectedUrlMeta?.title || material.title}
+                    {material.title || inspectedUrlMeta?.title}
                   </h3>
                   <p className="text-xs text-[#5A6275] dark:text-slate-300 leading-relaxed">
                     {media.isFolder
                       ? 'This item links to an external folder. Open it to browse all files.'
-                      : inspectedUrlMeta?.canEmbed === false
+                      : inspectedUrlMeta?.blockedReason
+                        ? inspectedUrlMeta.blockedReason
+                        : inspectedUrlMeta?.canEmbed === false
                         ? 'This website blocks embedded playback inside other apps. Tap Open Link to watch or view it directly in your browser.'
                         : 'Tap below to launch this Online MCQ or external portal directly in your browser.'}
                   </p>
@@ -8214,13 +8230,25 @@ export const LecturePlayerModal: React.FC<LecturePlayerModalProps> = ({
                       <AlertCircle className="w-7 h-7 text-amber-400" />
                       <div className="space-y-1">
                         <h3 className="text-sm font-bold text-white">
-                          Embedded playback blocked
+                          Embedded playback blocked by host
                         </h3>
                         <p className="text-xs text-white/75 leading-relaxed">
-                          This video stream could not be loaded inside the player. Tap Try Embed or retry playback.
+                          {inspectedUrlMeta?.blockedReason ||
+                            'This website blocks embedded playback inside other apps. Open it directly in your browser or paste a direct .m3u8 / .mp4 stream URL.'}
                         </p>
                       </div>
                       <div className="flex flex-wrap items-center justify-center gap-2 pt-0.5">
+                        {isSafeHttpUrl(inspectedUrlMeta?.finalUrl || rawMaterialUrl) && (
+                          <a
+                            href={inspectedUrlMeta?.finalUrl || rawMaterialUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="no-liquid px-4 py-2 rounded-full bg-teal-500 hover:bg-teal-400 text-slate-950 text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer transition"
+                          >
+                            <ExternalLink className="w-3.5 h-3.5" />
+                            <span>Open in Browser</span>
+                          </a>
+                        )}
                         <button
                           type="button"
                           data-hud-control="true"
@@ -8233,18 +8261,10 @@ export const LecturePlayerModal: React.FC<LecturePlayerModalProps> = ({
                             setIsBuffering(true);
                             setStreamReloadNonce((n) => n + 1);
                           }}
-                          className="no-liquid px-4 py-2 rounded-full bg-sky-500 hover:bg-sky-400 text-slate-950 text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer transition"
+                          className="no-liquid px-3.5 py-2 rounded-full bg-white/10 hover:bg-white/20 text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer transition"
                         >
                           <RefreshCw className="w-3.5 h-3.5" />
                           <span>Retry</span>
-                        </button>
-                        <button
-                          type="button"
-                          data-hud-control="true"
-                          onClick={() => setForceExternalEmbed(true)}
-                          className="no-liquid px-3.5 py-2 rounded-full bg-white/10 hover:bg-white/20 text-white text-xs font-semibold cursor-pointer transition"
-                        >
-                          Try Embed
                         </button>
                       </div>
                     </div>
