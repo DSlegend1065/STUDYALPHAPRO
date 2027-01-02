@@ -1,10 +1,13 @@
 // Service Worker for Persistent Live Class Push Notifications & Instant DP Caching
-const CACHE_NAME = 'study-alpha-v21';
+const CACHE_NAME = 'study-alpha-v22';
 const ASSETS_TO_CACHE = [
-  '/manifest.json',
+  '/manifest.json?v=2',
   '/thunder-logo.svg',
-  '/pwa-192x192.png',
-  '/pwa-512x512.png',
+  '/apple-touch-icon.png?v=2',
+  '/pwa-192x192.png?v=2',
+  '/pwa-512x512.png?v=2',
+  '/pwa-maskable-192x192.png?v=2',
+  '/pwa-maskable-512x512.png?v=2',
   '/aarambh-2-batch-hd.jpg',
   '/mps-poster.avif',
   '/study-material-dp.avif',

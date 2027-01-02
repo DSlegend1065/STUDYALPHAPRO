@@ -1,33 +1,39 @@
 {
   "id": "/",
   "name": "StudyAlpha Pro",
-  "short_name": "StudyAlpha Pro",
+  "short_name": "StudyAlpha",
   "description": "Access study batches like NT , Peedablu etc For free ! But now only for class 10th (Abhay) only .",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
   "orientation": "any",
-  "background_color": "#000000",
-  "theme_color": "#000000",
+  "background_color": "#030914",
+  "theme_color": "#030914",
   "lang": "en",
   "icons": [
     {
-      "src": "/a_polished_high_contrast_futuristic_neon_gaming.png",
-      "sizes": "192x192 512x512",
-      "type": "image/png",
-      "purpose": "any maskable"
-    },
-    {
-      "src": "/pwa-192x192.png",
+      "src": "/pwa-192x192.png?v=2",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "/pwa-512x512.png",
+      "src": "/pwa-512x512.png?v=2",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any"
+    },
+    {
+      "src": "/pwa-maskable-192x192.png?v=2",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/pwa-maskable-512x512.png?v=2",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
     }
   ]
 }
